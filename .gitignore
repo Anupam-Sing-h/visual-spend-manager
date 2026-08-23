@@ -1,0 +1,29 @@
+# dependencies / builds
+node_modules/
+.next/
+out/
+
+# testing artifacts
+coverage/
+playwright-report/
+test-results/
+
+# env & OS
+.env
+.env.*
+!.env.example
+Thumbs.db
+.DS_Store
+*.log
+
+# IDEs
+.vscode/
+
+# misc
+*.swp
+
+# local files
+local.env
+
+# docs
+

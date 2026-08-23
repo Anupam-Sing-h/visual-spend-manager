@@ -1,0 +1,304 @@
+<!DOCTYPE html><html class="light" lang="en"><head>
+<meta charset="utf-8">
+<meta content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" name="viewport">
+<title>AuraSpend - Settings</title>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet">
+<script id="tailwind-config">
+        tailwind.config = {
+            darkMode: "class",
+            theme: {
+                extend: {
+                    colors: {
+                        "secondary": "#556158",
+                        "surface-container-high": "#e8e8ed",
+                        "inverse-surface": "#2e3034",
+                        "primary": "#0058bc",
+                        "inverse-primary": "#adc6ff",
+                        "surface-dim": "#d9dade",
+                        "secondary-fixed-dim": "#bdcabe",
+                        "primary-fixed": "#d8e2ff",
+                        "on-surface-variant": "#414755",
+                        "surface-container": "#ededf2",
+                        "tertiary": "#605c4b",
+                        "on-error": "#ffffff",
+                        "on-error-container": "#93000a",
+                        "surface-tint": "#005bc1",
+                        "on-primary": "#ffffff",
+                        "on-tertiary-fixed-variant": "#4a4737",
+                        "surface-container-highest": "#e2e2e7",
+                        "on-background": "#1a1c1f",
+                        "error": "#ba1a1a",
+                        "tertiary-fixed": "#e9e2cc",
+                        "on-secondary-container": "#5b675e",
+                        "on-secondary-fixed": "#131e17",
+                        "surface": "#f9f9fe",
+                        "tertiary-fixed-dim": "#ccc6b1",
+                        "on-secondary-fixed-variant": "#3e4a41",
+                        "inverse-on-surface": "#f0f0f5",
+                        "secondary-fixed": "#d9e6da",
+                        "surface-container-low": "#f3f3f8",
+                        "on-primary-container": "#fefcff",
+                        "on-tertiary-container": "#fffbff",
+                        "on-secondary": "#ffffff",
+                        "surface-bright": "#f9f9fe",
+                        "surface-container-lowest": "#ffffff",
+                        "outline-variant": "#c1c6d7",
+                        "primary-container": "#0070eb",
+                        "surface-variant": "#e2e2e7",
+                        "on-primary-fixed-variant": "#004493",
+                        "on-tertiary": "#ffffff",
+                        "on-primary-fixed": "#001a41",
+                        "secondary-container": "#d9e6da",
+                        "on-surface": "#1a1c1f",
+                        "background": "#f9f9fe",
+                        "error-container": "#ffdad6",
+                        "primary-fixed-dim": "#adc6ff",
+                        "outline": "#717786",
+                        "tertiary-container": "#797562",
+                        "on-tertiary-fixed": "#1e1c0e"
+                    },
+                    borderRadius: {
+                        "DEFAULT": "0.25rem",
+                        "lg": "0.5rem",
+                        "xl": "0.75rem",
+                        "full": "9999px"
+                    },
+                    spacing: {
+                        "stack-gap": "12px",
+                        "section-margin": "32px",
+                        "card-padding": "20px",
+                        "container-margin": "16px"
+                    },
+                    fontFamily: {
+                        "body-md": ["Inter"],
+                        "label-caps": ["Inter"],
+                        "currency-display": ["Inter"],
+                        "headline-lg": ["Inter"],
+                        "card-header": ["Inter"]
+                    },
+                    fontSize: {
+                        "body-md": ["14px", { lineHeight: "20px", fontWeight: "400" }],
+                        "label-caps": ["12px", { lineHeight: "16px", letterSpacing: "0.05em", fontWeight: "600" }],
+                        "currency-display": ["22px", { lineHeight: "28px", fontWeight: "500" }],
+                        "headline-lg": ["28px", { lineHeight: "34px", letterSpacing: "-0.02em", fontWeight: "600" }],
+                        "card-header": ["17px", { lineHeight: "22px", letterSpacing: "-0.01em", fontWeight: "600" }]
+                    }
+                }
+            }
+        }
+    </script>
+<style>
+        body {
+            -webkit-tap-highlight-color: transparent;
+        }
+        /* Custom scrollbar for web view */
+        ::-webkit-scrollbar {
+            width: 0px;
+            background: transparent;
+        }
+        .material-symbols-outlined {
+            font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 24;
+        }
+        .material-symbols-outlined[data-weight="fill"] {
+            font-variation-settings: 'FILL' 1, 'wght' 400, 'GRAD' 0, 'opsz' 24;
+        }
+    </style>
+<style>
+    body {
+      min-height: max(884px, 100dvh);
+    }
+  </style>
+  </head>
+<body class="bg-[#F2F2F7] text-on-background font-body-md antialiased pb-24">
+<!-- TopAppBar -->
+<header class="fixed top-0 w-full z-50 flex justify-between items-center px-container-margin py-4 bg-surface/85 backdrop-blur-xl dark:bg-surface-dim/80 border-b-[0.5px] border-white/40 flat no shadows md:hidden">
+<div class="flex items-center gap-3">
+<div class="w-8 h-8 rounded-full bg-surface-variant overflow-hidden flex items-center justify-center">
+<span class="material-symbols-outlined text-on-surface-variant">person</span>
+</div>
+<h1 class="text-headline-lg-mobile font-headline-lg-mobile font-semibold text-primary dark:text-inverse-primary tracking-tight">Settings</h1>
+</div>
+<button class="w-10 h-10 flex items-center justify-center rounded-full hover:bg-surface-variant/50 transition-colors active:scale-95">
+<span class="material-symbols-outlined text-primary dark:text-inverse-primary" data-icon="notifications">notifications</span>
+</button>
+</header>
+<!-- Main Content Canvas -->
+<main class="pt-24 px-container-margin md:px-0 md:max-w-3xl md:mx-auto pb-32">
+<!-- Desktop Header -->
+<div class="hidden md:flex justify-between items-center mb-8 px-container-margin">
+<h1 class="text-headline-lg font-headline-lg text-on-background">Settings</h1>
+</div>
+<div class="space-y-section-margin max-w-lg mx-auto">
+<!-- Data Card -->
+<section class="stagger-reveal">
+<div class="bg-surface rounded-xl border-[0.5px] border-outline-variant p-card-padding flex flex-col gap-4">
+<div class="flex items-center justify-between border-b-[0.5px] border-outline-variant pb-4">
+<div class="flex items-center gap-3">
+<div class="w-10 h-10 rounded-full bg-primary/10 flex items-center justify-center">
+<span class="material-symbols-outlined text-primary" data-weight="fill">cloud_done</span>
+</div>
+<div>
+<h2 class="text-card-header font-card-header text-on-surface">AuraSpend Local Vault</h2>
+<p class="text-body-md font-body-md text-on-surface-variant">100% Offline</p>
+</div>
+</div>
+</div>
+<div class="flex justify-between items-center">
+<span class="text-body-md font-body-md text-on-surface-variant">Local Data Size</span>
+<span class="text-card-header font-card-header text-on-surface">342 Transactions</span>
+</div>
+</div>
+</section>
+<!-- Appearance Section -->
+<section class="space-y-2 stagger-reveal">
+<h3 class="text-label-caps font-label-caps text-on-surface-variant uppercase px-4">Appearance</h3>
+<div class="bg-surface rounded-xl border-[0.5px] border-outline-variant overflow-hidden">
+<button class="w-full flex items-center justify-between p-4 bg-surface active:bg-surface-variant/50 transition-colors border-b-[0.5px] border-outline-variant">
+<div class="flex items-center gap-3">
+<div class="w-8 h-8 rounded-lg bg-surface-container-high flex items-center justify-center">
+<span class="material-symbols-outlined text-on-surface">palette</span>
+</div>
+<span class="text-body-md font-body-md text-on-surface">Theme</span>
+</div>
+<div class="flex items-center gap-2">
+<span class="text-body-md font-body-md text-on-surface-variant">Light</span>
+<span class="material-symbols-outlined text-on-surface-variant text-lg">chevron_right</span>
+</div>
+</button>
+<div class="w-full flex items-center justify-between p-4 bg-surface border-b-[0.5px] border-outline-variant">
+<div class="flex items-center gap-3">
+<div class="w-8 h-8 rounded-lg bg-primary/10 flex items-center justify-center">
+<span class="material-symbols-outlined text-primary">blur_on</span>
+</div>
+<span class="text-body-md font-body-md text-on-surface">Liquid Glass Nav</span>
+</div>
+<label class="relative inline-flex items-center cursor-pointer">
+<input checked="" class="sr-only peer" type="checkbox" value="">
+<div class="w-11 h-6 bg-surface-variant peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-primary"></div>
+</label>
+</div>
+</div>
+</section>
+<!-- Data Section -->
+<section class="space-y-2 stagger-reveal">
+<h3 class="text-label-caps font-label-caps text-on-surface-variant uppercase px-4">Data</h3>
+<div class="bg-surface rounded-xl border-[0.5px] border-outline-variant overflow-hidden">
+<button class="w-full flex items-center justify-between p-4 bg-surface active:bg-surface-variant/50 transition-colors border-b-[0.5px] border-outline-variant">
+<div class="flex items-center gap-3">
+<div class="w-8 h-8 rounded-lg bg-secondary/10 flex items-center justify-center">
+<span class="material-symbols-outlined text-secondary">backup</span>
+</div>
+<span class="text-body-md font-body-md text-on-surface">Backup &amp; Restore</span>
+</div>
+<span class="material-symbols-outlined text-on-surface-variant text-lg">chevron_right</span>
+</button>
+<button class="w-full flex items-center justify-between p-4 bg-surface active:bg-surface-variant/50 transition-colors">
+<div class="flex items-center gap-3">
+<div class="w-8 h-8 rounded-lg bg-surface-container-high flex items-center justify-center">
+<span class="material-symbols-outlined text-on-surface">download</span>
+</div>
+<span class="text-body-md font-body-md text-on-surface">Export Data</span>
+</div>
+<span class="material-symbols-outlined text-on-surface-variant text-lg">chevron_right</span>
+</button>
+</div>
+</section>
+<!-- Preferences Section -->
+<section class="space-y-2 stagger-reveal">
+<h3 class="text-label-caps font-label-caps text-on-surface-variant uppercase px-4">Preferences</h3>
+<div class="bg-surface rounded-xl border-[0.5px] border-outline-variant overflow-hidden">
+<button class="w-full flex items-center justify-between p-4 bg-surface active:bg-surface-variant/50 transition-colors border-b-[0.5px] border-outline-variant">
+<div class="flex items-center gap-3">
+<div class="w-8 h-8 rounded-lg bg-surface-container-high flex items-center justify-center">
+<span class="material-symbols-outlined text-on-surface">payments</span>
+</div>
+<span class="text-body-md font-body-md text-on-surface">Currency</span>
+</div>
+<div class="flex items-center gap-2">
+<span class="text-body-md font-body-md text-on-surface-variant">USD ($)</span>
+<span class="material-symbols-outlined text-on-surface-variant text-lg">chevron_right</span>
+</div>
+</button>
+<button class="w-full flex items-center justify-between p-4 bg-surface active:bg-surface-variant/50 transition-colors border-b-[0.5px] border-outline-variant">
+<div class="flex items-center gap-3">
+<div class="w-8 h-8 rounded-lg bg-surface-container-high flex items-center justify-center">
+<span class="material-symbols-outlined text-on-surface">today</span>
+</div>
+<span class="text-body-md font-body-md text-on-surface">Week Starts On</span>
+</div>
+<div class="flex items-center gap-2">
+<span class="text-body-md font-body-md text-on-surface-variant">Monday</span>
+<span class="material-symbols-outlined text-on-surface-variant text-lg">chevron_right</span>
+</div>
+</button>
+<div class="w-full flex items-center justify-between p-4 bg-surface">
+<div class="flex items-center gap-3">
+<div class="w-8 h-8 rounded-lg bg-tertiary/10 flex items-center justify-center">
+<span class="material-symbols-outlined text-tertiary">shield</span>
+</div>
+<div>
+<span class="text-body-md font-body-md text-on-surface block text-left">Privacy Shield</span>
+<span class="text-[12px] text-on-surface-variant block text-left">Blur values on overview</span>
+</div>
+</div>
+<label class="relative inline-flex items-center cursor-pointer">
+<input class="sr-only peer" type="checkbox" value="">
+<div class="w-11 h-6 bg-surface-variant peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-primary"></div>
+</label>
+</div>
+</div>
+</section>
+<div class="flex justify-center mt-8 pb-8">
+<button class="text-error font-body-md text-body-md px-4 py-2 rounded-lg hover:bg-error/10 transition-colors active:scale-95">Sign Out</button>
+</div>
+</div>
+</main>
+<!-- BottomNavBar -->
+<nav class="md:hidden fixed bottom-0 w-full z-50 flex justify-around items-center px-4 pb-6 pt-2 bg-white/75 backdrop-blur-[20px] saturate-[180%] dark:bg-inverse-surface/80 border-t-[0.5px] border-white/40 flat no shadows">
+<button class="flex flex-col items-center justify-center text-on-surface-variant dark:text-on-surface-variant hover:bg-surface-container/50 transition-transform duration-200 w-16 h-14 rounded-xl active:scale-95">
+<span class="material-symbols-outlined mb-1" data-icon="calendar_today">calendar_today</span>
+<span class="text-[10px] font-label-caps tracking-wider">Calendar</span>
+</button>
+<button class="flex flex-col items-center justify-center text-on-surface-variant dark:text-on-surface-variant hover:bg-surface-container/50 transition-transform duration-200 w-16 h-14 rounded-xl active:scale-95">
+<span class="material-symbols-outlined mb-1" data-icon="category">category</span>
+<span class="text-[10px] font-label-caps tracking-wider">Categories</span>
+</button>
+<button class="flex flex-col items-center justify-center text-on-surface-variant dark:text-on-surface-variant hover:bg-surface-container/50 transition-transform duration-200 w-16 h-14 rounded-xl active:scale-95">
+<span class="material-symbols-outlined mb-1" data-icon="insert_chart">insert_chart</span>
+<span class="text-[10px] font-label-caps tracking-wider">Reports</span>
+</button>
+<button class="flex flex-col items-center justify-center text-primary dark:text-inverse-primary font-bold hover:bg-surface-container/50 transition-transform duration-200 w-16 h-14 rounded-xl active:scale-95">
+<span class="material-symbols-outlined mb-1" data-icon="settings" data-weight="fill">settings</span>
+<span class="text-[10px] font-label-caps tracking-wider">Settings</span>
+</button>
+</nav>
+<!-- Desktop Side Nav (Hidden on Mobile) -->
+<nav class="hidden md:flex flex-col fixed left-0 top-0 h-full w-64 bg-surface border-r-[0.5px] border-outline-variant pt-8 px-4 z-40">
+<div class="mb-8 px-4">
+<h1 class="text-headline-lg font-headline-lg font-semibold text-primary">AuraSpend</h1>
+</div>
+<div class="flex flex-col gap-2">
+<button class="flex items-center gap-3 px-4 py-3 rounded-lg text-on-surface-variant hover:bg-surface-container transition-colors w-full text-left active:scale-95">
+<span class="material-symbols-outlined">calendar_today</span>
+<span class="text-body-md font-body-md font-medium">Calendar</span>
+</button>
+<button class="flex items-center gap-3 px-4 py-3 rounded-lg text-on-surface-variant hover:bg-surface-container transition-colors w-full text-left active:scale-95">
+<span class="material-symbols-outlined">category</span>
+<span class="text-body-md font-body-md font-medium">Categories</span>
+</button>
+<button class="flex items-center gap-3 px-4 py-3 rounded-lg text-on-surface-variant hover:bg-surface-container transition-colors w-full text-left active:scale-95">
+<span class="material-symbols-outlined">insert_chart</span>
+<span class="text-body-md font-body-md font-medium">Reports</span>
+</button>
+<button class="flex items-center gap-3 px-4 py-3 rounded-lg bg-primary/10 text-primary font-medium w-full text-left active:scale-95">
+<span class="material-symbols-outlined" data-weight="fill">settings</span>
+<span class="text-body-md font-body-md font-medium">Settings</span>
+</button>
+</div>
+</nav>
+
+
+</body></html>

@@ -1,0 +1,903 @@
+# AuraSpend v4.0-alpha — Technology Stack & Master Architecture Blueprint
+
+**Project Name:** AuraSpend  
+**Product Title:** Calendar-Centric Personal Expense Management & Tactile Financial Health PWA  
+**Document Version:** 4.0-alpha (Canonical engineering blueprint)  
+**Supersedes:** [`archive/NEXTJS_ARCHITECTURE_SPEC_v3.1.md`](../archive/NEXTJS_ARCHITECTURE_SPEC_v3.1.md) — kept verbatim as frozen history  
+**Explicitly Retired:** [`archive/TECH_STACK_SPEC_Vite_v2.1_RETIRED.md`](../archive/TECH_STACK_SPEC_Vite_v2.1_RETIRED.md) — **excluded from consideration** by product decision  
+**Companion Document:** [`alpha/PRD.md`](./PRD.md) — canonical product requirements  
+**Architecture:** **Phase 1:** Static-export Next.js (100% offline SPA) → **Phase 2:** Hybrid cloud sync (Supabase PostgreSQL). **Next.js is retained deliberately** so Phase 2 can activate Route Handlers, Server Actions, and SSR cookie authentication without any framework migration.  
+**Design Paradigm:** Native iOS 18/26 Two-Material Architecture (Flat Content Layer + Liquid Glass Control Layer)
+
+---
+
+## 0. Document Authority & Scope
+
+| Rule | Detail |
+| :--- | :--- |
+| Canonical source | This document is the single source of truth for every technology decision in AuraSpend. |
+| Legacy layout | Historical documents frozen in `../archive/` (see its README); ACTIVE design references in `../design/`; `stitch/` remains at root, untouched. |
+| Retired document | `archive/TECH_STACK_SPEC_Vite_v2.1_RETIRED.md` is void. Its React/Dexie/domain concepts survive here; its Vite build tooling does not. |
+| Framework rationale | Next.js App Router is mandatory because the committed roadmap includes a Supabase cloud phase requiring Route Handlers (`/api/sync`), Server Actions, and SSR cookie auth — all first-class Next.js features. |
+| Amendment policy | Changes are additive and logged in §23. No silent behavior changes. |
+
+### 0.1 Amendment Summary vs v3.1
+
+| # | Change | Reason |
+| :-- | :--- | :--- |
+| A1 | Haptics reclassified as Android-enhancement with mandatory iOS fallback ladder | `navigator.vibrate` is unsupported on iOS Safari/WKWebView — the primary target platform |
+| A2 | Settings stored as singleton row (`id = 'app-settings'`) | Fixes schema/type mismatch (`AppSettings` had no `id` field vs Dexie `'id'` keyPath) |
+| A3 | Receipt photos stored as `Blob` rows, never Base64 strings at rest | ~33% storage savings; IndexedDB stores Blobs natively; smaller future sync payloads |
+| A4 | Dropped `uuid` package → native `crypto.randomUUID()` | Zero-dependency, guaranteed available in the secure context a PWA requires |
+| A5 | Dropped `currency.js` → integer arithmetic + `Intl.NumberFormat` display adapter | Money lives as integer cents; display formatting is a platform-native concern |
+| A6 | PDF export defaults to print-pipeline (`window.print()` + print stylesheet) | jsPDF default fonts lack the ₹ glyph; print pipeline is Unicode-safe and adds 0 KB |
+| A7 | Charts default to custom SVG kit (~3 KB); Recharts demoted to gated fallback | Recharts ≈90–100 KB gzipped for 4 chart types; calendar route stays lean |
+| A8 | `framer-motion` replaced by `motion` (`motion/react`) | Same lineage/API, actively maintained distribution |
+| A9 | Tailwind CSS v4 configured CSS-first (`@theme`), no `tailwind.config.ts` | v4 convention; single source of tokens in `globals.css` |
+| A10 | Added test toolchain (Vitest, RTL, fake-indexeddb, Playwright, axe-core) | Financial math correctness is non-negotiable; offline E2E required by PRD QA matrix |
+| A11 | Formal performance budgets + CI enforcement | The 60fps/offline invariants were unenforceable without numeric gates |
+| A12 | PBKDF2 key-derivation parameters specified for vault snapshots | v3.1 said "AES-GCM" but omitted KDF, salt, and IV handling entirely |
+| A13 | Live-query seam defined (`services/storage/live.ts`) | Resolves tension between repository pattern and direct `dexie-react-hooks` usage in components |
+| A14 | Scaffolding command fixed to `--import-alias "@/*"` | v3.1 used `@/` imports everywhere while scaffolding with `--no-import-alias` (contradiction) |
+| A15 | `optimizePackageImports` documented as top-level (stable in Next 15) | v3.1 placed it under `experimental` |
+
+---
+
+## 1. Executive Architecture Overview
+
+```mermaid
+graph TD
+    subgraph Presentation ["Client UI & Presentation ('use client')"]
+        Shell["Next.js 15 App Router — Persistent Tab Shell"]
+        TW["Tailwind CSS v4 — Liquid Glass @theme Tokens"]
+        Vaul["Vaul — Touch Bottom Sheets"]
+        Motion["motion — Calendar & Tree Physics"]
+        SvgKit["SVG Chart Kit — Donut · Gauge · Bars · Line"]
+        Sonner["Sonner — Glass Toasts"]
+    end
+
+    subgraph Domain ["Client Computation & Domain Logic"]
+        Zustand["Zustand — Ephemeral UI State"]
+        DateFns["date-fns v4 — Calendar Matrix Engine"]
+        Money["money.ts — Integer Cents + Intl.NumberFormat"]
+        HN["Hare-Niemeyer Allocation Engine"]
+        Valibot["Valibot — Schema Validation"]
+        LeafIdx["Leaf Shortcut Fast-Path Indexer"]
+    end
+
+    subgraph Storage ["Storage Adapter Layer (Repository Pattern)"]
+        Repo["IExpenseRepository Contract"]
+        DexieImpl["DexieRepository — Active Local Engine"]
+        LiveSeam["live.ts — Reactive Query Hooks (useLiveQuery seam)"]
+        SupaImpl["SupabaseCloudRepository — Phase 2"]
+    end
+
+    subgraph Persistence ["Local Offline Engine & PWA"]
+        IDB[("IndexedDB — Entities + Receipt Blobs")]
+        SW["Serwist Service Worker — Precache + RSC Payload Cache"]
+        Vault["cryptoVault.ts — AES-GCM-256 + PBKDF2 Snapshots"]
+        Print["printReport — Print-to-PDF Pipeline"]
+        CSV["csvExporter — PapaParse"]
+    end
+
+    subgraph Cloud ["Phase 2 — Supabase Cloud Layer (dormant in Phase 1)"]
+        Handlers["Route Handlers /api/sync"]
+        ServerActions["Server Actions + SSR Cookie Auth"]
+        PGDB[("Supabase PostgreSQL — UUID PKs, RLS")]
+    end
+
+    Shell --> Zustand
+    Shell --> Vaul
+    Shell --> Motion
+    Shell --> SvgKit
+    Zustand --> Repo
+    Repo --> DexieImpl
+    LiveSeam --> DexieImpl
+    DexieImpl --> IDB
+    IDB --> Vault
+    Repo -.->|"Phase 2 only"| SupaImpl
+    SupaImpl -.-> Handlers
+    Handlers -.-> ServerActions
+    ServerActions -.-> PGDB
+```
+
+### Layer Responsibilities
+
+| Layer | Owns | Must never do |
+| :--- | :--- | :--- |
+| Presentation | Rendering, gestures, animation, theme application | Direct DB access, float math, business logic |
+| Domain | Cents math, allocation, date matrices, validation, shortcuts | DOM/window access outside `'use client'`, DB access |
+| Storage adapter | CRUD contracts, live queries, transactions/migrations | UI concerns, currency formatting |
+| Persistence/PWA | Caching, updates, vault encryption, exports | Business logic beyond serialization |
+| Cloud (Phase 2) | Sync endpoint, auth, conflict resolution | Becoming a dependency of any Phase 1 boot path |
+
+---
+
+## 2. Dependency Decision Record
+
+All decisions below are final unless reopened via the Sprint gates noted in §14–§15.
+
+| ADR | Decision | Status | Rationale |
+| :-- | :--- | :--- | :--- |
+| ADR-01 | Next.js 15 App Router, `output: 'export'` in Phase 1 | Keep | True SPA offline routing; zero SSR/IndexedDB crashes; unlocks Node features later without migration |
+| ADR-02 | Serwist (`@serwist/next` + `serwist`) | Keep | Modern Workbox successor built for App Router + React 19 |
+| ADR-03 | Dexie v4 + `dexie-react-hooks` | Keep | Reactive compound-index queries; cross-tab propagation; versioned migrations |
+| ADR-04 | Zustand v5 | Keep | Right-sized ephemeral state; fine-grained selectors prevent 31-cell re-render storms |
+| ADR-05 | Valibot | Keep | Tree-shakeable validation for forms + backup restore verification |
+| ADR-06 | **Drop** `uuid` package → `crypto.randomUUID()` | Replace | Native, collision-safe, 0 KB; secure context is guaranteed for any installed PWA |
+| ADR-07 | **Drop** `currency.js` → `utils/money.ts` + `Intl.NumberFormat` | Replace | Integer cents need no library; display formatting is locale-native (₹ € £ free) |
+| ADR-08 | `motion` replaces `framer-motion` | Replace | Same API family, maintained package; used sparingly (tree physics, sheet transitions) |
+| ADR-09 | Custom SVG Chart Kit; Recharts only if Sprint 05 gate fails | Gate | 4 chart types don't justify ~100 KB; tree graph already requires bespoke SVG |
+| ADR-10 | Print-pipeline PDF; jsPDF only if Sprint 06 gate fails | Gate | Unicode-safe (₹), zero bundle cost; jsPDF would require embedded font subsets (+hundreds of KB) |
+| ADR-11 | PapaParse for CSV | Keep | Battle-tested quoting/escaping; ~6 KB; BOM emitted for Excel Unicode safety |
+| ADR-12 | Tailwind CSS v4, CSS-first `@theme` config | Adopt | v4 convention; no JS config file; tokens colocated with Liquid Glass variables |
+| ADR-13 | Add Vitest + Testing Library + fake-indexeddb + Playwright + axe-core | Adopt | Math/repo correctness gates + PRD-mandated offline E2E + accessibility audits |
+| ADR-14 | Receipt media as IndexedDB Blob rows (`receiptBlobs` table) | Fix | Base64-at-rest inflates storage/sync ~33%; IDB handles Blobs natively |
+| ADR-15 | Settings as singleton row `app-settings` | Fix | Eliminates v3.1 schema/type mismatch |
+| ADR-16 | Defer `@supabase/*`, Recharts, jsPDF installs until their sprint/gate | Defer | Zero dead weight in Phase 1 bundle |
+
+---
+
+## 3. Technology Stack by Layer
+
+### 3.1 Core Framework & PWA Engine
+| Concern | Choice | Notes |
+| :--- | :--- | :--- |
+| Framework | `next` 15.x (App Router) | Static export Phase 1; server capabilities Phase 2 |
+| Runtime | `react` / `react-dom` 19.x | Strict mode on |
+| Language | TypeScript 5.x strict, zero `any` | Path alias `@/*` mandatory |
+| Service worker | `@serwist/next` + `serwist` | Prompt-mode updates; RSC payload caching (§9) |
+| Manifest | `src/app/manifest.ts` (`MetadataRoute.Manifest`) | Standalone, portrait, maskable icons |
+
+### 3.2 Local Persistence, State & Security
+| Concern | Choice | Notes |
+| :--- | :--- | :--- |
+| Database | `dexie` v4 + `dexie-react-hooks` | Compound indexes `[date+categoryId]`; forward-only versions |
+| Ephemeral state | `zustand` v5 | Fine-grained selectors only; never store entity lists |
+| Validation | `valibot` | Form schemas + `BackupSnapshotSchema` on restore |
+| IDs | `crypto.randomUUID()` | Native UUIDv4; no package |
+| Encryption | Web Crypto AES-GCM-256 + PBKDF2-SHA256 (≥600k iterations) | Envelope format in §16 |
+
+### 3.3 Financial Math & Dates
+| Concern | Choice | Notes |
+| :--- | :--- | :--- |
+| Money storage | Integer cents everywhere | `type Cents = number` (integers only) |
+| Money parsing/formatting | `utils/money.ts` (string-safe parse; `Intl.NumberFormat` render) | §8.1 |
+| Budget allocation | `utils/mathAllocation.ts` — Hare-Niemeyer largest remainder | §8.2 |
+| Dates | `date-fns` v4 | Immutable, tree-shaken imports |
+
+### 3.4 UI, Liquid Glass & Animation
+| Concern | Choice | Notes |
+| :--- | :--- | :--- |
+| Styling | Tailwind CSS v4 (`@tailwindcss/postcss`) | CSS-first `@theme`; four curated palettes (§12) |
+| Sheets/drawers | `vaul` | Day detail, quick-log, category edit, bill detail, node inspector |
+| Animation | `motion` (`motion/react`) | Month swipe, tree expand/collapse, press springs |
+| Icons | `lucide-react` | 1.5px stroke set matching Apple HIG |
+| Toasts | `sonner` | Update-available toast, undo-delete, sync errors |
+| Class utility | `clsx` + `tailwind-merge` (`lib/cn.ts`) | Standard merge helper |
+
+### 3.5 Visualization & Export
+| Concern | Choice | Notes |
+| :--- | :--- | :--- |
+| Charts | Custom SVG kit (`components/charts/*`) | ≤3 KB total; a11y-labeled; §15 |
+| PDF | Print pipeline: `/print/report/[month]` route + `@media print` stylesheet + `window.print()` | §14.2 |
+| CSV | `papaparse` | UTF-8 BOM; RFC-4180 quoting |
+
+### 3.6 Engineering Infrastructure (new in v4.0)
+| Concern | Choice |
+| :--- | :--- |
+| Unit/integration tests | Vitest (+jsdom) with `fake-indexeddb` for repository tests |
+| Component tests | `@testing-library/react` + `@testing-library/user-event` |
+| E2E | Playwright (offline-mode journeys, install checks) |
+| Accessibility | axe-core scans per route |
+| Bundle enforcement | `size-limit` CI thresholds + `@next/bundle-analyzer` report artifact |
+| Coverage gates | 100% branches on money/allocation/leaf-scorer utils (§17) |
+
+### 3.7 Deferred Dependencies (do NOT install until gate passes)
+| Package | Gate |
+| :--- | :--- |
+| `recharts` | Only if Sprint 05 proves the SVG kit insufficient |
+| `jspdf` + `jspdf-autotable` | Only if Sprint 06 requires programmatic file generation (must embed Unicode font subset incl. ₹) |
+| `@supabase/supabase-js` + `@supabase/ssr` | Sprint 08 only |
+
+---
+
+## 4. Strict Engineering Invariants (Mandatory)
+
+Every ticket, in every sprint, must comply. Violations fail review regardless of feature completeness.
+
+```
++----------------------------------------------------------------------------------------------------+
+|                              STRICT ENGINEERING INVARIANTS (v4.0)                                  |
++-----+-------------------------------------+--------------------------------------------------------+
+| I01 | Integer Cents Rule                  | NEVER store floats in DB/state. $24.50 -> 2450.        |
+|     |                                     | Convert ONLY at display via utils/money.ts.            |
+| I02 | Native UUIDv4 Keys                  | Every record id = crypto.randomUUID(). NEVER           |
+|     |                                     | auto-increment; never a third-party uuid lib.          |
+| I03 | Hare-Niemeyer Allocation            | Parent budget splits MUST sum exactly to the parent.   |
+| I04 | Forward-Only Schema Evolution       | Dexie changes only via new this.version(n) upgrades.   |
+|     |                                     | Never mutate an already-shipped store definition.      |
+| I05 | Static Export Mandate (Phase 1)     | output:'export' enforced. Removed ONLY at Sprint 08.   |
+| I06 | SSR-Safe Client Boundary            | Dexie/window/navigator/indexedDB never execute during  |
+|     |                                     | prerender. 'use client' + ClientOnly guards required.  |
+| I07 | Hydration-Proof Formatters          | Locale/timezone-dependent output rendered client-side  |
+|     |                                     | or wrapped with suppressHydrationWarning.              |
+| I08 | RSC Payload Caching                 | SW MUST cache .txt/.rsc payloads or offline tab        |
+|     |                                     | navigation fails (see sw spec, section 9).             |
+| I09 | Storage Eviction Lock               | navigator.storage.persist() on bootstrap; persisted()  |
+|     |                                     | checked; DENIED state triggers backup-nudge UX.        |
+| I10 | Storage Repository Pattern          | UI components NEVER import dexie/db directly. Data     |
+|     |                                     | flows through IExpenseRepository + live.ts hooks only. |
+| I11 | Live-Query Seam                     | dexie-react-hooks usage confined to                    |
+|     |                                     | services/storage/live.ts. Components consume hooks.    |
+| I12 | Native-First Dependencies           | Platform APIs win over packages (randomUUID, Intl,     |
+|     |                                     | Web Crypto, Clipboard). New dep needs an ADR entry.    |
+| I13 | Binary-Safe Attachments             | Receipts stored as Blob rows. NO base64 at rest in     |
+|     |                                     | IndexedDB (transient encode inside encrypted snapshot  |
+|     |                                     | JSON export is the sole exception).                    |
+| I14 | Persistent Tab Shell                | Tab switches never unmount shell nor flicker; target   |
+|     |                                     | < 100 ms perceived switch.                             |
+| I15 | 2-Tap Quick Logging Rule            | Top-6 leaf shortcut chips exposed 1-tap in log drawer; |
+|     |                                     | depth must never add taps.                             |
+| I16 | Tabular Numerals Rule               | font-variant-numeric: tabular-nums on EVERY currency   |
+|     |                                     | and metric value.                                      |
+| I17 | Graceful Capability Degradation     | Every platform-specific capability (haptics, install   |
+|     |                                     | prompt, persist quota) MUST feature-detect and degrade |
+|     |                                     | via the defined ladders (section 13).                  |
+| I18 | Two-Material Separation             | Blur/glass restricted to Tab Bar, FAB, sheets, sticky  |
+|     |                                     | headers. Flat content surfaces: zero transparency.     |
+| I19 | GPU Layer Isolation                 | translateZ(0)/contain:paint on glass layers; <=2       |
+|     |                                     | stacked backdrop-filters anywhere.                     |
+| I20 | 100% Offline-First Execution        | Boot and full operation with zero network. No network  |
+|     |                                     | call may block render or logging.                      |
+| I21 | Heavy Module Lazy-Loading           | charts/print/export modules dynamic-imported inside    |
+|     |                                     | their owning routes; never in the critical path.       |
+| I22 | Performance Budget Gates            | Section 18 budgets are CI-enforced; breach fails build.|
+| I23 | Financial Math Test Mandate         | 100% branch coverage on money.ts, mathAllocation.ts,   |
+|     |                                     | leafShortcuts scoring; repo integration >= 90%.        |
+| I24 | Prompt-Mode Updates                 | skipWaiting:false. Reload only via explicit user tap   |
+|     |                                     | on update toast; guard against reload loops.           |
++-----+-------------------------------------+--------------------------------------------------------+
+```
+
+---
+
+## 5. TypeScript Domain Models
+
+```typescript
+// src/types/models.ts
+
+export type UUID = string;
+export type Cents = number; // $24.50 is stored strictly as 2450 — integers only
+
+export type SyncStatus = 'local_only' | 'pending_upload' | 'synced' | 'conflict';
+
+/** Base contract guaranteeing 1:1 Supabase replication in Phase 2 */
+export interface BaseEntity {
+  id: UUID;                 // crypto.randomUUID()
+  createdAt: string;        // ISO 8601 UTC
+  updatedAt: string;        // ISO 8601 UTC
+  isDeleted: boolean;       // soft-delete tombstone for sync
+  syncStatus: SyncStatus;
+  version: number;          // monotonic revision counter (conflict resolution)
+}
+
+/** Category hierarchy node. UI enforces max depth 2 (Parent -> Sub). Schema permits deeper for future. */
+export interface CategoryNode extends BaseEntity {
+  name: string;
+  icon: string;             // lucide icon identifier, e.g. 'utensils'
+  colorHex: string;
+  parentId: UUID | null;    // null = root
+  orderIndex: number;
+  monthlyBudgetCapCents?: Cents;
+  isArchived?: boolean;
+}
+
+/** In-memory hydrated tree item (computed, never persisted) */
+export interface CategoryTreeItem extends CategoryNode {
+  depth: number;
+  path: string;             // "Food & Dining > Cafes & Coffee"
+  children: CategoryTreeItem[];
+  totalMonthlySpentCents: Cents; // bottom-up aggregated
+  totalBudgetCapCents: Cents;
+}
+
+export type TransactionType = 'expense' | 'income' | 'transfer';
+
+export interface Transaction extends BaseEntity {
+  amountCents: Cents;
+  type: TransactionType;
+  date: string;             // YYYY-MM-DD — indexed for O(1) range queries
+  time?: string;            // HH:mm
+  categoryId: UUID;
+  note?: string;            // <= 500 chars, validated by valibot
+  tags?: string[];          // <= 5
+  isRecurring: boolean;
+  recurringFrequency?: 'weekly' | 'monthly' | 'yearly';
+  receiptId?: UUID;         // FK -> receiptBlobs (Blob row). NEVER inline base64.
+}
+
+/** Binary attachment stored natively in IndexedDB (Invariant I13) */
+export interface ReceiptAttachment {
+  id: UUID;
+  transactionId: UUID;
+  mimeType: string;         // image/jpeg | image/png | image/webp
+  byteSize: number;         // reject > 5 MB at intake
+  createdAt: string;
+  blob: Blob;
+}
+
+export interface MonthlyBudgetConfig extends BaseEntity {
+  monthYear: string;        // YYYY-MM
+  totalBudgetCapCents: Cents;
+  dailyBurnCapCents?: Cents;   // heatmap calibration; fallback = monthTotal / daysInMonth
+  paydayStartDay?: number;     // 1..31, default 1
+}
+
+export type ThemeMode = 'aurora-sage' | 'twilight-slate' | 'frost-light' | 'oled-black';
+export type AccentColor = 'emerald' | 'violet' | 'cyan' | 'amber';
+
+export interface AppSettings {
+  theme: ThemeMode;
+  accentColor: AccentColor;
+  currencyCode: 'USD' | 'EUR' | 'GBP' | 'INR';
+  autoSnapshotEnabled: boolean;
+  lastSnapshotAt?: string;
+  reduceTransparency: boolean;
+  hapticFeedbackEnabled: boolean;
+  privacyShieldEnabled: boolean;
+}
+
+/** Singleton row persisted under fixed id — fixes v3.1 schema/type mismatch (ADR-15) */
+export interface AppSettingsRecord extends AppSettings {
+  id: 'app-settings';
+}
+
+/** Encrypted snapshot plaintext payload (validated by valibot before encrypt AND after decrypt) */
+export interface BackupSnapshotData {
+  format: 'auraspend-vault';
+  version: '4.0';
+  exportedAt: string;
+  categories: CategoryNode[];
+  transactions: Transaction[];
+  budgets: MonthlyBudgetConfig[];
+  settings: AppSettings;
+  /** Receipt blobs serialized to base64 transiently for portability — allowed only here (I13 exception) */
+  receipts: Array<{ receiptId: UUID; transactionId: UUID; mimeType: string; base64Data: string }>;
+}
+```
+
+> **Restore compatibility:** `restoreFromSnapshot` accepts legacy `version: '3.0'` snapshots (no `format`, `receiptPhotoUri` base64 on transactions, settings without singleton wrapper) and migrates them into v4.0 records during import. Legacy `'2.1'` Vite-era snapshots are out of scope.
+
+---
+
+## 6. Dexie Database Schema (v1)
+
+```typescript
+// src/services/storage/DexieDatabase.ts
+import Dexie, { type Table } from 'dexie';
+import {
+  Transaction, CategoryNode, MonthlyBudgetConfig,
+  AppSettingsRecord, ReceiptAttachment,
+} from '@/types/models';
+
+export class AuraSpendDatabase extends Dexie {
+  transactions!: Table<Transaction, string>;
+  categories!: Table<CategoryNode, string>;
+  budgets!: Table<MonthlyBudgetConfig, string>;
+  appSettings!: Table<AppSettingsRecord, string>;
+  receiptBlobs!: Table<ReceiptAttachment, string>;
+
+  constructor() {
+    super('AuraSpendDB');
+    this.version(1).stores({
+      // compound index [date+categoryId] powers day+category grouping in O(log n)
+      transactions: 'id, date, categoryId, type, isRecurring, [date+categoryId], syncStatus',
+      categories:  'id, parentId, orderIndex, syncStatus',
+      budgets:     'id, monthYear, syncStatus',
+      appSettings: 'id',                                   // singleton row 'app-settings'
+      receiptBlobs:'id, transactionId',                    // Blob objects stored natively
+      // Phase 2 will add via version(2): outbox: '++seq, entityRef, createdAt'
+    });
+  }
+}
+
+let dbInstance: AuraSpendDatabase | null = null;
+
+export function getDatabase(): AuraSpendDatabase {
+  if (typeof window === 'undefined') {
+    throw new Error('AuraSpendDatabase is client-only (Invariant I06).');
+  }
+  if (!dbInstance) dbInstance = new AuraSpendDatabase();
+  return dbInstance;
+}
+```
+
+**Operational notes**
+- **Multi-tab safety:** Dexie live queries propagate cross-tab via IndexedDB events; writes bump `version` and `updatedAt`. Last-write-wins locally; true conflict resolution belongs to Phase 2.
+- **Schema evolution:** additive `this.version(n)` blocks only (I04). Never edit a shipped store definition.
+- **Quota:** blob-heavy databases must surface `navigator.storage.estimate()` in the Backup screen.
+
+---
+
+## 7. Storage Repository Contract & Live-Query Seam
+
+```typescript
+// src/services/storage/IExpenseRepository.ts
+import type {
+  Transaction, CategoryNode, CategoryTreeItem, MonthlyBudgetConfig,
+  AppSettingsRecord, BackupSnapshotData, ReceiptAttachment, UUID, Cents,
+} from '@/types/models';
+
+type EntityBase = 'id' | 'createdAt' | 'updatedAt' | 'isDeleted' | 'syncStatus' | 'version';
+
+export interface IExpenseRepository {
+  // --- Transactions ---
+  getTransactionsByDate(dateStr: string): Promise<Transaction[]>;
+  getTransactionsByMonth(yearMonth: string): Promise<Transaction[]>;
+  getTransactionById(id: UUID): Promise<Transaction | null>;
+  addTransaction(tx: Omit<Transaction, EntityBase>): Promise<Transaction>;
+  updateTransaction(id: UUID, updates: Partial<Transaction>): Promise<Transaction>;
+  deleteTransaction(id: UUID, hardDelete?: boolean): Promise<void>; // soft tombstone default
+
+  // --- Category tree ---
+  getAllCategoryNodes(): Promise<CategoryNode[]>;
+  getCategoryTree(monthYear?: string): Promise<CategoryTreeItem[]>;
+  getLeafCategoryShortcuts(limit?: number): Promise<CategoryNode[]>;
+  addCategoryNode(node: Omit<CategoryNode, EntityBase>): Promise<CategoryNode>;
+  updateCategoryNode(id: UUID, updates: Partial<CategoryNode>): Promise<CategoryNode>;
+  reparentCategoryNode(nodeId: UUID, newParentId: UUID | null, newOrderIndex: number): Promise<void>;
+  deleteCategoryNode(id: UUID): Promise<void>; // blocked while transactions reference node
+
+  // --- Budgets & analytics ---
+  getBudgetForMonth(yearMonth: string): Promise<MonthlyBudgetConfig | null>;
+  setMonthlyBudget(budget: Omit<MonthlyBudgetConfig, EntityBase>): Promise<MonthlyBudgetConfig>;
+  getDailySpendSummary(yearMonth: string): Promise<Record<string, Cents>>;
+
+  // --- Receipt attachments ---
+  attachReceipt(transactionId: UUID, file: Blob, mimeType: string): Promise<ReceiptAttachment>;
+  getReceipt(receiptId: UUID): Promise<ReceiptAttachment | null>;
+  deleteReceipt(receiptId: UUID): Promise<void>;
+
+  // --- Settings ---
+  getSettings(): Promise<AppSettingsRecord>;
+  updateSettings(patch: Partial<AppSettings>): Promise<AppSettingsRecord>;
+
+  // --- Vault ---
+  createBackupSnapshot(): Promise<BackupSnapshotData>;
+  restoreFromSnapshot(data: BackupSnapshotData): Promise<boolean>;
+  clearAllData(): Promise<void>;
+}
+```
+
+**Live-query seam (Invariants I10/I11):** reactive reads are implemented exclusively in `services/storage/live.ts` using Dexie's `useLiveQuery` over `getDatabase()`:
+
+```typescript
+// src/services/storage/live.ts  (shape reference — components import THESE, never dexie)
+export function useLiveTransactionsByDate(dateStr: string): Transaction[] | undefined;
+export function useLiveTransactionsByMonth(yearMonth: string): Transaction[] | undefined;
+export function useLiveCategoryTree(monthYear?: string): CategoryTreeItem[] | undefined;
+export function useLiveLeafShortcuts(limit?: number): CategoryNode[] | undefined;
+export function useLiveDailySpend(yearMonth: string): Record<string, Cents> | undefined;
+export function useLiveSettings(): AppSettingsRecord | undefined;
+```
+
+This keeps the repository contract promise-based and implementation-agnostic while preserving reactive UX — and lets the Phase 2 `SupabaseCloudRepository` swap in behind identical seams.
+
+---
+
+## 8. Algorithmic Specifications
+
+### 8.1 Integer Cents Parse & Format (`utils/money.ts`)
+- **Parse (input → cents):** accept keypad strings matching `^\d{1,9}([.,]\d{0,2})?$`. Normalize `,`→`.`, split on `.`, pad/truncate fraction to 2 digits, concatenate digits as an integer. **Never** apply `parseFloat`/float multiplication to user input.
+  - `"42.5"` → `4250`; `"42"` → `4200`; `"0.05"` → `5`.
+- **Format (cents → display):** `Intl.NumberFormat(clientLocale, { style: 'currency', currency })`. Symbol and placement derive from `currencyCode` — no manual symbol maps. Called only inside client components (I07).
+- **CSS pairing:** every formatted value renders inside an element carrying the `tabular` utility class (I16).
+
+### 8.2 Hare-Niemeyer Largest Remainder (`utils/mathAllocation.ts`)
+Given parent cents `P` and child weights `w[i]` (derived from user percentages):
+
+1. `quota[i] = P * w[i] / Σw`
+2. `alloc[i] = floor(quota[i])`
+3. `remainder[i] = quota[i] − alloc[i]`
+4. `shortfall = P − Σ alloc`
+5. Sort by `remainder` desc (tie-break: `orderIndex` asc), distribute `+1` cent to the first `shortfall` nodes.
+6. **Guarantee:** `Σ alloc ≡ P` — zero-penny drift. Property tests assert this invariant across randomized inputs (I23).
+
+### 8.3 Bottom-Up Tree Rollup
+Post-order traversal: `Spent[node] = directSpend[node] + Σ Spent[child]`; identical rule for budget caps. Powers Category Manager bars, Tree Graph rollup badges, and Report drill-downs from one shared computation in `useCategoryTree`.
+
+### 8.4 Leaf Shortcut Indexer (`utils/leafShortcuts.ts`)
+Score each leaf category from the trailing 50 logs:
+```
+score = 0.7 × normalizedFrequency(30d) + 0.3 × exp(−hoursSinceLastUse / 24)
+```
+Top 6 become quick-log chips (I15). Ties break by `orderIndex`. Recomputed reactively after each transaction write.
+
+---
+
+## 9. PWA & Offline Architecture
+
+### 9.1 Build Configuration (`next.config.ts`)
+```typescript
+import type { NextConfig } from 'next';
+import withSerwistInit from '@serwist/next';
+
+const withSerwist = withSerwistInit({
+  swSrc: 'src/app/sw.ts',
+  swDest: 'public/sw.js',
+  disable: process.env.NODE_ENV === 'development',
+  reloadOnOnline: true,
+});
+
+const nextConfig: NextConfig = {
+  reactStrictMode: true,
+  output: 'export',                    // I05 — removed only at Sprint 08
+  optimizePackageImports: ['lucide-react', 'date-fns', 'motion'], // stable top-level since Next 15 (A15)
+};
+
+export default withSerwist(nextConfig);
+```
+
+### 9.2 Service Worker Behavior (`src/app/sw.ts`)
+- Pre-caches the full `__SW_MANIFEST` build output (app shell + chunks).
+- `skipWaiting: false` + `clientsClaim: true` + `navigationPreload: true`.
+- **RSC payload cache (I08):** requests with `request.destination === 'empty'` targeting `/_next/data/`, `*.rsc`, or `*.txt` use a `NetworkFirst` handler against cache `next-rsc-payloads` (max 120 entries, 30-day expiry). Without this, offline tab transitions white-screen.
+- **Update flow (I24):** new worker waits → `PWAProvider` shows Sonner toast *"New version available"* → explicit tap posts `SKIP_WAITING` → `controllerchange` triggers a single guarded `location.reload()` (session-flag loop protection).
+
+### 9.3 Manifest (`src/app/manifest.ts`)
+`standalone`, `portrait`, `start_url: '/'`, background `#0F1412`, theme `#007AFF`, icons 192+512 (`maskable` + `any`). iOS additionally receives `apple-touch-icon` link metadata.
+
+### 9.4 Storage Persistence Bootstrap (I09)
+On first client mount: request `navigator.storage.persist()` once, then read `persisted()`.
+- **Granted** → silent.
+- **Denied / unsupported (common on iOS)** → one-time dismissible banner explaining data-eviction risk + enablement guidance; if `autoSnapshotEnabled`, a snapshot reminder fires every 14 days. Backup screen always displays `storage.estimate()` usage/quota.
+
+### 9.5 Secure Context Requirement
+Web Crypto, `crypto.randomUUID`, service workers, and installability all require HTTPS (or localhost). Any deployment not serving HTTPS is invalid by definition.
+
+---
+
+## 10. SSR Safety & Hydration Patterns
+
+Even under static export, Next prerenders pages at build time. Therefore:
+
+1. All database-touching components are `'use client'` and mount-guarded through a `ClientOnly` wrapper (render `null`/skeleton pre-mount) — prevents `indexedDB is not defined` during prerender (I06).
+2. Currency/date rendering happens post-mount or with `suppressHydrationWarning` (I07). Locale is captured once client-side (`navigator.language`) into a module-scoped formatter factory.
+3. Theme application: `data-theme` attribute set pre-paint by an inline head script reading localStorage to avoid flash-of-default-theme; React hydration reconciles afterward.
+4. No module-scope `window`/`navigator` access anywhere outside files explicitly marked `*.client.ts`.
+
+---
+
+## 11. Directory & Codebase Architecture
+
+```text
+aura-spend/
+├── public/
+│   ├── favicon.ico
+│   └── icons/                          # maskable 192/512 + apple-touch-icon
+│                                       # (no mockups — stitch/ never ships; DEVOPS §1)
+├── e2e/                                # Playwright specs (offline journeys, install, update flow)
+├── src/
+│   ├── app/
+│   │   ├── (shell)/                    # persistent tab layout
+│   │   │   ├── layout.tsx              # LiquidGlassTabBar + FAB host
+│   │   │   ├── page.tsx                # Calendar Home (month ⇄ week toggle)
+│   │   │   ├── ledger/page.tsx         # Transaction Ledger
+│   │   │   ├── categories/page.tsx     # Category Manager
+│   │   │   ├── categories/tree/page.tsx# Spatial Tree Graph
+│   │   │   ├── reports/page.tsx        # Overview / Categories / Trends sub-tabs
+│   │   │   └── settings/
+│   │   │       ├── page.tsx            # Settings Main
+│   │   │       ├── theme/page.tsx      # Theme & Accent Picker
+│   │   │       └── backup/page.tsx     # Backup & Restore Vault
+│   │   ├── print/report/[month]/page.tsx  # Print-to-PDF view (@media print)
+│   │   ├── api/sync/route.ts           # Phase 2 only (inactive under export)
+│   │   ├── layout.tsx                  # fonts, providers, theme bootstrap script
+│   │   ├── manifest.ts
+│   │   ├── sw.ts                       # Serwist worker
+│   │   └── globals.css                 # Tailwind v4 @theme + Liquid Glass tokens
+│   ├── components/
+│   │   ├── common/                     # GlassCard, GlassButton, HairlineDivider, ClientOnly
+│   │   ├── navigation/                 # LiquidGlassTabBar, FloatingActionButton
+│   │   ├── calendar/                   # CalendarGrid, DayCell, SpendingHeatmap, WeekStrip
+│   │   ├── drawers/                    # QuickLogDrawer, DayDetailDrawer, CategoryEditDrawer,
+│   │   │                               #   BillDetailDrawer, NumpadKeypad, SmartLeafChips
+│   │   ├── tree/                       # LinearTreeGraph, TreeNodeRow, BranchConnector
+│   │   ├── charts/                     # DonutChart, GaugeArc, VelocityBars, CumulativeLine
+│   │   ├── reports/                    # MetricCard, RankedCategoryList, LedgerRow
+│   │   └── providers/                  # StorageProvider, PWAProvider, ThemeProvider
+│   ├── hooks/
+│   │   ├── useCalendarMatrix.ts
+│   │   ├── useCategoryTree.ts
+│   │   ├── useFinancialMath.ts
+│   │   ├── useHapticFeedback.ts        # capability-detected ladder (§13)
+│   │   └── usePrivacyShield.ts         # blur amounts + visibilitychange overlay
+│   ├── services/
+│   │   ├── storage/
+│   │   │   ├── IExpenseRepository.ts
+│   │   │   ├── DexieDatabase.ts
+│   │   │   ├── DexieRepository.ts
+│   │   │   ├── live.ts                 # reactive hook seam (I11)
+│   │   │   └── SupabaseRepository.ts   # Phase 2 stub
+│   │   ├── export/csvExporter.ts       # PapaParse + BOM
+│   │   ├── export/printReport.ts       # opens print route, triggers window.print()
+│   │   └── security/cryptoVault.ts     # PBKDF2 + AES-GCM envelope (§16)
+│   ├── stores/
+│   │   ├── useAppStore.ts              # activeDate, activeDrawer, subtreeFilter
+│   │   └── useThemeStore.ts            # theme, accent, privacyShield
+│   ├── types/models.ts
+│   └── utils/
+│       ├── money.ts                    # parseAmountToCents / formatCents
+│       ├── mathAllocation.ts           # Hare-Niemeyer
+│       ├── leafShortcuts.ts            # scorer (§8.4)
+│       ├── cn.ts
+│       └── validation.ts               # valibot schemas
+├── next.config.ts                      # NOTE: no tailwind.config.ts (Tailwind v4 CSS-first)
+├── tsconfig.json
+├── vitest.config.ts
+├── playwright.config.ts
+└── package.json
+```
+
+---
+
+## 12. Styling System — Tailwind CSS v4, CSS-First
+
+No `tailwind.config.ts`. Design tokens live in `globals.css` using the v4 `@theme` directive, mapped onto the Liquid Glass custom properties so utilities like `bg-glass`, `text-primary`, `border-hairline` are generated automatically:
+
+```css
+/* src/app/globals.css */
+@import "tailwindcss";
+
+@theme inline {
+  --color-canvas: var(--bg-canvas);
+  --color-glass: var(--glass-surface);
+  --color-glass-nested: var(--glass-surface-nested);
+  --color-hairline: var(--hairline);
+  --color-text-primary: var(--text-primary);
+  --color-text-secondary: var(--text-secondary);
+  --color-accent: var(--accent-primary);
+  --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, sans-serif;
+}
+
+:root[data-theme="aurora-sage"] {        /* default — Zen Biophilic */
+  --bg-canvas: #0F1412;
+  --glass-surface: rgba(28, 38, 34, 0.65);
+  --glass-surface-nested: rgba(40, 54, 48, 0.75);
+  --glass-border: rgba(127, 227, 181, 0.15);
+  --glass-specular: linear-gradient(135deg, rgba(255,255,255,.4) 0%, rgba(127,227,181,.1) 40%, transparent 100%);
+  --glass-blur: 20px;
+  --glass-saturation: 160%;
+  --hairline: rgba(255,255,255,0.08);
+  --text-primary: #F0FDF4;
+  --text-secondary: #86EFAC;
+  --accent-primary: #007AFF;
+  /* twilight-slate / frost-light / oled-black follow the same token shape — values per ../design/UI_DESIGN_SPEC */
+}
+
+.tabular { font-variant-numeric: tabular-nums; }        /* I16 */
+
+.safe-bottom { padding-bottom: env(safe-area-inset-bottom); }
+
+@media (prefers-reduced-transparency: reduce) {
+  :root { --glass-blur: 0px; --glass-surface: var(--solid-equivalent); }
+}
+[data-reduce-transparency="true"] {                      /* manual setting wins too */
+  --glass-blur: 0px;
+}
+```
+
+**Rules recap:** glass classes exist only in `components/navigation`, `components/common/GlassCard` (sheet containers), and sticky headers (I18). Flat content uses solid fills + 1px hairlines only.
+
+---
+
+## 13. Haptics & Interaction Feedback Strategy
+
+`navigator.vibrate` **does not exist on iOS Safari/WKWebView**. Feedback is therefore tiered and capability-detected at runtime (I17):
+
+| Tier | Mechanism | Platforms | Trigger points |
+| :--- | :--- | :--- | :--- |
+| 1 | `navigator.vibrate(pattern)` — 8ms tick, 16ms commit, [10,30] error | Android Chromium only (feature-detect `typeof navigator.vibrate === 'function'`) | keypad keys, chip save, bill paid, destructive confirm |
+| 2 | Spring press states via `motion`: scale 0.97 / opacity 0.9 on pointerdown, spring release | All platforms | every interactive element |
+| 3 | Optional audio tick (WebAudio, ≤30ms, default OFF, respects silent-switch etiquette) | All | same as Tier 1 when enabled |
+
+Master switch: `hapticFeedbackEnabled` (default ON) gates all tiers simultaneously. Tier 1 silently no-ops where unsupported — code paths must never assume it fired.
+
+---
+
+## 14. Export Engines
+
+### 14.1 CSV (`services/export/csvExporter.ts`)
+- `Papa.unparse` over the current filtered ledger view; prepended UTF-8 BOM (`\uFEFF`) so Excel renders `₹/€/£` correctly.
+- Filename: `aura-spend-export-YYYYMMDD-HHmm.csv`. Columns mirror the ledger (date, time, type, category path, note, tags, amount in major units with 2 decimals).
+
+### 14.2 PDF — Print Pipeline (default)
+1. Route `/print/report/[month]` renders a dedicated A4/Letter stylesheet view: header, KPI table, category breakdown, day-by-day ledger — all flat-material, tabular figures.
+2. `printReport.ts` opens the route (hidden iframe or new tab), awaits load, calls `window.print()`; user saves as PDF via the native dialog.
+3. **Zero dependencies, perfect Unicode (₹ € £), matches on-screen typography.**
+
+### 14.3 Programmatic PDF (gated)
+If Sprint 06 acceptance requires generating a `.pdf` Blob programmatically (e.g., for share-sheet integration), reopen ADR-10: adopt `jspdf` + `jspdf-autotable` **only with an embedded Unicode font subset** (NotoSans regular+bold, subset to used glyphs) and lazy-load it inside the backup route. Budget impact must be re-approved against §18.
+
+---
+
+## 15. SVG Chart Kit (`components/charts/*`)
+
+Pure-function SVG components driven by plain-data props; total budget **≤3 KB gzipped** combined.
+
+| Component | Visual | Interaction |
+| :--- | :--- | :--- |
+| `DonutChart` | stroke-dasharray segments around center-total label | active segment pullout (transform translate along bisector) synced with legend hover/tap |
+| `GaugeArc` | 270° arc for burn-rate projection | threshold tick marks (75% amber, 100% coral) |
+| `VelocityBars` | weekday vs weekend average pairs | tap bar → highlight peak-days list entry |
+| `CumulativeLine` | MTD cumulative spend polyline vs dashed budget ceiling | touch scrubber showing date + running total |
+
+Accessibility: every chart exposes `role="img"` + `aria-label` summary (e.g., *"August 2026: Food & Dining 42% of expenses"*) plus a visually-hidden data table fallback.
+
+---
+
+## 16. Vault Crypto Specification (`services/security/cryptoVault.ts`)
+
+**Derivation:** PBKDF2-HMAC-SHA256, **600,000 iterations**, 16-byte random salt → 256-bit AES-GCM key.  
+**Encryption:** AES-GCM, 96-bit random IV per encryption (never reused), default 128-bit tag.
+
+Envelope written to disk (JSON):
+```json
+{
+  "format": "auraspend-vault",
+  "version": "4.0",
+  "createdAt": "2026-08-22T10:00:00Z",
+  "kdf": { "name": "PBKDF2", "hash": "SHA-256", "iterations": 600000, "salt": "<b64>" },
+  "cipher": { "name": "AES-GCM", "bits": 256, "iv": "<b64>" },
+  "ciphertext": "<b64>"
+}
+```
+
+Flow: serialize `BackupSnapshotData` → valibot-validate → encrypt → download `.aura.json`. Restore: read file → decrypt (wrong password ⇒ `OperationError` ⇒ friendly message) → valibot-validate plaintext → confirm replace-all dialog → transactional write. Passwords are never stored, logged, or derivable from artifacts. Minimum password length 8 with strength meter.
+
+---
+
+## 17. Testing Strategy & Quality Gates
+
+| Level | Tooling | Required coverage |
+| :--- | :--- | :--- |
+| Unit | Vitest | `money.ts` parse/format edge cases; `mathAllocation.ts` property tests (random weights × random budgets ⇒ exact-sum, deterministic); `leafShortcuts` scorer; calendar matrix generator (month boundaries, leap years) |
+| Integration | Vitest + `fake-indexeddb` | `DexieRepository` CRUD, soft-delete tombstones, reparent integrity, daily-summary aggregation, snapshot create→wipe→restore round-trip incl. receipts |
+| Component | RTL + user-event | quick-log 2-tap flow, keypad input constraints, heatmap band mapping, privacy shield blur |
+| E2E | Playwright | cold boot offline (`context.setOffline(true)`): navigate all tabs, log expense, hard-reload ⇒ data persists; manifest/installability assertions; SW update-toast flow |
+| Accessibility | axe-core | zero critical violations on all routes; focus traps verified on drawers |
+
+**CI pipeline (every push):** typecheck → eslint → unit+integration → build with `size-limit` budgets (§18) → Playwright smoke (PR only) → axe scan artifact. Coverage gates per I23 fail the run.
+
+---
+
+## 18. Performance Budgets (CI-enforced, I21/I22)
+
+| Metric | Budget |
+| :--- | :--- |
+| Initial JS, calendar route (gzip, incl. framework) | ≤ 180 KB |
+| Incremental JS, reports route (SVG chart kit) | ≤ 40 KB |
+| Incremental JS, export/print modules | ≤ 20 KB |
+| LCP, mid-tier Android profile | < 2.5 s |
+| Cold interactive | < 3.0 s mobile / < 1.5 s desktop |
+| Perceived tab switch | < 100 ms, zero flicker (persistent shell) |
+| INP | < 200 ms |
+| Month-grid heatmap paint | within frame budget (31 cells, batched) |
+| Scroll/gesture | 60 fps; no long tasks > 50 ms during scroll |
+
+Enforcement: `size-limit` fails CI on breach; `@next/bundle-analyzer` report uploaded as artifact for triage.
+
+---
+
+## 19. Hosting & Deployment Matrix
+
+| Phase | Target | Requirements |
+| :--- | :--- | :--- |
+| 1 | Any static CDN: Vercel, Cloudflare Pages, Netlify, GitHub Pages | HTTPS mandatory. `Cache-Control: immutable` on `/_next/static/*`; `no-cache` on `/sw.js` and HTML. GitHub Pages subpath needs `assetPrefix` + `basePath` configuration decided at scaffold time. |
+| 2 | Node-capable host (Vercel recommended) | Remove `output: 'export'`; enables `/api/sync` Route Handlers, Server Actions, `@supabase/ssr` middleware cookie auth. Environment secrets (`SUPABASE_URL`, anon key) injected server-side where appropriate. |
+
+RLS policies on Supabase remain the real security boundary in either topology; server code never becomes trusted with more than the client could do — it exists for cookie-based auth ergonomics and sync batching.
+
+---
+
+## 20. Phase 2 Cloud Sync Blueprint
+
+```mermaid
+sequenceDiagram
+    participant U as User Action
+    participant L as Local IndexedDB (Dexie)
+    participant Q as Outbox Queue (IndexedDB)
+    participant W as Sync Worker
+    participant API as POST /api/sync
+    participant DB as Supabase PostgreSQL
+
+    U->>L: addTransaction(tx)  [syncStatus='pending_upload']
+    L->>Q: enqueue mutation payload
+    L-->>U: optimistic 0ms UI update
+
+    alt online (or 'online' event fires)
+        W->>Q: poll batch (<=50 mutations)
+        W->>API: POST mutations + lastSyncCursor
+        API->>DB: idempotent upserts
+        Note over DB: ON CONFLICT (id) DO UPDATE<br/>WHERE excluded.version > table.version
+        API-->>W: 200 { syncedIds, conflicts[], serverChanges[] }
+        W->>L: mark synced / flag conflicts / apply serverChanges
+    else offline
+        W->>Q: retain until connectivity returns
+    end
+```
+
+Key properties:
+1. **Offline-first non-blocking writes** — local commit always precedes queueing (I20 survives into Phase 2).
+2. **Idempotent, version-guarded upserts** — replays are safe; stale writes lose deterministically.
+3. **Conflicts** surface as `syncStatus='conflict'` + a resolution sheet (keep mine / take theirs / keep both as duplicate).
+4. **Schema parity** — UUIDv4 text PKs, integer-cent bigint columns, ISO timestamps map 1:1 from Dexie models (§5).
+5. **Auth** — Supabase SSR cookie sessions via middleware; login is additive and never gates offline functionality.
+
+---
+
+## 21. Initialization Commands
+
+```bash
+# 1. Scaffold (note: explicit import alias — the codebase uses @/ paths everywhere)
+npx create-next-app@latest aura-spend \
+  --typescript --tailwind --app --src-dir --eslint --import-alias "@/*"
+
+cd aura-spend
+
+# 2. Runtime dependencies (Phase 1 complete set — no dead weight)
+npm i dexie dexie-react-hooks zustand valibot date-fns \
+      @serwist/next serwist clsx tailwind-merge vaul motion \
+      lucide-react sonner papaparse
+
+# 3. Engineering infrastructure
+npm i -D vitest @vitest/coverage-v8 jsdom \
+      @testing-library/react @testing-library/user-event @testing-library/jest-dom \
+      fake-indexeddb @playwright/test axe-core \
+      @types/papaparse @next/bundle-analyzer size-limit @size-limit/preset-app
+
+# 4. Gated / deferred installs — run ONLY at their sprint gate
+#    Sprint 05 (if SVG kit insufficient): npm i recharts
+#    Sprint 06 (if programmatic PDF required): npm i jspdf jspdf-autotable
+#    Sprint 08: npm i @supabase/supabase-js @supabase/ssr
+
+npm run dev
+```
+
+---
+
+## 22. Summary Checklist for AI Agents & Engineers
+
+1. Never import Dexie (or `getDatabase`) in presentation components → use `IExpenseRepository` / `services/storage/live.ts` hooks (I10/I11).
+2. Never store floats → integer cents only; parse via `parseAmountToCents`, display via `formatCents` + `tabular` class (I01/I16).
+3. Never touch `window`/`navigator`/indexedDB outside client boundaries → `'use client'` + `ClientOnly` (I06/I07).
+4. Generate ids with `crypto.randomUUID()` only (I02).
+5. Split budgets exclusively through the Hare-Niemeyer util (I03).
+6. Store receipt media as Blob rows; base64 only inside exported snapshot JSON (I13).
+7. Feature-detect haptics/persist/install and follow the degradation ladders (I09/I17).
+8. Keep glass off flat content; isolate compositor layers (I18/I19).
+9. Lazy-load charts/export modules inside their routes (I21).
+10. Preserve the 2-tap fast path whenever logging UX evolves (I15).
+11. Respect prompt-mode SW updates; no surprise reloads mid-log (I24).
+12. Ship tests with the ticket — math utils demand 100% branch coverage (I23).
+
+---
+
+## 23. Cross-References & Changelog
+
+| Document | Role |
+| :--- | :--- |
+| [`alpha/PRD.md`](./PRD.md) | Product scope, functional/non-functional requirements, QA matrix |
+| [`../design/UI_DESIGN_SPEC.md`](../design/UI_DESIGN_SPEC.md) | Screen layouts, component anatomy, material physics (visual truth — ACTIVE) |
+| [`../design/UI_VERIFICATION_CHECKLIST.md`](../design/UI_VERIFICATION_CHECKLIST.md) | QA audit methodology (ACTIVE) |
+| [`alpha/roadmap/00_MASTER_ROADMAP.md`](./roadmap/00_MASTER_ROADMAP.md) + sprint files | Delivery sequencing (Sprints 01–08) |
+| [`../stitch/manifest.json`](../stitch/manifest.json), `../stitch/design_system/*` | Prototype screens and design tokens |
+| [`alpha/DEVOPS.md`](./DEVOPS.md) | Version control, CI/CD, container stance, security checklist |
+| [`../archive/NEXTJS_ARCHITECTURE_SPEC_v3.1.md`](../archive/NEXTJS_ARCHITECTURE_SPEC_v3.1.md) | Superseded predecessor (frozen history) |
+| [`../archive/TECH_STACK_SPEC_Vite_v2.1_RETIRED.md`](../archive/TECH_STACK_SPEC_Vite_v2.1_RETIRED.md) | **Retired — Vite-based; excluded by product decision** |
+
+**v4.0-alpha changelog:** see §0.1 amendment table (A1–A15) and ADR register (§2). Subsequent changes append here with date + rationale.
+
+- **2026-08-23:** §11 removed `public/mockups/` — prototype assets live only in `../stitch/` and must never enter build output (policy: [`DEVOPS.md`](./DEVOPS.md) §1). Registered [`DEVOPS.md`](./DEVOPS.md) as the process authority.
+- **2026-08-23 (repo restructure):** legacy documents relocated to `../archive/` with version-suffixed filenames; active design references moved to `../design/`; `stitch/` untouched; all registry paths above updated accordingly.

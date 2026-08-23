@@ -1,0 +1,357 @@
+<!DOCTYPE html><html class="light" lang="en"><head>
+<meta charset="utf-8">
+<meta content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" name="viewport">
+<title>AuraSpend - Edit Category</title>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet">
+<script id="tailwind-config">
+        tailwind.config = {
+            darkMode: "class",
+            theme: {
+                extend: {
+                    "colors": {
+                        "outline-variant": "#c1c6d7",
+                        "inverse-on-surface": "#f0f0f5",
+                        "surface-container-low": "#f3f3f8",
+                        "surface-container-highest": "#e2e2e7",
+                        "surface-bright": "#f9f9fe",
+                        "primary-fixed-dim": "#adc6ff",
+                        "on-primary-fixed-variant": "#004493",
+                        "on-tertiary-fixed": "#1e1c0e",
+                        "on-secondary": "#ffffff",
+                        "surface-container-high": "#e8e8ed",
+                        "on-background": "#1a1c1f",
+                        "secondary-fixed-dim": "#bdcabe",
+                        "surface-variant": "#e2e2e7",
+                        "on-surface-variant": "#414755",
+                        "tertiary-container": "#797562",
+                        "tertiary-fixed-dim": "#ccc6b1",
+                        "background": "#f9f9fe",
+                        "on-error-container": "#93000a",
+                        "tertiary-fixed": "#e9e2cc",
+                        "primary": "#0058bc",
+                        "secondary-fixed": "#d9e6da",
+                        "on-tertiary": "#ffffff",
+                        "surface-tint": "#005bc1",
+                        "on-error": "#ffffff",
+                        "error-container": "#ffdad6",
+                        "on-surface": "#1a1c1f",
+                        "inverse-surface": "#2e3034",
+                        "on-secondary-container": "#5b675e",
+                        "primary-fixed": "#d8e2ff",
+                        "on-tertiary-fixed-variant": "#4a4737",
+                        "on-primary-container": "#fefcff",
+                        "surface-container": "#ededf2",
+                        "on-tertiary-container": "#fffbff",
+                        "secondary": "#556158",
+                        "outline": "#717786",
+                        "tertiary": "#605c4b",
+                        "inverse-primary": "#adc6ff",
+                        "surface-container-lowest": "#ffffff",
+                        "secondary-container": "#d9e6da",
+                        "error": "#ba1a1a",
+                        "primary-container": "#0070eb",
+                        "surface": "#f9f9fe",
+                        "on-secondary-fixed": "#131e17",
+                        "on-primary-fixed": "#001a41",
+                        "on-primary": "#ffffff",
+                        "on-secondary-fixed-variant": "#3e4a41",
+                        "surface-dim": "#d9dade"
+                    },
+                    "borderRadius": {
+                        "DEFAULT": "0.25rem",
+                        "lg": "0.5rem",
+                        "xl": "0.75rem",
+                        "full": "9999px"
+                    },
+                    "spacing": {
+                        "stack-gap": "12px",
+                        "section-margin": "32px",
+                        "container-margin": "16px",
+                        "card-padding": "20px"
+                    },
+                    "fontFamily": {
+                        "headline-lg": ["Inter"],
+                        "headline-lg-mobile": ["Inter"],
+                        "card-header": ["Inter"],
+                        "card-header-mobile": ["Inter"],
+                        "label-caps": ["Inter"],
+                        "label-caps-mobile": ["Inter"],
+                        "body-md": ["Inter"],
+                        "body-md-mobile": ["Inter"],
+                        "currency-display": ["Inter"],
+                        "currency-display-mobile": ["Inter"]
+                    },
+                    "fontSize": {
+                        "headline-lg": ["28px", { "lineHeight": "34px", "letterSpacing": "-0.02em", "fontWeight": "600" }],
+                        "headline-lg-mobile": ["24px", { "lineHeight": "30px", "letterSpacing": "-0.02em", "fontWeight": "600" }],
+                        "card-header": ["17px", { "lineHeight": "22px", "letterSpacing": "-0.01em", "fontWeight": "600" }],
+                        "card-header-mobile": ["16px", { "lineHeight": "22px", "letterSpacing": "-0.01em", "fontWeight": "600" }],
+                        "label-caps": ["12px", { "lineHeight": "16px", "letterSpacing": "0.05em", "fontWeight": "600" }],
+                        "label-caps-mobile": ["11px", { "lineHeight": "14px", "letterSpacing": "0.05em", "fontWeight": "600" }],
+                        "body-md": ["14px", { "lineHeight": "20px", "fontWeight": "400" }],
+                        "body-md-mobile": ["14px", { "lineHeight": "20px", "fontWeight": "400" }],
+                        "currency-display": ["22px", { "lineHeight": "28px", "fontWeight": "500" }],
+                        "currency-display-mobile": ["20px", { "lineHeight": "26px", "fontWeight": "500" }]
+                    }
+                }
+            }
+        }
+    </script>
+<style>
+        body {
+            background-color: #F2F2F7;
+            -webkit-font-smoothing: antialiased;
+            -moz-osx-font-smoothing: grayscale;
+        }
+        
+        .material-symbols-outlined {
+            font-variation-settings: 'FILL' 0, 'wght' 300, 'GRAD' 0, 'opsz' 24;
+        }
+        
+        /* Specific override for 1.5px stroke icons */
+        .icon-stroke-light {
+            font-variation-settings: 'FILL' 0, 'wght' 200, 'GRAD' 0, 'opsz' 24;
+        }
+
+        .liquid-glass-modal {
+            background-color: rgba(255, 255, 255, 0.85);
+            backdrop-filter: blur(20px);
+            -webkit-backdrop-filter: blur(20px);
+            box-shadow: inset 0 1px 0 0 rgba(255, 255, 255, 0.4);
+        }
+
+        /* Swatch Selection Styles */
+        input[type="radio"].swatch-radio:checked + label {
+            transform: scale(1.15);
+            box-shadow: 0 0 0 2px white, 0 0 0 4px currentColor;
+        }
+        
+        input[type="radio"].icon-radio:checked + label {
+            background-color: var(--tw-color-primary-container, #0070eb);
+            color: white;
+            border-color: transparent;
+        }
+    </style>
+<style>
+@keyframes modalEntrance {
+  from { transform: translateY(100%); opacity: 0; }
+  to { transform: translateY(0); opacity: 1; }
+}
+@keyframes staggeredReveal {
+  from { opacity: 0; transform: scale(0.98) translateY(10px); }
+  to { opacity: 1; transform: scale(1) translateY(0); }
+}
+@media (prefers-reduced-motion: reduce) {
+  * {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+.stagger-item {
+  animation: staggeredReveal 0.4s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+</style></head>
+<body class="bg-[#F2F2F7] text-on-background min-h-screen flex items-end md:items-center justify-center font-body-md-mobile md:font-body-md overflow-hidden">
+<!-- Modal Container (Sheet Model for Mobile, Modal for Desktop) -->
+<div class="liquid-glass-modal w-full md:max-w-[600px] h-[95vh] md:h-auto md:max-h-[85vh] rounded-t-3xl md:rounded-3xl flex flex-col relative z-50 transform transition-transform duration-300 shadow-2xl" style="transition-timing-function: cubic-bezier(0.22, 1, 0.36, 1); animation: 0.5s cubic-bezier(0.22, 1, 0.36, 1) 0s 1 normal forwards running modalEntrance;">
+<!-- Drag Handle (Mobile only) -->
+<div class="w-full flex justify-center pt-3 pb-1 md:hidden">
+<div class="w-12 h-1.5 bg-outline-variant/50 rounded-full"></div>
+</div>
+<!-- Top App Bar equivalent for Modal -->
+<div class="flex justify-between items-center px-container-margin py-4 border-b-[0.5px] border-outline-variant/30 shrink-0">
+<button class="text-primary font-body-md-mobile md:font-body-md font-medium active:opacity-50 transition-opacity active:scale-95 transition-transform">Cancel</button>
+<h1 class="text-card-header-mobile md:text-card-header text-on-surface">Edit Category</h1>
+<button class="text-primary font-body-md-mobile md:font-body-md font-semibold active:opacity-50 transition-opacity active:scale-95 transition-transform">Save</button>
+</div>
+<!-- Scrollable Content Canvas -->
+<div class="flex-1 overflow-y-auto px-container-margin py-section-margin custom-scrollbar">
+<div class="flex flex-col gap-section-margin pb-20">
+<!-- Header: Live Icon Preview -->
+<div class="flex flex-col items-center gap-4 stagger-item" style="animation-delay: 0.1s;">
+<div class="w-16 h-16 rounded-full bg-[#FF9500] text-white flex items-center justify-center shadow-sm transition-colors duration-300" id="live-icon-preview-bg">
+<span class="material-symbols-outlined icon-stroke-light text-[32px]" id="live-icon-preview">local_cafe</span>
+</div>
+</div>
+<!-- Form Section -->
+<div class="bg-white rounded-xl border-[0.5px] border-[#E5E5EA] overflow-hidden stagger-item" style="animation-delay: 0.15s;">
+<!-- Category Name Input -->
+<div class="px-card-padding py-3 border-b-[0.5px] border-[#E5E5EA] flex items-center">
+<label class="w-1/3 text-on-surface-variant font-body-md-mobile md:font-body-md">Name</label>
+<input class="w-2/3 border-none bg-transparent p-0 text-right text-on-surface font-body-md-mobile md:font-body-md focus:ring-0" placeholder="Category Name" type="text" value="Cafes &amp; Coffee">
+</div>
+<!-- Parent Branch Dropdown -->
+<div class="px-card-padding py-3 flex items-center">
+<label class="w-1/3 text-on-surface-variant font-body-md-mobile md:font-body-md">Branch</label>
+<div class="w-2/3 flex items-center justify-end text-on-surface">
+<span class="mr-2 font-body-md-mobile md:font-body-md">Food &amp; Dining</span>
+<span class="material-symbols-outlined text-outline-variant text-sm">chevron_right</span>
+</div>
+<!-- In a real app, this would trigger a selector -->
+</div>
+</div>
+<!-- Accent Color Selector -->
+<div class="flex flex-col gap-3 stagger-item" style="animation-delay: 0.2s;">
+<h2 class="text-label-caps-mobile md:text-label-caps text-on-surface-variant uppercase ml-2">Accent Color</h2>
+<div class="bg-white rounded-xl border-[0.5px] border-[#E5E5EA] p-card-padding flex justify-between items-center overflow-x-auto gap-4 hide-scrollbar">
+<!-- Swatches -->
+<div class="relative flex items-center justify-center">
+<input class="hidden swatch-radio" id="color-blue" name="colorSwatch" type="radio" value="#007AFF">
+<label class="w-8 h-8 rounded-full bg-[#007AFF] cursor-pointer transition-transform duration-200 block text-[#007AFF]" for="color-blue" style="color: #007AFF;"></label>
+</div>
+<div class="relative flex items-center justify-center">
+<input class="hidden swatch-radio" id="color-green" name="colorSwatch" type="radio" value="#34C759">
+<label class="w-8 h-8 rounded-full bg-[#34C759] cursor-pointer transition-transform duration-200 block text-[#34C759]" for="color-green" style="color: #34C759;"></label>
+</div>
+<div class="relative flex items-center justify-center">
+<input checked="" class="hidden swatch-radio" id="color-orange" name="colorSwatch" type="radio" value="#FF9500">
+<label class="w-8 h-8 rounded-full bg-[#FF9500] cursor-pointer transition-transform duration-200 block text-[#FF9500]" for="color-orange" style="color: #FF9500;"></label>
+</div>
+<div class="relative flex items-center justify-center">
+<input class="hidden swatch-radio" id="color-red" name="colorSwatch" type="radio" value="#FF3B30">
+<label class="w-8 h-8 rounded-full bg-[#FF3B30] cursor-pointer transition-transform duration-200 block text-[#FF3B30]" for="color-red" style="color: #FF3B30;"></label>
+</div>
+<div class="relative flex items-center justify-center">
+<input class="hidden swatch-radio" id="color-purple" name="colorSwatch" type="radio" value="#AF52DE">
+<label class="w-8 h-8 rounded-full bg-[#AF52DE] cursor-pointer transition-transform duration-200 block text-[#AF52DE]" for="color-purple" style="color: #AF52DE;"></label>
+</div>
+<div class="relative flex items-center justify-center">
+<input class="hidden swatch-radio" id="color-indigo" name="colorSwatch" type="radio" value="#5856D6">
+<label class="w-8 h-8 rounded-full bg-[#5856D6] cursor-pointer transition-transform duration-200 block text-[#5856D6]" for="color-indigo" style="color: #5856D6;"></label>
+</div>
+</div>
+</div>
+<!-- Icon Selection Grid -->
+<div class="flex flex-col gap-3 stagger-item" style="animation-delay: 0.25s;">
+<h2 class="text-label-caps-mobile md:text-label-caps text-on-surface-variant uppercase ml-2">Icon</h2>
+<div class="bg-white rounded-xl border-[0.5px] border-[#E5E5EA] p-4">
+<div class="grid grid-cols-5 md:grid-cols-6 gap-3">
+<!-- Icons -->
+<div class="relative">
+<input checked="" class="hidden icon-radio" id="icon-cafe" name="iconGrid" type="radio" value="local_cafe">
+<label class="w-full aspect-square rounded-lg border-[0.5px] border-[#E5E5EA] flex items-center justify-center text-on-surface cursor-pointer transition-colors duration-200 hover:bg-surface-container-low" for="icon-cafe">
+<span class="material-symbols-outlined icon-stroke-light">local_cafe</span>
+</label>
+</div>
+<div class="relative">
+<input class="hidden icon-radio" id="icon-restaurant" name="iconGrid" type="radio" value="restaurant">
+<label class="w-full aspect-square rounded-lg border-[0.5px] border-[#E5E5EA] flex items-center justify-center text-on-surface cursor-pointer transition-colors duration-200 hover:bg-surface-container-low" for="icon-restaurant">
+<span class="material-symbols-outlined icon-stroke-light">restaurant</span>
+</label>
+</div>
+<div class="relative">
+<input class="hidden icon-radio" id="icon-fastfood" name="iconGrid" type="radio" value="fastfood">
+<label class="w-full aspect-square rounded-lg border-[0.5px] border-[#E5E5EA] flex items-center justify-center text-on-surface cursor-pointer transition-colors duration-200 hover:bg-surface-container-low" for="icon-fastfood">
+<span class="material-symbols-outlined icon-stroke-light">fastfood</span>
+</label>
+</div>
+<div class="relative">
+<input class="hidden icon-radio" id="icon-liquor" name="iconGrid" type="radio" value="liquor">
+<label class="w-full aspect-square rounded-lg border-[0.5px] border-[#E5E5EA] flex items-center justify-center text-on-surface cursor-pointer transition-colors duration-200 hover:bg-surface-container-low" for="icon-liquor">
+<span class="material-symbols-outlined icon-stroke-light">liquor</span>
+</label>
+</div>
+<div class="relative">
+<input class="hidden icon-radio" id="icon-local_pizza" name="iconGrid" type="radio" value="local_pizza">
+<label class="w-full aspect-square rounded-lg border-[0.5px] border-[#E5E5EA] flex items-center justify-center text-on-surface cursor-pointer transition-colors duration-200 hover:bg-surface-container-low" for="icon-local_pizza">
+<span class="material-symbols-outlined icon-stroke-light">local_pizza</span>
+</label>
+</div>
+<div class="relative">
+<input class="hidden icon-radio" id="icon-bakery_dining" name="iconGrid" type="radio" value="bakery_dining">
+<label class="w-full aspect-square rounded-lg border-[0.5px] border-[#E5E5EA] flex items-center justify-center text-on-surface cursor-pointer transition-colors duration-200 hover:bg-surface-container-low" for="icon-bakery_dining">
+<span class="material-symbols-outlined icon-stroke-light">bakery_dining</span>
+</label>
+</div>
+<div class="relative">
+<input class="hidden icon-radio" id="icon-shopping_bag" name="iconGrid" type="radio" value="shopping_bag">
+<label class="w-full aspect-square rounded-lg border-[0.5px] border-[#E5E5EA] flex items-center justify-center text-on-surface cursor-pointer transition-colors duration-200 hover:bg-surface-container-low" for="icon-shopping_bag">
+<span class="material-symbols-outlined icon-stroke-light">shopping_bag</span>
+</label>
+</div>
+<div class="relative">
+<input class="hidden icon-radio" id="icon-directions_car" name="iconGrid" type="radio" value="directions_car">
+<label class="w-full aspect-square rounded-lg border-[0.5px] border-[#E5E5EA] flex items-center justify-center text-on-surface cursor-pointer transition-colors duration-200 hover:bg-surface-container-low" for="icon-directions_car">
+<span class="material-symbols-outlined icon-stroke-light">directions_car</span>
+</label>
+</div>
+<div class="relative">
+<input class="hidden icon-radio" id="icon-flight" name="iconGrid" type="radio" value="flight">
+<label class="w-full aspect-square rounded-lg border-[0.5px] border-[#E5E5EA] flex items-center justify-center text-on-surface cursor-pointer transition-colors duration-200 hover:bg-surface-container-low" for="icon-flight">
+<span class="material-symbols-outlined icon-stroke-light">flight</span>
+</label>
+</div>
+<div class="relative">
+<input class="hidden icon-radio" id="icon-home" name="iconGrid" type="radio" value="home">
+<label class="w-full aspect-square rounded-lg border-[0.5px] border-[#E5E5EA] flex items-center justify-center text-on-surface cursor-pointer transition-colors duration-200 hover:bg-surface-container-low" for="icon-home">
+<span class="material-symbols-outlined icon-stroke-light">home</span>
+</label>
+</div>
+<div class="relative">
+<input class="hidden icon-radio" id="icon-health_and_safety" name="iconGrid" type="radio" value="health_and_safety">
+<label class="w-full aspect-square rounded-lg border-[0.5px] border-[#E5E5EA] flex items-center justify-center text-on-surface cursor-pointer transition-colors duration-200 hover:bg-surface-container-low" for="icon-health_and_safety">
+<span class="material-symbols-outlined icon-stroke-light">health_and_safety</span>
+</label>
+</div>
+<div class="relative">
+<label class="w-full aspect-square rounded-lg border-[0.5px] border-[#E5E5EA] bg-surface-container-low flex items-center justify-center text-primary cursor-pointer transition-colors duration-200 hover:bg-primary/10">
+<span class="material-symbols-outlined icon-stroke-light">more_horiz</span>
+</label>
+</div>
+</div>
+</div>
+</div>
+<!-- Monthly Budget Allocation -->
+<div class="flex flex-col gap-3 stagger-item" style="animation-delay: 0.3s;">
+<h2 class="text-label-caps-mobile md:text-label-caps text-on-surface-variant uppercase ml-2">Budget Cap</h2>
+<div class="bg-white rounded-xl border-[0.5px] border-[#E5E5EA] px-card-padding py-4 flex flex-col gap-2">
+<div class="flex justify-between items-center">
+<label class="text-on-surface font-body-md-mobile md:font-body-md">Monthly Allocation</label>
+<div class="flex items-center text-currency-display-mobile md:text-currency-display text-on-surface">
+<span class="text-outline-variant mr-1">$</span>
+<input class="w-20 border-none bg-transparent p-0 text-right focus:ring-0 font-currency-display-mobile md:font-currency-display font-medium" type="text" value="50.00">
+</div>
+</div>
+<p class="text-label-caps-mobile md:text-label-caps text-on-surface-variant font-normal normal-case">Leaving this empty means no specific limit is set for this sub-category.</p>
+</div>
+</div>
+<!-- Delete Action -->
+<button class="w-full bg-white rounded-xl border-[0.5px] border-[#E5E5EA] p-4 text-error font-body-md-mobile md:font-body-md font-medium flex items-center justify-center gap-2 active:bg-error-container/20 transition-colors stagger-item active:scale-95 transition-transform" style="animation-delay: 0.35s;">
+<span class="material-symbols-outlined icon-stroke-light">delete</span>
+                    Delete Sub-Category
+                </button>
+</div>
+</div>
+</div>
+<!-- Background dimming for Desktop simulation -->
+<div class="hidden md:block fixed inset-0 bg-black/20 z-40 backdrop-blur-sm pointer-events-none"></div>
+<script>
+        // Simple script to update live preview icon and color
+        document.addEventListener('DOMContentLoaded', () => {
+            const previewIcon = document.getElementById('live-icon-preview');
+            const previewBg = document.getElementById('live-icon-preview-bg');
+            
+            const colorRadios = document.querySelectorAll('.swatch-radio');
+            const iconRadios = document.querySelectorAll('.icon-radio');
+
+            colorRadios.forEach(radio => {
+                radio.addEventListener('change', (e) => {
+                    previewBg.style.backgroundColor = e.target.value;
+                });
+            });
+
+            iconRadios.forEach(radio => {
+                radio.addEventListener('change', (e) => {
+                    previewIcon.textContent = e.target.value;
+                });
+            });
+        });
+    </script>
+
+
+</body></html>

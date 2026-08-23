@@ -1,0 +1,313 @@
+<!DOCTYPE html><html class="light" lang="en"><head>
+<meta charset="utf-8">
+<meta content="width=device-width, initial-scale=1.0" name="viewport">
+<title>AuraSpend - Reports: Categories</title>
+<!-- Google Fonts -->
+<link href="https://fonts.googleapis.com" rel="preconnect">
+<link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
+<!-- Material Symbols -->
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet">
+<!-- Tailwind CSS -->
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<!-- Tailwind Config injected from design system -->
+<script id="tailwind-config">
+      tailwind.config = {
+        darkMode: "class",
+        theme: {
+          extend: {
+            "colors": {
+                    "outline-variant": "#c1c6d7",
+                    "surface-dim": "#d9dade",
+                    "on-primary": "#ffffff",
+                    "surface-variant": "#e2e2e7",
+                    "on-surface-variant": "#414755",
+                    "error": "#ba1a1a",
+                    "primary-container": "#0070eb",
+                    "surface-container-lowest": "#ffffff",
+                    "secondary-fixed": "#d9e6da",
+                    "secondary-fixed-dim": "#bdcabe",
+                    "error-container": "#ffdad6",
+                    "on-secondary-fixed": "#131e17",
+                    "on-primary-fixed-variant": "#004493",
+                    "on-secondary": "#ffffff",
+                    "on-tertiary-fixed": "#1e1c0e",
+                    "on-error-container": "#93000a",
+                    "primary-fixed-dim": "#adc6ff",
+                    "on-secondary-fixed-variant": "#3e4a41",
+                    "primary": "#0058bc",
+                    "surface-container-highest": "#e2e2e7",
+                    "on-tertiary-fixed-variant": "#4a4737",
+                    "tertiary-fixed": "#e9e2cc",
+                    "surface-tint": "#005bc1",
+                    "primary-fixed": "#d8e2ff",
+                    "inverse-primary": "#adc6ff",
+                    "on-surface": "#1a1c1f",
+                    "background": "#f9f9fe",
+                    "on-error": "#ffffff",
+                    "tertiary": "#605c4b",
+                    "secondary": "#556158",
+                    "outline": "#717786",
+                    "inverse-surface": "#2e3034",
+                    "surface-container": "#ededf2",
+                    "tertiary-fixed-dim": "#ccc6b1",
+                    "secondary-container": "#d9e6da",
+                    "inverse-on-surface": "#f0f0f5",
+                    "on-secondary-container": "#5b675e",
+                    "surface-bright": "#f9f9fe",
+                    "on-tertiary-container": "#fffbff",
+                    "surface-container-low": "#f3f3f8",
+                    "tertiary-container": "#797562",
+                    "on-background": "#1a1c1f",
+                    "surface-container-high": "#e8e8ed",
+                    "surface": "#f9f9fe",
+                    "on-primary-container": "#fefcff",
+                    "on-tertiary": "#ffffff",
+                    "on-primary-fixed": "#001a41"
+            },
+            "borderRadius": {
+                    "DEFAULT": "0.25rem",
+                    "lg": "0.5rem",
+                    "xl": "0.75rem",
+                    "full": "9999px"
+            },
+            "spacing": {
+                    "section-margin": "32px",
+                    "card-padding": "20px",
+                    "container-margin": "16px",
+                    "stack-gap": "12px"
+            },
+            "fontFamily": {
+                    "headline-lg": ["Inter"],
+                    "body-md": ["Inter"],
+                    "card-header": ["Inter"],
+                    "currency-display": ["Inter"],
+                    "label-caps": ["Inter"]
+            },
+            "fontSize": {
+                    "headline-lg": ["28px", {"lineHeight": "34px", "letterSpacing": "-0.02em", "fontWeight": "600"}],
+                    "headline-lg-mobile": ["24px", {"lineHeight": "30px", "letterSpacing": "-0.02em", "fontWeight": "600"}],
+                    "body-md": ["14px", {"lineHeight": "20px", "fontWeight": "400"}],
+                    "card-header": ["17px", {"lineHeight": "22px", "letterSpacing": "-0.01em", "fontWeight": "600"}],
+                    "currency-display": ["22px", {"lineHeight": "28px", "fontWeight": "500"}],
+                    "label-caps": ["12px", {"lineHeight": "16px", "letterSpacing": "0.05em", "fontWeight": "600"}]
+            }
+          }
+        }
+      }
+    </script>
+<style>
+        body { font-family: 'Inter', sans-serif; }
+        
+        /* SVG Donut Animation/Styles */
+        .donut-segment {
+            transition: stroke-dashoffset 1s ease-in-out, transform 0.3s ease;
+            transform-origin: center;
+        }
+        .donut-exploded {
+            transform: translate(3px, -3px) scale(1.02);
+            filter: drop-shadow(0px 4px 6px rgba(0,0,0,0.05));
+        }
+        
+        /* Liquid Glass Utility for inner highlight */
+        .glass-highlight {
+            box-shadow: inset 0 0.5px 0 0 rgba(255,255,255,0.4);
+        }
+    </style>
+<style>
+    body {
+      min-height: max(884px, 100dvh);
+    }
+  </style>
+  </head>
+<body class="bg-background text-on-surface antialiased w-full min-h-screen">
+<!-- TopAppBar (Shared Component) -->
+<header class="fixed top-0 w-full z-50 flex justify-between items-center px-container-margin py-4 bg-surface/85 backdrop-blur-xl dark:bg-surface-dim/80 border-b-[0.5px] border-white/40 flat no shadows docked full-width top-0">
+<div class="flex items-center justify-center w-10 h-10 rounded-full bg-surface-container overflow-hidden border-[0.5px] border-outline-variant active:scale-95 transition-transform">
+<span class="material-symbols-outlined text-outline">person</span>
+</div>
+<div class="text-headline-lg-mobile font-headline-lg-mobile font-semibold text-primary dark:text-inverse-primary">
+            AuraSpend
+        </div>
+<button class="w-10 h-10 rounded-full flex items-center justify-center text-on-surface-variant dark:text-on-surface-variant hover:opacity-80 transition-opacity active:scale-95 duration-200">
+<span class="material-symbols-outlined">notifications</span>
+</button>
+</header>
+<!-- Main Content Canvas -->
+<main class="pt-[88px] pb-[100px] px-container-margin flex flex-col gap-section-margin max-w-[600px] mx-auto w-full">
+<!-- Header & Action -->
+<section class="flex flex-col gap-4 pt-2 stagger-reveal">
+<div class="flex items-center justify-between">
+<h1 class="text-headline-lg-mobile font-headline-lg-mobile text-on-surface">August 2026</h1>
+<button class="bg-surface-container-lowest/80 backdrop-blur-[20px] saturate-[180%] text-primary border-[0.5px] border-outline-variant px-3 py-1.5 rounded-full flex items-center gap-1.5 active:scale-95 transition-transform glass-highlight">
+<span class="material-symbols-outlined text-[18px]">ios_share</span>
+<span class="text-label-caps font-label-caps uppercase">Export</span>
+</button>
+</div>
+<!-- Segmented Control -->
+<div class="bg-surface-container rounded-[10px] p-1 flex relative w-full border-[0.5px] border-surface-variant">
+<button class="flex-1 text-center py-1.5 rounded-md text-on-surface-variant text-body-md font-body-md transition-colors hover:bg-surface-container-high active:scale-95">Overview</button>
+<button class="flex-1 text-center py-1.5 rounded-md bg-surface-container-lowest text-on-surface text-body-md font-body-md font-medium shadow-sm border-[0.5px] border-outline-variant/30 active:scale-95">Categories</button>
+<button class="flex-1 text-center py-1.5 rounded-md text-on-surface-variant text-body-md font-body-md transition-colors hover:bg-surface-container-high active:scale-95">Trends</button>
+</div>
+</section>
+<!-- Donut Chart Card -->
+<section class="bg-surface-container-lowest border-[0.5px] border-outline-variant rounded-[20px] p-card-padding flex flex-col gap-6 stagger-reveal">
+<!-- Chart Area -->
+<div class="relative w-full aspect-square max-w-[280px] mx-auto flex items-center justify-center">
+<!-- Data Center Text -->
+<div class="absolute inset-0 flex flex-col items-center justify-center z-10 pointer-events-none">
+<span class="text-currency-display font-currency-display text-on-surface tracking-tight">$3,410.00</span>
+<span class="text-body-md font-body-md text-on-surface-variant mt-1">Total Outflow</span>
+</div>
+<!-- SVG Donut -->
+<!-- 
+                    Circumference of r=45 is approx 282.7. 
+                    Housing (48%): ~135.7
+                    Food (25%): ~70.6 
+                    Transit (10%): ~28.2
+                    Other (17%): ~48.0
+                -->
+<svg class="w-full h-full transform -rotate-90" viewBox="0 0 120 120">
+<!-- Background Track -->
+<circle cx="60" cy="60" fill="none" r="45" stroke="#f3f3f8" stroke-width="16"></circle>
+<!-- Other (17%) -->
+<circle class="donut-segment" cx="60" cy="60" fill="none" r="45" stroke="#e2e2e7" stroke-dasharray="48.0 234.7" stroke-dashoffset="-234.7" stroke-linecap="butt" stroke-width="16"></circle>
+<!-- Transit (10%) -->
+<circle class="donut-segment" cx="60" cy="60" fill="none" r="45" stroke="#d9e6da" stroke-dasharray="28.2 254.5" stroke-dashoffset="-206.5" stroke-linecap="butt" stroke-width="16"></circle>
+<!-- Food (25%) - Exploded -->
+<!-- Exploded by adding a transform class, offset starts after Housing -->
+<g class="donut-exploded">
+<circle class="donut-segment drop-shadow-sm" cx="60" cy="60" fill="none" r="45" stroke="#0070eb" stroke-dasharray="70.6 212.1" stroke-dashoffset="-135.7" stroke-linecap="butt" stroke-width="18"></circle>
+</g>
+<!-- Housing (48%) -->
+<circle class="donut-segment" cx="60" cy="60" fill="none" r="45" stroke="#0058bc" stroke-dasharray="135.7 147.0" stroke-dashoffset="0" stroke-linecap="butt" stroke-width="16"></circle>
+</svg>
+</div>
+<!-- Legend Grid -->
+<div class="grid grid-cols-2 gap-x-4 gap-y-4 pt-2 border-t-[0.5px] border-surface-variant">
+<!-- Item -->
+<div class="flex items-center justify-between">
+<div class="flex items-center gap-2">
+<div class="w-2.5 h-2.5 rounded-full bg-primary"></div>
+<span class="text-body-md font-body-md text-on-surface-variant">Housing</span>
+</div>
+<span class="text-body-md font-body-md text-on-surface font-medium">48%</span>
+</div>
+<!-- Item -->
+<div class="flex items-center justify-between">
+<div class="flex items-center gap-2">
+<div class="w-2.5 h-2.5 rounded-full bg-primary-container"></div>
+<span class="text-body-md font-body-md text-on-surface-variant font-medium text-primary">Food</span>
+</div>
+<span class="text-body-md font-body-md text-primary font-semibold">25%</span>
+</div>
+<!-- Item -->
+<div class="flex items-center justify-between">
+<div class="flex items-center gap-2">
+<div class="w-2.5 h-2.5 rounded-full bg-secondary-fixed"></div>
+<span class="text-body-md font-body-md text-on-surface-variant">Transit</span>
+</div>
+<span class="text-body-md font-body-md text-on-surface font-medium">10%</span>
+</div>
+<!-- Item -->
+<div class="flex items-center justify-between">
+<div class="flex items-center gap-2">
+<div class="w-2.5 h-2.5 rounded-full bg-surface-variant"></div>
+<span class="text-body-md font-body-md text-on-surface-variant">Other</span>
+</div>
+<span class="text-body-md font-body-md text-on-surface font-medium">17%</span>
+</div>
+</div>
+</section>
+<!-- Drill-down Card (Food & Dining) -->
+<section class="bg-surface-container-lowest border-[0.5px] border-outline-variant rounded-[20px] p-card-padding flex flex-col gap-5 stagger-reveal">
+<!-- Header -->
+<div class="flex items-end justify-between border-b-[0.5px] border-surface-variant pb-3">
+<div class="flex flex-col">
+<span class="text-card-header font-card-header text-on-surface flex items-center gap-2">
+<span class="material-symbols-outlined text-primary text-[20px]">restaurant</span>
+                        Food &amp; Dining
+                    </span>
+</div>
+<span class="text-currency-display font-currency-display text-on-surface">$850.00</span>
+</div>
+<!-- Progress Bars -->
+<div class="flex flex-col gap-4">
+<!-- Groceries -->
+<div class="flex flex-col gap-1.5">
+<div class="flex justify-between items-center">
+<span class="text-body-md font-body-md text-on-surface-variant">Groceries</span>
+<span class="text-body-md font-body-md text-on-surface font-medium">$420.00</span>
+</div>
+<div class="w-full h-1.5 bg-surface-container rounded-full overflow-hidden">
+<div class="h-full bg-primary rounded-full w-[49%]"></div>
+</div>
+</div>
+<!-- Restaurants -->
+<div class="flex flex-col gap-1.5">
+<div class="flex justify-between items-center">
+<span class="text-body-md font-body-md text-on-surface-variant">Restaurants</span>
+<span class="text-body-md font-body-md text-on-surface font-medium">$250.00</span>
+</div>
+<div class="w-full h-1.5 bg-surface-container rounded-full overflow-hidden">
+<div class="h-full bg-primary-container rounded-full w-[29%]"></div>
+</div>
+</div>
+<!-- Cafes -->
+<div class="flex flex-col gap-1.5">
+<div class="flex justify-between items-center">
+<span class="text-body-md font-body-md text-on-surface-variant">Cafes</span>
+<span class="text-body-md font-body-md text-on-surface font-medium">$120.00</span>
+</div>
+<div class="w-full h-1.5 bg-surface-container rounded-full overflow-hidden">
+<div class="h-full bg-secondary-fixed rounded-full w-[14%]"></div>
+</div>
+</div>
+<!-- Delivery -->
+<div class="flex flex-col gap-1.5">
+<div class="flex justify-between items-center">
+<span class="text-body-md font-body-md text-on-surface-variant">Delivery</span>
+<span class="text-body-md font-body-md text-on-surface font-medium">$60.00</span>
+</div>
+<div class="w-full h-1.5 bg-surface-container rounded-full overflow-hidden">
+<div class="h-full bg-surface-variant rounded-full w-[7%]"></div>
+</div>
+</div>
+</div>
+<!-- Action Link -->
+<div class="pt-2">
+<a class="flex items-center justify-between text-body-md font-body-md text-primary hover:opacity-80 active:opacity-60 transition-opacity" href="#">
+<span class="">View Filtered Transactions (18)</span>
+<span class="material-symbols-outlined text-[18px]">arrow_forward</span>
+</a>
+</div>
+</section>
+</main>
+<!-- BottomNavBar (Shared Component) -->
+<nav class="fixed bottom-0 w-full z-50 flex justify-around items-center px-4 pb-6 pt-2 bg-white/75 backdrop-blur-[20px] saturate-[180%] dark:bg-inverse-surface/80 border-t-[0.5px] border-white/40 flat no shadows docked full-width glass-highlight">
+<!-- Calendar (Inactive) -->
+<a class="flex flex-col items-center justify-center text-on-surface-variant dark:text-on-surface-variant hover:bg-surface-container/50 active:scale-90 transition-transform duration-200 rounded-lg p-2 min-w-[64px]" href="#">
+<span class="material-symbols-outlined mb-1">calendar_today</span>
+<span class="text-label-caps font-label-caps">Calendar</span>
+</a>
+<!-- Categories (Inactive) -->
+<a class="flex flex-col items-center justify-center text-on-surface-variant dark:text-on-surface-variant hover:bg-surface-container/50 active:scale-90 transition-transform duration-200 rounded-lg p-2 min-w-[64px]" href="#">
+<span class="material-symbols-outlined mb-1">category</span>
+<span class="text-label-caps font-label-caps">Categories</span>
+</a>
+<!-- Reports (Active) -->
+<a class="flex flex-col items-center justify-center text-primary dark:text-inverse-primary font-bold transition-transform duration-200 rounded-lg p-2 min-w-[64px] active:scale-95" href="#">
+<span class="material-symbols-outlined mb-1" style="font-variation-settings: 'FILL' 1;">insert_chart</span>
+<span class="text-label-caps font-label-caps">Reports</span>
+</a>
+<!-- Settings (Inactive) -->
+<a class="flex flex-col items-center justify-center text-on-surface-variant dark:text-on-surface-variant hover:bg-surface-container/50 active:scale-90 transition-transform duration-200 rounded-lg p-2 min-w-[64px]" href="#">
+<span class="material-symbols-outlined mb-1">settings</span>
+<span class="text-label-caps font-label-caps">Settings</span>
+</a>
+</nav>
+
+
+</body></html>

@@ -1,0 +1,295 @@
+<!DOCTYPE html><html class="light" lang="en"><head>
+<meta charset="utf-8">
+<meta content="width=device-width, initial-scale=1.0" name="viewport">
+<title>AuraSpend - Category Manager</title>
+<!-- Google Fonts: Inter -->
+<link href="https://fonts.googleapis.com" rel="preconnect">
+<link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
+<!-- Material Symbols -->
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet">
+<!-- Tailwind CSS with custom config -->
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<script id="tailwind-config">
+      tailwind.config = {
+        darkMode: "class",
+        theme: {
+          extend: {
+            "colors": {
+                    "secondary": "#556158",
+                    "surface-container-high": "#e8e8ed",
+                    "inverse-surface": "#2e3034",
+                    "primary": "#0058bc",
+                    "inverse-primary": "#adc6ff",
+                    "surface-dim": "#d9dade",
+                    "secondary-fixed-dim": "#bdcabe",
+                    "primary-fixed": "#d8e2ff",
+                    "on-surface-variant": "#414755",
+                    "surface-container": "#ededf2",
+                    "tertiary": "#605c4b",
+                    "on-error": "#ffffff",
+                    "on-error-container": "#93000a",
+                    "surface-tint": "#005bc1",
+                    "on-primary": "#ffffff",
+                    "on-tertiary-fixed-variant": "#4a4737",
+                    "surface-container-highest": "#e2e2e7",
+                    "on-background": "#1a1c1f",
+                    "error": "#ba1a1a",
+                    "tertiary-fixed": "#e9e2cc",
+                    "on-secondary-container": "#5b675e",
+                    "on-secondary-fixed": "#131e17",
+                    "surface": "#f9f9fe",
+                    "tertiary-fixed-dim": "#ccc6b1",
+                    "on-secondary-fixed-variant": "#3e4a41",
+                    "inverse-on-surface": "#f0f0f5",
+                    "secondary-fixed": "#d9e6da",
+                    "surface-container-low": "#f3f3f8",
+                    "on-primary-container": "#fefcff",
+                    "on-tertiary-container": "#fffbff",
+                    "on-secondary": "#ffffff",
+                    "surface-bright": "#f9f9fe",
+                    "surface-container-lowest": "#ffffff",
+                    "outline-variant": "#c1c6d7",
+                    "primary-container": "#0070eb",
+                    "surface-variant": "#e2e2e7",
+                    "on-primary-fixed-variant": "#004493",
+                    "on-tertiary": "#ffffff",
+                    "on-primary-fixed": "#001a41",
+                    "secondary-container": "#d9e6da",
+                    "on-surface": "#1a1c1f",
+                    "background": "#f9f9fe",
+                    "error-container": "#ffdad6",
+                    "primary-fixed-dim": "#adc6ff",
+                    "outline": "#717786",
+                    "tertiary-container": "#797562",
+                    "on-tertiary-fixed": "#1e1c0e"
+            },
+            "borderRadius": {
+                    "DEFAULT": "0.25rem",
+                    "lg": "0.5rem",
+                    "xl": "0.75rem",
+                    "full": "9999px"
+            },
+            "spacing": {
+                    "stack-gap": "12px",
+                    "section-margin": "32px",
+                    "card-padding": "20px",
+                    "container-margin": "16px"
+            },
+            "fontFamily": {
+                    "body-md": ["Inter"],
+                    "label-caps": ["Inter"],
+                    "currency-display": ["Inter"],
+                    "headline-lg": ["Inter"],
+                    "card-header": ["Inter"]
+            },
+            "fontSize": {
+                    "body-md": ["14px", { "lineHeight": "20px", "fontWeight": "400" }],
+                    "label-caps": ["12px", { "lineHeight": "16px", "letterSpacing": "0.05em", "fontWeight": "600" }],
+                    "currency-display": ["22px", { "lineHeight": "28px", "fontWeight": "500" }],
+                    "headline-lg": ["28px", { "lineHeight": "34px", "letterSpacing": "-0.02em", "fontWeight": "600" }],
+                    "headline-lg-mobile": ["24px", { "lineHeight": "30px", "letterSpacing": "-0.02em", "fontWeight": "600" }],
+                    "card-header": ["17px", { "lineHeight": "22px", "letterSpacing": "-0.01em", "fontWeight": "600" }]
+            }
+          }
+        }
+      }
+    </script>
+<style>
+        .material-symbols-outlined {
+            font-variation-settings: 'FILL' 0, 'wght' 300, 'GRAD' 0, 'opsz' 24;
+        }
+        .liquid-glass {
+            background-color: rgba(255, 255, 255, 0.75);
+            backdrop-filter: blur(20px) saturate(180%);
+            -webkit-backdrop-filter: blur(20px) saturate(180%);
+        }
+        .liquid-glass-top {
+            box-shadow: inset 0 -0.5px 0 0 rgba(255, 255, 255, 0.4);
+        }
+        .liquid-glass-bottom {
+            box-shadow: inset 0 0.5px 0 0 rgba(255, 255, 255, 0.4);
+        }
+        
+        /* Hide scrollbar for a cleaner mobile app feel */
+        ::-webkit-scrollbar {
+            width: 0px;
+            background: transparent;
+        }
+    </style>
+<style>
+    body {
+      min-height: max(884px, 100dvh);
+    }
+  </style>
+  </head>
+<body class="bg-background text-on-background min-h-screen pb-24 pt-20">
+<!-- TopAppBar -->
+<header class="fixed top-0 w-full z-50 flex justify-between items-center px-container-margin py-4 liquid-glass liquid-glass-top border-b-[0.5px] border-surface-variant/30">
+<div class="flex items-center gap-3">
+<div class="w-8 h-8 rounded-full overflow-hidden bg-surface-variant flex-shrink-0">
+<img alt="User profile avatar" class="w-full h-full object-cover" data-alt="A professional, high-quality headshot of a smiling user, well-lit in a modern setting with a light, neutral background, reflecting a premium digital identity." src="https://lh3.googleusercontent.com/aida-public/AB6AXuCi6TqJe3H26ihw6IIamfvNeEedJUHu8YwVXiRGJ0G-m7LFncqKgiQ3NUtcr4s5cSvjmapOO_H-w9oqhVvYp6tgvhnzxdZKMYEFYJz1HfV6Ks4jAxZLXuuigkaqAvEZF7rsg3dMGCFgdLTvUJw1974mvBKnjBI3tQaZ5M9jd6JuHzVJUTbywSDz1eSCP22Xh-gCQSDxh3bCIx1gtwwP8Z5PEs41RODvxkXKenzfZfvQH5h4SbgfDOs">
+</div>
+<h1 class="text-card-header font-card-header text-primary">AuraSpend</h1>
+</div>
+<button aria-label="notifications" class="w-10 h-10 flex items-center justify-center rounded-full text-on-surface-variant hover:opacity-80 transition-opacity active:scale-95 duration-200">
+<span class="material-symbols-outlined">notifications</span>
+</button>
+</header>
+<!-- Main Canvas -->
+<main class="px-container-margin max-w-[600px] mx-auto flex flex-col gap-section-margin">
+<!-- Header Section -->
+<section class="flex flex-col gap-stack-gap mt-4">
+<div class="flex justify-between items-center">
+<h2 class="text-headline-lg-mobile font-headline-lg-mobile text-on-background">Categories</h2>
+<div class="flex items-center gap-2">
+<button aria-label="Tree View" class="w-10 h-10 flex items-center justify-center rounded-full bg-surface-container-highest text-on-surface hover:bg-surface-variant transition-colors active:scale-95 duration-200">
+<span class="material-symbols-outlined text-[20px]">account_tree</span>
+</button>
+<button aria-label="Add Category" class="w-10 h-10 flex items-center justify-center rounded-full bg-primary text-on-primary shadow-sm hover:opacity-90 transition-opacity active:scale-95">
+<span class="material-symbols-outlined text-[20px]">add</span>
+</button>
+</div>
+</div>
+<!-- iOS Style Search Bar -->
+<div class="relative w-full">
+<span class="material-symbols-outlined absolute left-3 top-1/2 -translate-y-1/2 text-outline text-[20px]">search</span>
+<input class="w-full h-10 pl-10 pr-4 bg-surface-container-high rounded-xl text-body-md font-body-md text-on-surface placeholder:text-outline border-none focus:ring-1 focus:ring-primary focus:bg-surface-container-lowest transition-colors" placeholder="Search categories..." type="text">
+</div>
+</section>
+<!-- Category List -->
+<section class="flex flex-col gap-stack-gap">
+<!-- Expanded Parent Card: Food & Dining -->
+<article class="bg-surface-container-lowest border-[0.5px] border-surface-variant rounded-xl p-card-padding flex flex-col gap-4 animate-reveal stagger-1">
+<!-- Parent Header -->
+<div class="flex justify-between items-start">
+<div class="flex items-center gap-3">
+<div class="w-10 h-10 rounded-full bg-primary-container text-on-primary-container flex items-center justify-center">
+<span class="material-symbols-outlined text-[20px]" style="font-variation-settings: 'wght' 400">restaurant</span>
+</div>
+<div>
+<h3 class="text-card-header font-card-header text-on-surface">Food &amp; Dining</h3>
+<p class="text-label-caps font-label-caps text-outline uppercase mt-0.5">85% of budget</p>
+</div>
+</div>
+<div class="text-right">
+<div class="text-currency-display font-currency-display text-on-surface">$850</div>
+<div class="text-body-md font-body-md text-outline">/ $1,000</div>
+</div>
+</div>
+<!-- Main Progress Bar -->
+<div class="w-full h-2 rounded-full bg-surface-container-highest overflow-hidden">
+<div class="h-full bg-primary rounded-full w-[85%]"></div>
+</div>
+<!-- Sub-categories List -->
+<div class="flex flex-col mt-2">
+<!-- Groceries -->
+<div class="flex justify-between items-center py-3 border-b-[0.5px] border-surface-variant/50 ml-6">
+<div class="flex items-center gap-3">
+<span class="material-symbols-outlined text-[18px] text-outline">shopping_cart</span>
+<span class="text-body-md font-body-md text-on-surface">Groceries</span>
+</div>
+<span class="text-body-md font-body-md text-on-surface font-medium">$520</span>
+</div>
+<!-- Restaurants -->
+<div class="flex justify-between items-center py-3 border-b-[0.5px] border-surface-variant/50 ml-6">
+<div class="flex items-center gap-3">
+<span class="material-symbols-outlined text-[18px] text-outline">local_dining</span>
+<span class="text-body-md font-body-md text-on-surface">Restaurants</span>
+</div>
+<span class="text-body-md font-body-md text-on-surface font-medium">$210</span>
+</div>
+<!-- Cafes & Coffee (Over budget) -->
+<div class="flex justify-between items-center py-3 border-b-[0.5px] border-surface-variant/50 ml-6">
+<div class="flex items-center gap-3">
+<span class="material-symbols-outlined text-[18px] text-error">local_cafe</span>
+<span class="text-body-md font-body-md text-on-surface">Cafes &amp; Coffee</span>
+</div>
+<div class="flex items-center gap-2">
+<span class="text-label-caps font-label-caps text-error bg-error-container px-2 py-0.5 rounded-full uppercase">Over</span>
+<span class="text-body-md font-body-md text-error font-medium">$65</span>
+</div>
+</div>
+<!-- Delivery -->
+<div class="flex justify-between items-center py-3 ml-6">
+<div class="flex items-center gap-3">
+<span class="material-symbols-outlined text-[18px] text-outline">takeout_dining</span>
+<span class="text-body-md font-body-md text-on-surface">Delivery</span>
+</div>
+<span class="text-body-md font-body-md text-on-surface font-medium">$55</span>
+</div>
+</div>
+<!-- Collapse Indicator -->
+<button class="w-full flex justify-center items-center pt-2 text-outline hover:text-on-surface transition-colors">
+<span class="material-symbols-outlined text-[20px]">expand_less</span>
+</button>
+</article>
+<!-- Collapsed Parent Card: Transportation -->
+<article class="bg-surface-container-lowest border-[0.5px] border-surface-variant rounded-xl p-card-padding flex flex-col gap-4 animate-reveal stagger-2">
+<div class="flex justify-between items-center">
+<div class="flex items-center gap-3">
+<div class="w-10 h-10 rounded-full bg-secondary-container text-on-secondary-container flex items-center justify-center">
+<span class="material-symbols-outlined text-[20px]" style="font-variation-settings: 'wght' 400">directions_car</span>
+</div>
+<div>
+<h3 class="text-card-header font-card-header text-on-surface">Transportation</h3>
+<p class="text-label-caps font-label-caps text-outline uppercase mt-0.5">45% of budget</p>
+</div>
+</div>
+<div class="text-right">
+<div class="text-currency-display font-currency-display text-on-surface">$180</div>
+</div>
+</div>
+<div class="w-full h-2 rounded-full bg-surface-container-highest overflow-hidden">
+<div class="h-full bg-secondary rounded-full w-[45%]"></div>
+</div>
+</article>
+<!-- Collapsed Parent Card: Housing -->
+<article class="bg-surface-container-lowest border-[0.5px] border-surface-variant rounded-xl p-card-padding flex flex-col gap-4 animate-reveal stagger-3">
+<div class="flex justify-between items-center">
+<div class="flex items-center gap-3">
+<div class="w-10 h-10 rounded-full bg-tertiary-container text-on-tertiary-container flex items-center justify-center">
+<span class="material-symbols-outlined text-[20px]" style="font-variation-settings: 'wght' 400">home</span>
+</div>
+<div>
+<h3 class="text-card-header font-card-header text-on-surface">Housing &amp; Utilities</h3>
+<p class="text-label-caps font-label-caps text-outline uppercase mt-0.5">95% of budget</p>
+</div>
+</div>
+<div class="text-right">
+<div class="text-currency-display font-currency-display text-on-surface">$1,450</div>
+</div>
+</div>
+<div class="w-full h-2 rounded-full bg-surface-container-highest overflow-hidden">
+<div class="h-full bg-tertiary rounded-full w-[95%]"></div>
+</div>
+</article>
+</section>
+</main>
+<!-- BottomNavBar -->
+<nav class="fixed bottom-0 w-full z-50 flex justify-around items-center px-4 pb-6 pt-2 liquid-glass liquid-glass-bottom border-t-[0.5px] border-surface-variant/30">
+<!-- Calendar (Inactive) -->
+<button aria-label="Calendar" class="flex flex-col items-center justify-center text-on-surface-variant hover:bg-surface-container/50 active:scale-90 transition-transform duration-200 p-2 rounded-lg w-16 active:scale-95">
+<span class="material-symbols-outlined mb-1">calendar_today</span>
+<span class="text-label-caps font-label-caps">Calendar</span>
+</button>
+<!-- Categories (Active) -->
+<button aria-label="Categories" class="flex flex-col items-center justify-center text-primary font-bold active:scale-90 transition-transform duration-200 p-2 rounded-lg w-16 active:scale-95">
+<span class="material-symbols-outlined mb-1" style="font-variation-settings: 'FILL' 1">category</span>
+<span class="text-label-caps font-label-caps">Categories</span>
+</button>
+<!-- Reports (Inactive) -->
+<button aria-label="Reports" class="flex flex-col items-center justify-center text-on-surface-variant hover:bg-surface-container/50 active:scale-90 transition-transform duration-200 p-2 rounded-lg w-16 active:scale-95">
+<span class="material-symbols-outlined mb-1">insert_chart</span>
+<span class="text-label-caps font-label-caps">Reports</span>
+</button>
+<!-- Settings (Inactive) -->
+<button aria-label="Settings" class="flex flex-col items-center justify-center text-on-surface-variant hover:bg-surface-container/50 active:scale-90 transition-transform duration-200 p-2 rounded-lg w-16 active:scale-95">
+<span class="material-symbols-outlined mb-1">settings</span>
+<span class="text-label-caps font-label-caps">Settings</span>
+</button>
+</nav>
+
+
+</body></html>

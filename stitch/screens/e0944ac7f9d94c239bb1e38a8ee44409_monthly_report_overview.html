@@ -1,0 +1,256 @@
+<!DOCTYPE html><html lang="en"><head>
+<meta charset="utf-8">
+<meta content="width=device-width, initial-scale=1.0" name="viewport">
+<title>AuraSpend - Monthly Report</title>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<link href="https://fonts.googleapis.com" rel="preconnect">
+<link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet">
+<script id="tailwind-config">
+      tailwind.config = {
+        darkMode: "class",
+        theme: {
+          extend: {
+            "colors": {
+                    "secondary": "#556158",
+                    "surface-container-high": "#e8e8ed",
+                    "inverse-surface": "#2e3034",
+                    "primary": "#0058bc",
+                    "inverse-primary": "#adc6ff",
+                    "surface-dim": "#d9dade",
+                    "secondary-fixed-dim": "#bdcabe",
+                    "primary-fixed": "#d8e2ff",
+                    "on-surface-variant": "#414755",
+                    "surface-container": "#ededf2",
+                    "tertiary": "#605c4b",
+                    "on-error": "#ffffff",
+                    "on-error-container": "#93000a",
+                    "surface-tint": "#005bc1",
+                    "on-primary": "#ffffff",
+                    "on-tertiary-fixed-variant": "#4a4737",
+                    "surface-container-highest": "#e2e2e7",
+                    "on-background": "#1a1c1f",
+                    "error": "#ba1a1a",
+                    "tertiary-fixed": "#e9e2cc",
+                    "on-secondary-container": "#5b675e",
+                    "on-secondary-fixed": "#131e17",
+                    "surface": "#f9f9fe",
+                    "tertiary-fixed-dim": "#ccc6b1",
+                    "on-secondary-fixed-variant": "#3e4a41",
+                    "inverse-on-surface": "#f0f0f5",
+                    "secondary-fixed": "#d9e6da",
+                    "surface-container-low": "#f3f3f8",
+                    "on-primary-container": "#fefcff",
+                    "on-tertiary-container": "#fffbff",
+                    "on-secondary": "#ffffff",
+                    "surface-bright": "#f9f9fe",
+                    "surface-container-lowest": "#ffffff",
+                    "outline-variant": "#c1c6d7",
+                    "primary-container": "#0070eb",
+                    "surface-variant": "#e2e2e7",
+                    "on-primary-fixed-variant": "#004493",
+                    "on-tertiary": "#ffffff",
+                    "on-primary-fixed": "#001a41",
+                    "secondary-container": "#d9e6da",
+                    "on-surface": "#1a1c1f",
+                    "background": "#f9f9fe",
+                    "error-container": "#ffdad6",
+                    "primary-fixed-dim": "#adc6ff",
+                    "outline": "#717786",
+                    "tertiary-container": "#797562",
+                    "on-tertiary-fixed": "#1e1c0e"
+            },
+            "borderRadius": {
+                    "DEFAULT": "0.25rem",
+                    "lg": "0.5rem",
+                    "xl": "0.75rem",
+                    "full": "9999px"
+            },
+            "spacing": {
+                    "stack-gap": "12px",
+                    "section-margin": "32px",
+                    "card-padding": "20px",
+                    "container-margin": "16px"
+            },
+            "fontFamily": {
+                    "body-md": ["Inter"],
+                    "label-caps": ["Inter"],
+                    "currency-display": ["Inter"],
+                    "headline-lg": ["Inter"],
+                    "headline-lg-mobile": ["Inter"],
+                    "card-header": ["Inter"]
+            },
+            "fontSize": {
+                    "body-md": ["14px", {"lineHeight": "20px", "fontWeight": "400"}],
+                    "label-caps": ["12px", {"lineHeight": "16px", "letterSpacing": "0.05em", "fontWeight": "600"}],
+                    "currency-display": ["22px", {"lineHeight": "28px", "fontWeight": "500"}],
+                    "headline-lg": ["28px", {"lineHeight": "34px", "letterSpacing": "-0.02em", "fontWeight": "600"}],
+                    "headline-lg-mobile": ["24px", {"lineHeight": "30px", "letterSpacing": "-0.02em", "fontWeight": "600"}],
+                    "card-header": ["17px", {"lineHeight": "22px", "letterSpacing": "-0.01em", "fontWeight": "600"}]
+            }
+          }
+        }
+      }
+    </script>
+<style>
+        /* Base overrides to enforce single-line thin icons as per guidelines */
+        .material-symbols-outlined {
+            font-variation-settings: 'FILL' 0, 'wght' 200, 'GRAD' 0, 'opsz' 24;
+        }
+        /* Custom scrollbar for web view */
+        ::-webkit-scrollbar {
+            width: 4px;
+        }
+        ::-webkit-scrollbar-track {
+            background: transparent;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #e2e2e7;
+            border-radius: 4px;
+        }
+    </style>
+</head>
+<body class="bg-background text-on-background antialiased min-h-screen flex flex-col items-center">
+<!-- Mobile Constraint Container for Desktop Viewing -->
+<div class="w-full md:max-w-[420px] bg-background min-h-screen relative shadow-2xl overflow-hidden flex flex-col">
+<!-- TopAppBar (Shared Component) -->
+<header class="fixed top-0 w-full md:max-w-[420px] z-50 flex justify-between items-center px-container-margin py-4 bg-surface/85 backdrop-blur-xl border-b-[0.5px] border-white/40 flat no shadows">
+<div class="flex items-center gap-3">
+<div class="w-8 h-8 rounded-full bg-surface-variant overflow-hidden flex items-center justify-center">
+<img alt="User profile avatar" class="w-full h-full object-cover" data-alt="A clean, minimalist abstract geometric avatar in shades of light grey and vibrant primary blue. The style is modern, vector-based, and flat. It conveys a professional, generic user profile image suitable for a fintech application. The lighting is neutral and even." src="https://lh3.googleusercontent.com/aida-public/AB6AXuBKpBN4_NvAezD30yUokEBSvtIIb5L9N_ZfwZbLVU2JtaA3hf9pNyeNYFp5Ea1HRwbXXJlJXgCKC2HM3XrU7X5Pk0KLgQ9gBl8PYuePISgGLNfohOcWX-EslPQXVQPRVQAqf4u4lEafGYqbCjUnrb36C4iNwebqNmCVAXLXvT6F8Ts9reaeFT_qFBXAL3yfNpW1qoG64H3TZbWkO95Ef43no4yevsCVPwZLj0XP_5Mrea30HhffLFs">
+</div>
+<h1 class="text-headline-lg-mobile font-headline-lg-mobile font-semibold text-primary">AuraSpend</h1>
+</div>
+<button class="hover:opacity-80 transition-opacity active:scale-95 duration-200 text-primary">
+<span class="material-symbols-outlined">notifications</span>
+</button>
+</header>
+<!-- Main Scrollable Content Canvas -->
+<main class="flex-1 overflow-y-auto pt-24 pb-32">
+<!-- Contextual Header: Date Switcher & Export -->
+<div class="px-container-margin flex justify-between items-center mb-stack-gap">
+<div class="flex items-center gap-2">
+<button class="text-on-surface-variant hover:opacity-80 transition-opacity active:scale-95">
+<span class="material-symbols-outlined">chevron_left</span>
+</button>
+<h2 class="font-card-header text-card-header text-on-surface">August 2026</h2>
+<button class="text-on-surface-variant hover:opacity-80 transition-opacity active:scale-95">
+<span class="material-symbols-outlined">chevron_right</span>
+</button>
+</div>
+<button class="text-primary font-label-caps text-label-caps flex items-center gap-1 hover:opacity-80 transition-opacity active:scale-95 bg-primary/10 px-3 py-1.5 rounded-full transition-transform">
+<span class="material-symbols-outlined text-[16px]">download</span> Export
+                </button>
+</div>
+<!-- Sub-Nav Segmented Control -->
+<div class="px-container-margin mb-section-margin">
+<div class="flex bg-surface-container-highest rounded-lg p-1">
+<button class="flex-1 py-1.5 rounded-DEFAULT bg-surface-container-lowest text-on-surface shadow-sm font-label-caps text-label-caps text-center transition-all">Overview</button>
+<button class="flex-1 py-1.5 rounded-DEFAULT text-on-surface-variant hover:text-on-surface font-label-caps text-label-caps text-center transition-all">Categories</button>
+<button class="flex-1 py-1.5 rounded-DEFAULT text-on-surface-variant hover:text-on-surface font-label-caps text-label-caps text-center transition-all">Trends</button>
+</div>
+</div>
+<!-- Hero KPI Card -->
+<div class="px-container-margin mb-section-margin">
+<div class="bg-surface-container-lowest border-[0.5px] border-surface-variant rounded-xl p-card-padding flex flex-col gap-4 animate-reveal stagger-1">
+<div class="flex flex-col items-center text-center">
+<span class="font-label-caps text-label-caps text-on-surface-variant uppercase tracking-wider mb-1">Net Savings</span>
+<div class="flex items-center gap-1">
+<span class="material-symbols-outlined text-secondary-fixed-dim text-[20px]">trending_up</span>
+<span class="font-currency-display text-currency-display text-secondary-fixed-dim">+34.4%</span>
+</div>
+</div>
+<div class="flex justify-between items-end mt-2">
+<div class="flex flex-col">
+<span class="font-label-caps text-label-caps text-on-surface-variant mb-1">Inflow</span>
+<span class="font-body-md text-body-md font-semibold text-on-surface">$5,200.00</span>
+</div>
+<div class="flex flex-col text-right">
+<span class="font-label-caps text-label-caps text-on-surface-variant mb-1">Outflow</span>
+<span class="font-body-md text-body-md font-semibold text-on-surface">$3,410.00</span>
+</div>
+</div>
+<!-- Dual Segment Bar -->
+<div class="w-full h-2 rounded-full overflow-hidden flex">
+<div class="bg-secondary-fixed-dim h-full" style="width: 65%;"></div>
+<div class="bg-error-container h-full" style="width: 35%;"></div>
+</div>
+</div>
+</div>
+<!-- 2-Column Stats -->
+<div class="px-container-margin mb-section-margin grid grid-cols-2 gap-stack-gap animate-reveal stagger-2">
+<div class="bg-surface-container-lowest border-[0.5px] border-surface-variant rounded-xl p-card-padding flex flex-col items-center justify-center text-center">
+<span class="font-label-caps text-label-caps text-on-surface-variant mb-2">Daily Burn</span>
+<span class="font-currency-display text-currency-display text-on-surface">$110.00</span>
+</div>
+<div class="bg-surface-container-lowest border-[0.5px] border-surface-variant rounded-xl p-card-padding flex flex-col items-center justify-center text-center relative overflow-hidden">
+<div class="absolute top-0 right-0 w-8 h-8 bg-error-container/20 rounded-bl-xl"></div>
+<span class="font-label-caps text-label-caps text-on-surface-variant mb-2">Peak Day <span class="font-normal opacity-70">(Aug 08)</span></span>
+<span class="font-currency-display text-currency-display text-error">$210.00</span>
+</div>
+</div>
+<!-- Top Categories List -->
+<div class="mb-section-margin">
+<div class="px-container-margin flex justify-between items-center mb-stack-gap">
+<h3 class="font-card-header text-card-header text-on-surface">Top Categories</h3>
+<button class="font-label-caps text-label-caps text-primary hover:opacity-80 transition-opacity active:scale-95 transition-transform">See All</button>
+</div>
+<div class="mx-container-margin bg-surface-container-lowest border-[0.5px] border-surface-variant rounded-xl flex flex-col overflow-hidden animate-reveal stagger-3">
+<!-- Housing Item -->
+<div class="flex items-center justify-between p-4 border-b-[0.5px] border-surface-variant hover:bg-surface-container-low transition-colors active:bg-surface-variant">
+<div class="flex items-center gap-3">
+<div class="w-10 h-10 rounded-full bg-primary-fixed/50 flex items-center justify-center">
+<span class="material-symbols-outlined text-on-primary-fixed-variant">home</span>
+</div>
+<span class="font-body-md text-body-md font-semibold text-on-surface">Housing</span>
+</div>
+<span class="font-body-md text-body-md text-on-surface">$1,400.00</span>
+</div>
+<!-- Food Item -->
+<div class="flex items-center justify-between p-4 border-b-[0.5px] border-surface-variant hover:bg-surface-container-low transition-colors active:bg-surface-variant">
+<div class="flex items-center gap-3">
+<div class="w-10 h-10 rounded-full bg-secondary-container flex items-center justify-center">
+<span class="material-symbols-outlined text-on-secondary-container">restaurant</span>
+</div>
+<span class="font-body-md text-body-md font-semibold text-on-surface">Food</span>
+</div>
+<span class="font-body-md text-body-md text-on-surface">$850.00</span>
+</div>
+<!-- Transit Item -->
+<div class="flex items-center justify-between p-4 hover:bg-surface-container-low transition-colors active:bg-surface-variant">
+<div class="flex items-center gap-3">
+<div class="w-10 h-10 rounded-full bg-tertiary-fixed/50 flex items-center justify-center">
+<span class="material-symbols-outlined text-on-tertiary-fixed-variant">commute</span>
+</div>
+<span class="font-body-md text-body-md font-semibold text-on-surface">Transit</span>
+</div>
+<span class="font-body-md text-body-md text-on-surface">$320.00</span>
+</div>
+</div>
+</div>
+</main>
+<!-- BottomNavBar (Shared Component) -->
+<nav class="fixed bottom-0 w-full md:max-w-[420px] z-50 flex justify-around items-center px-4 pb-6 pt-2 bg-white/75 backdrop-blur-[20px] saturate-[180%] border-t-[0.5px] border-white/40 flat no shadows text-label-caps font-label-caps">
+<button class="flex flex-col items-center justify-center text-on-surface-variant hover:bg-surface-container/50 active:scale-90 transition-transform duration-200 p-2 rounded-lg w-16">
+<span class="material-symbols-outlined mb-1 text-[24px]">calendar_today</span>
+<span class="">Calendar</span>
+</button>
+<button class="flex flex-col items-center justify-center text-on-surface-variant hover:bg-surface-container/50 active:scale-90 transition-transform duration-200 p-2 rounded-lg w-16">
+<span class="material-symbols-outlined mb-1 text-[24px]">category</span>
+<span class="">Categories</span>
+</button>
+<button class="flex flex-col items-center justify-center text-primary font-bold transition-transform duration-200 p-2 rounded-lg w-16 active:scale-95">
+<span class="material-symbols-outlined mb-1 text-[24px]" style="font-variation-settings: 'FILL' 1;">insert_chart</span>
+<span class="">Reports</span>
+</button>
+<button class="flex flex-col items-center justify-center text-on-surface-variant hover:bg-surface-container/50 active:scale-90 transition-transform duration-200 p-2 rounded-lg w-16">
+<span class="material-symbols-outlined mb-1 text-[24px]">settings</span>
+<span class="">Settings</span>
+</button>
+</nav>
+</div>
+
+
+</body></html>

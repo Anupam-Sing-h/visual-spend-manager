@@ -1,0 +1,318 @@
+<!DOCTYPE html>
+
+<html class="light" lang="en"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" name="viewport"/>
+<title>AuraSpend - Day Detail</title>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script id="tailwind-config">
+        tailwind.config = {
+            darkMode: "class",
+            theme: {
+                extend: {
+                    "colors": {
+                        "outline-variant": "#c1c6d7",
+                        "surface-dim": "#d9dade",
+                        "on-primary": "#ffffff",
+                        "surface-variant": "#e2e2e7",
+                        "on-surface-variant": "#414755",
+                        "error": "#ba1a1a",
+                        "primary-container": "#0070eb",
+                        "surface-container-lowest": "#ffffff",
+                        "secondary-fixed": "#d9e6da",
+                        "secondary-fixed-dim": "#bdcabe",
+                        "error-container": "#ffdad6",
+                        "on-secondary-fixed": "#131e17",
+                        "on-primary-fixed-variant": "#004493",
+                        "on-secondary": "#ffffff",
+                        "on-tertiary-fixed": "#1e1c0e",
+                        "on-error-container": "#93000a",
+                        "primary-fixed-dim": "#adc6ff",
+                        "on-secondary-fixed-variant": "#3e4a41",
+                        "primary": "#0058bc",
+                        "surface-container-highest": "#e2e2e7",
+                        "on-tertiary-fixed-variant": "#4a4737",
+                        "tertiary-fixed": "#e9e2cc",
+                        "surface-tint": "#005bc1",
+                        "primary-fixed": "#d8e2ff",
+                        "inverse-primary": "#adc6ff",
+                        "on-surface": "#1a1c1f",
+                        "background": "#f9f9fe",
+                        "on-error": "#ffffff",
+                        "tertiary": "#605c4b",
+                        "secondary": "#556158",
+                        "outline": "#717786",
+                        "inverse-surface": "#2e3034",
+                        "surface-container": "#ededf2",
+                        "tertiary-fixed-dim": "#ccc6b1",
+                        "secondary-container": "#d9e6da",
+                        "inverse-on-surface": "#f0f0f5",
+                        "on-secondary-container": "#5b675e",
+                        "surface-bright": "#f9f9fe",
+                        "on-tertiary-container": "#fffbff",
+                        "surface-container-low": "#f3f3f8",
+                        "tertiary-container": "#797562",
+                        "on-background": "#1a1c1f",
+                        "surface-container-high": "#e8e8ed",
+                        "surface": "#f9f9fe",
+                        "on-primary-container": "#fefcff",
+                        "on-tertiary": "#ffffff",
+                        "on-primary-fixed": "#001a41"
+                    },
+                    "borderRadius": {
+                        "DEFAULT": "0.25rem",
+                        "lg": "0.5rem",
+                        "xl": "0.75rem",
+                        "full": "9999px"
+                    },
+                    "spacing": {
+                        "section-margin": "32px",
+                        "card-padding": "20px",
+                        "container-margin": "16px",
+                        "stack-gap": "12px"
+                    },
+                    "fontFamily": {
+                        "headline-lg": ["Inter"],
+                        "body-md": ["Inter"],
+                        "card-header": ["Inter"],
+                        "currency-display": ["Inter"],
+                        "label-caps": ["Inter"]
+                    },
+                    "fontSize": {
+                        "headline-lg": ["28px", { "lineHeight": "34px", "letterSpacing": "-0.02em", "fontWeight": "600" }],
+                        "body-md": ["14px", { "lineHeight": "20px", "fontWeight": "400" }],
+                        "card-header": ["17px", { "lineHeight": "22px", "letterSpacing": "-0.01em", "fontWeight": "600" }],
+                        "currency-display": ["22px", { "lineHeight": "28px", "fontWeight": "500" }],
+                        "label-caps": ["12px", { "lineHeight": "16px", "letterSpacing": "0.05em", "fontWeight": "600" }]
+                    }
+                }
+            }
+        }
+    </script>
+<style>
+        body {
+            background-color: theme('colors.background');
+            -webkit-tap-highlight-color: transparent;
+        }
+        @keyframes shimmer {
+            0% { background-position: -200% 0; }
+            100% { background-position: 200% 0; }
+        }
+        .liquid-glass {
+            background: linear-gradient(90deg, transparent, rgba(255,255,255,0.3), transparent), rgba(255, 255, 255, 0.8);
+            background-size: 200% 100%;
+            animation: shimmer 4s infinite linear;
+            backdrop-filter: blur(20px) saturate(180%);
+            -webkit-backdrop-filter: blur(20px) saturate(180%);
+            border-top: 0.5px solid rgba(255, 255, 255, 0.4);
+        }
+        .dimmed-overlay {
+            background: rgba(0, 0, 0, 0.2);
+            transition: opacity 0.3s ease;
+        }
+
+        /* Bottom Sheet Entrance */
+        @keyframes slideUpPremium {
+            from { transform: translateY(100%); }
+            to { transform: translateY(0); }
+        }
+        .sheet-entrance {
+            animation: slideUpPremium 0.6s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+        }
+
+        /* Fade-In Stagger */
+        @keyframes fadeScaleIn {
+            from { opacity: 0; transform: scale(0.98); }
+            to { opacity: 1; transform: scale(1); }
+        }
+        .stagger-1 { animation: fadeScaleIn 0.5s cubic-bezier(0.22, 1, 0.36, 1) 0.1s forwards; opacity: 0; }
+        .stagger-2 { animation: fadeScaleIn 0.5s cubic-bezier(0.22, 1, 0.36, 1) 0.2s forwards; opacity: 0; }
+        .stagger-3 { animation: fadeScaleIn 0.5s cubic-bezier(0.22, 1, 0.36, 1) 0.3s forwards; opacity: 0; }
+
+        /* Active Tab Motion */
+        .tab-spring {
+            transition: transform 0.4s cubic-bezier(0.22, 1, 0.36, 1);
+        }
+        .tab-spring:active {
+            transform: scale(0.85);
+        }
+    </style>
+<style>
+    body {
+      min-height: max(884px, 100dvh);
+    }
+  </style>
+</head>
+<body class="text-on-background font-body-md h-screen w-full overflow-hidden relative flex flex-col items-center justify-center bg-surface-container-low">
+<!-- Background Content (Dimmed Calendar) -->
+<div aria-hidden="true" class="absolute inset-0 w-full h-full max-w-[600px] mx-auto bg-surface flex flex-col">
+<!-- TopAppBar Placeholder (Visual Only) -->
+<header class="fixed top-0 w-full z-10 flex justify-between items-center px-container-margin py-4 bg-surface/85 backdrop-blur-xl border-b-[0.5px] border-white/40 max-w-[600px]">
+<div class="w-8 h-8 rounded-full bg-surface-variant overflow-hidden active:scale-95 transition-transform cursor-pointer">
+<img class="w-full h-full object-cover" data-alt="A generic user avatar placeholder image in a modern minimal style, soft lighting, neutral background, simple silhouette." src="https://lh3.googleusercontent.com/aida-public/AB6AXuAjNNnMK0TsThGohjzatpHEHO-MYM0XPtPOHjZObf9GpG-1Kz_8sLD3fHovZWrfGGl2qyJmI9T-OteDfDdKCnzLhdbchAla5qq8WkM6hr80e36A5ISfcOiVbpjQFxnO9wewRaEdW67SwRLSJupNmWiZhk7LRId-_xvCWe0WQsRMobBQIUWjyg9RCNqfqw_t9ln2I9HkEaYxgbUadrBX5_MeoAhqcjb7ITUpledjYguQlxey5flvSqE"/>
+</div>
+<h1 class="text-headline-lg font-headline-lg font-semibold text-primary">AuraSpend</h1>
+<span class="material-symbols-outlined text-primary active:scale-95 transition-transform cursor-pointer">notifications</span>
+</header>
+<!-- Mock Calendar Grid -->
+<main class="flex-1 pt-24 px-container-margin overflow-y-auto pb-32">
+<div class="flex justify-between items-center mb-6">
+<h2 class="text-card-header font-card-header text-on-surface">August 2023</h2>
+<div class="flex space-x-4 text-on-surface-variant">
+<span class="material-symbols-outlined active:scale-95 transition-transform cursor-pointer">chevron_left</span>
+<span class="material-symbols-outlined active:scale-95 transition-transform cursor-pointer">chevron_right</span>
+</div>
+</div>
+<!-- Days Header -->
+<div class="grid grid-cols-7 gap-2 text-center text-label-caps font-label-caps text-outline mb-4">
+<div>S</div><div>M</div><div>T</div><div>W</div><div>T</div><div>F</div><div>S</div>
+</div>
+<!-- Calendar Days (Static Mockup) -->
+<div class="grid grid-cols-7 gap-2 text-center">
+<!-- Week 1 -->
+<div class="p-2 text-surface-dim">30</div><div class="p-2 text-surface-dim">31</div><div class="p-2 active:scale-95 transition-transform cursor-pointer">1</div><div class="p-2 active:scale-95 transition-transform cursor-pointer">2</div><div class="p-2 active:scale-95 transition-transform cursor-pointer">3</div><div class="p-2 active:scale-95 transition-transform cursor-pointer">4</div><div class="p-2 active:scale-95 transition-transform cursor-pointer">5</div>
+<!-- Week 2 -->
+<div class="p-2 relative active:scale-95 transition-transform cursor-pointer">6 <span class="absolute bottom-1 left-1/2 transform -translate-x-1/2 w-1 h-1 bg-error rounded-full"></span></div>
+<div class="p-2 active:scale-95 transition-transform cursor-pointer">7</div><div class="p-2 active:scale-95 transition-transform cursor-pointer">8</div><div class="p-2 active:scale-95 transition-transform cursor-pointer">9</div><div class="p-2 active:scale-95 transition-transform cursor-pointer">10</div><div class="p-2 active:scale-95 transition-transform cursor-pointer">11</div><div class="p-2 active:scale-95 transition-transform cursor-pointer">12</div>
+<!-- Week 3 -->
+<div class="p-2 active:scale-95 transition-transform cursor-pointer">13</div>
+<div class="p-2 bg-primary-container text-on-primary-container rounded-full font-semibold ring-2 ring-primary active:scale-95 transition-transform cursor-pointer">14</div>
+<div class="p-2 active:scale-95 transition-transform cursor-pointer">15</div><div class="p-2 active:scale-95 transition-transform cursor-pointer">16</div><div class="p-2 active:scale-95 transition-transform cursor-pointer">17</div><div class="p-2 active:scale-95 transition-transform cursor-pointer">18</div><div class="p-2 active:scale-95 transition-transform cursor-pointer">19</div>
+<!-- Week 4 -->
+<div class="p-2 relative active:scale-95 transition-transform cursor-pointer">20 <span class="absolute bottom-1 left-1/2 transform -translate-x-1/2 w-1 h-1 bg-primary rounded-full"></span></div>
+<div class="p-2 active:scale-95 transition-transform cursor-pointer">21</div><div class="p-2 active:scale-95 transition-transform cursor-pointer">22</div><div class="p-2 active:scale-95 transition-transform cursor-pointer">23</div><div class="p-2 active:scale-95 transition-transform cursor-pointer">24</div><div class="p-2 active:scale-95 transition-transform cursor-pointer">25</div><div class="p-2 active:scale-95 transition-transform cursor-pointer">26</div>
+<!-- Week 5 -->
+<div class="p-2 active:scale-95 transition-transform cursor-pointer">27</div><div class="p-2 active:scale-95 transition-transform cursor-pointer">28</div><div class="p-2 active:scale-95 transition-transform cursor-pointer">29</div><div class="p-2 active:scale-95 transition-transform cursor-pointer">30</div><div class="p-2 active:scale-95 transition-transform cursor-pointer">31</div><div class="p-2 text-surface-dim">1</div><div class="p-2 text-surface-dim">2</div>
+</div>
+</main>
+<!-- BottomNavBar Placeholder (Visual Only) -->
+<nav class="fixed bottom-0 w-full z-10 flex justify-around items-center px-4 pb-6 pt-2 liquid-glass border-t-[0.5px] border-white/40 max-w-[600px]">
+<div class="flex flex-col items-center justify-center text-primary font-bold tab-spring cursor-pointer">
+<span class="material-symbols-outlined" style="font-variation-settings: 'FILL' 1;">calendar_today</span>
+<span class="text-label-caps font-label-caps mt-1">Calendar</span>
+</div>
+<div class="flex flex-col items-center justify-center text-on-surface-variant tab-spring cursor-pointer">
+<span class="material-symbols-outlined">category</span>
+<span class="text-label-caps font-label-caps mt-1">Categories</span>
+</div>
+<div class="flex flex-col items-center justify-center text-on-surface-variant tab-spring cursor-pointer">
+<span class="material-symbols-outlined">insert_chart</span>
+<span class="text-label-caps font-label-caps mt-1">Reports</span>
+</div>
+<div class="flex flex-col items-center justify-center text-on-surface-variant tab-spring cursor-pointer">
+<span class="material-symbols-outlined">settings</span>
+<span class="text-label-caps font-label-caps mt-1">Settings</span>
+</div>
+</nav>
+</div>
+<!-- Dimmed Overlay -->
+<div class="absolute inset-0 max-w-[600px] mx-auto dimmed-overlay z-40"></div>
+<!-- Liquid Glass Bottom Sheet -->
+<div class="absolute bottom-0 w-full max-w-[600px] mx-auto z-50 transform h-[618px] flex flex-col sheet-entrance" id="bottom-sheet">
+<!-- Sheet Container -->
+<div class="liquid-glass rounded-t-[28px] w-full flex-1 flex flex-col shadow-[0_-10px_40px_rgba(0,0,0,0.1)]">
+<!-- Drag Handle Area -->
+<div class="w-full pt-4 pb-2 flex justify-center cursor-grab active:cursor-grabbing">
+<div class="w-12 h-1.5 bg-outline-variant/50 rounded-full"></div>
+</div>
+<!-- Sheet Header -->
+<div class="px-container-margin pb-4 flex flex-col items-center text-center">
+<p class="text-label-caps font-label-caps text-on-surface-variant uppercase tracking-widest mb-1">Friday</p>
+<h2 class="text-headline-lg font-headline-lg text-on-surface">Aug 14</h2>
+</div>
+<!-- Sheet Content Area -->
+<div class="flex-1 overflow-y-auto px-container-margin pb-24">
+<!-- Transactions Card (Flat Content Layer) -->
+<div class="bg-surface-container-lowest rounded-xl border border-surface-variant mb-stack-gap overflow-hidden">
+<!-- Card Header / Total -->
+<div class="px-card-padding py-4 border-b border-surface-variant flex justify-between items-center bg-surface-bright">
+<span class="text-card-header font-card-header text-on-surface">Daily Total</span>
+<span class="text-currency-display font-currency-display text-on-surface font-semibold">-$142.50</span>
+</div>
+<!-- Transaction List -->
+<ul class="flex flex-col">
+<!-- Item 1 -->
+<li class="flex items-center px-card-padding py-3 border-b border-surface-variant/50 last:border-0 hover:bg-surface-container-low transition-transform active:scale-95 cursor-pointer stagger-1">
+<div class="w-10 h-10 rounded-full bg-secondary-container flex items-center justify-center text-on-secondary-container mr-4">
+<span class="material-symbols-outlined text-[20px]">local_cafe</span>
+</div>
+<div class="flex-1">
+<p class="text-body-md font-body-md text-on-surface font-medium">Blue Bottle</p>
+<p class="text-label-caps font-label-caps text-on-surface-variant mt-0.5">Coffee</p>
+</div>
+<span class="text-body-md font-body-md text-on-surface font-medium">-$6.50</span>
+</li>
+<!-- Item 2 -->
+<li class="flex items-center px-card-padding py-3 border-b border-surface-variant/50 last:border-0 hover:bg-surface-container-low transition-transform active:scale-95 cursor-pointer stagger-2">
+<div class="w-10 h-10 rounded-full bg-[#E8F5E9] flex items-center justify-center text-[#2E7D32] mr-4">
+<span class="material-symbols-outlined text-[20px]">restaurant</span>
+</div>
+<div class="flex-1">
+<p class="text-body-md font-body-md text-on-surface font-medium">Sweetgreen</p>
+<p class="text-label-caps font-label-caps text-on-surface-variant mt-0.5">Lunch</p>
+</div>
+<span class="text-body-md font-body-md text-on-surface font-medium">-$18.00</span>
+</li>
+<!-- Item 3 -->
+<li class="flex items-center px-card-padding py-3 border-b border-surface-variant/50 last:border-0 hover:bg-surface-container-low transition-transform active:scale-95 cursor-pointer stagger-3">
+<div class="w-10 h-10 rounded-full bg-primary-fixed flex items-center justify-center text-on-primary-fixed mr-4">
+<span class="material-symbols-outlined text-[20px]">checkroom</span>
+</div>
+<div class="flex-1">
+<p class="text-body-md font-body-md text-on-surface font-medium">Uniqlo</p>
+<p class="text-label-caps font-label-caps text-on-surface-variant mt-0.5">Shopping</p>
+</div>
+<span class="text-body-md font-body-md text-on-surface font-medium">-$118.00</span>
+</li>
+</ul>
+</div>
+</div>
+<!-- Fixed Bottom Action -->
+<div class="absolute bottom-0 left-0 w-full px-container-margin pb-8 pt-4 bg-gradient-to-t from-white via-white/90 to-transparent">
+<button class="w-full bg-primary text-on-primary h-14 rounded-xl text-card-header font-card-header flex items-center justify-center active:scale-95 transition-transform shadow-sm">
+<span class="material-symbols-outlined mr-2">add</span>
+                    Add Expense for this Day
+                </button>
+</div>
+</div>
+</div>
+<script>
+        // Simple script to handle bottom sheet interaction for demonstration
+        const sheet = document.getElementById('bottom-sheet');
+        let startY;
+        let currentY = 0;
+        let isDragging = false;
+
+        sheet.addEventListener('touchstart', (e) => {
+            startY = e.touches[0].clientY;
+            isDragging = true;
+            sheet.style.transition = 'none';
+            sheet.style.animation = 'none';
+        }, {passive: true});
+
+        sheet.addEventListener('touchmove', (e) => {
+            if(!isDragging) return;
+            const deltaY = e.touches[0].clientY - startY;
+            if (deltaY > 0) { // Only allow dragging down
+                currentY = deltaY;
+                sheet.style.transform = `translateY(${currentY}px)`;
+            }
+        }, {passive: true});
+
+        sheet.addEventListener('touchend', () => {
+            isDragging = false;
+            sheet.style.transition = 'transform 0.3s cubic-bezier(0.22, 1, 0.36, 1)';
+            if (currentY > 100) {
+                // Snap down (dismiss) - in a real app this would navigate back or close
+                sheet.style.transform = `translateY(100%)`;
+                document.querySelector('.dimmed-overlay').style.opacity = '0';
+            } else {
+                // Snap back up
+                sheet.style.transform = `translateY(0)`;
+            }
+            currentY = 0;
+        });
+    </script>
+</body></html>

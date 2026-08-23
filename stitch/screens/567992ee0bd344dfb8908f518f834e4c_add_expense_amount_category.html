@@ -1,0 +1,239 @@
+<!DOCTYPE html><html class="light" lang="en"><head>
+<meta charset="utf-8">
+<meta content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" name="viewport">
+<title>AuraSpend - Add Expense</title>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet">
+<script id="tailwind-config">
+        tailwind.config = {
+            darkMode: "class",
+            theme: {
+                extend: {
+                    "colors": {
+                        "secondary": "#556158",
+                        "primary-container": "#0070eb",
+                        "primary-fixed": "#d8e2ff",
+                        "inverse-surface": "#2e3034",
+                        "on-primary-fixed": "#001a41",
+                        "on-surface-variant": "#414755",
+                        "outline": "#717786",
+                        "on-secondary-container": "#5b675e",
+                        "on-primary-fixed-variant": "#004493",
+                        "surface-variant": "#e2e2e7",
+                        "surface-bright": "#f9f9fe",
+                        "on-primary": "#ffffff",
+                        "on-error-container": "#93000a",
+                        "surface": "#f9f9fe",
+                        "primary": "#0058bc",
+                        "on-secondary-fixed": "#131e17",
+                        "tertiary-fixed-dim": "#ccc6b1",
+                        "tertiary": "#605c4b",
+                        "secondary-fixed-dim": "#bdcabe",
+                        "on-tertiary-fixed": "#1e1c0e",
+                        "error-container": "#ffdad6",
+                        "surface-container-high": "#e8e8ed",
+                        "surface-container-lowest": "#ffffff",
+                        "surface-container-highest": "#e2e2e7",
+                        "on-background": "#1a1c1f",
+                        "error": "#ba1a1a",
+                        "on-tertiary-fixed-variant": "#4a4737",
+                        "secondary-container": "#d9e6da",
+                        "surface-container-low": "#f3f3f8",
+                        "surface-container": "#ededf2",
+                        "inverse-on-surface": "#f0f0f5",
+                        "on-secondary-fixed-variant": "#3e4a41",
+                        "on-error": "#ffffff",
+                        "primary-fixed-dim": "#adc6ff",
+                        "inverse-primary": "#adc6ff",
+                        "on-secondary": "#ffffff",
+                        "secondary-fixed": "#d9e6da",
+                        "background": "#f9f9fe",
+                        "on-surface": "#1a1c1f",
+                        "on-tertiary-container": "#fffbff",
+                        "tertiary-fixed": "#e9e2cc",
+                        "on-primary-container": "#fefcff",
+                        "on-tertiary": "#ffffff",
+                        "tertiary-container": "#797562",
+                        "outline-variant": "#c1c6d7",
+                        "surface-tint": "#005bc1",
+                        "surface-dim": "#d9dade"
+                    },
+                    "borderRadius": {
+                        "DEFAULT": "0.25rem",
+                        "lg": "0.5rem",
+                        "xl": "0.75rem",
+                        "full": "9999px"
+                    },
+                    "spacing": {
+                        "container-margin": "16px",
+                        "stack-gap": "12px",
+                        "section-margin": "32px",
+                        "card-padding": "20px"
+                    },
+                    "fontFamily": {
+                        "body-md": ["Inter"],
+                        "label-caps": ["Inter"],
+                        "card-header": ["Inter"],
+                        "currency-display": ["Inter"],
+                        "headline-lg": ["Inter"],
+                        "headline-lg-mobile": ["Inter"]
+                    },
+                    "fontSize": {
+                        "body-md": ["14px", { "lineHeight": "20px", "fontWeight": "400" }],
+                        "label-caps": ["12px", { "lineHeight": "16px", "letterSpacing": "0.05em", "fontWeight": "600" }],
+                        "card-header": ["17px", { "lineHeight": "22px", "letterSpacing": "-0.01em", "fontWeight": "600" }],
+                        "currency-display": ["22px", { "lineHeight": "28px", "fontWeight": "500" }],
+                        "headline-lg": ["28px", { "lineHeight": "34px", "letterSpacing": "-0.02em", "fontWeight": "600" }],
+                        "headline-lg-mobile": ["24px", { "lineHeight": "30px", "letterSpacing": "-0.02em", "fontWeight": "600" }]
+                    }
+                }
+            }
+        }
+    </script>
+<style>
+        .liquid-glass {
+            background-color: rgba(255, 255, 255, 0.75);
+            backdrop-filter: blur(20px) saturate(180%);
+            -webkit-backdrop-filter: blur(20px) saturate(180%);
+            border-top: 0.5px solid rgba(255, 255, 255, 0.4);
+        }
+        
+        .flat-card {
+            background-color: #FFFFFF;
+            border: 0.5px solid #E5E5EA;
+        }
+
+        .numpad-key {
+            border: 0.5px solid #E5E5EA;
+            background-color: #FFFFFF;
+            transition: background-color 0.1s ease;
+        }
+        .numpad-key:active {
+            background-color: #F2F2F7;
+        }
+        
+        /* Hide scrollbar for category row */
+        .no-scrollbar::-webkit-scrollbar {
+            display: none;
+        }
+        .no-scrollbar {
+            -ms-overflow-style: none;  /* IE and Edge */
+            scrollbar-width: none;  /* Firefox */
+        }
+    </style>
+<style>
+    body {
+      min-height: max(884px, 100dvh);
+    }
+  </style>
+  <style>
+        @keyframes reveal {
+            from {
+                opacity: 0;
+                transform: scale(0.96) translateY(10px);
+            }
+            to {
+                opacity: 1;
+                transform: scale(1) translateY(0);
+            }
+        }
+        .animate-reveal {
+            animation: reveal 0.5s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+            opacity: 0;
+        }
+        .ease-quintic {
+            transition-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+        }
+        @media (prefers-reduced-motion: reduce) {
+            .animate-reveal {
+                animation: none !important;
+                opacity: 1 !important;
+                transform: none !important;
+            }
+            .active\:scale-95:active, .active\:scale-\[0\.98\]:active {
+                transform: none !important;
+            }
+        }
+    </style></head>
+<body class="bg-background text-on-background font-body-md min-h-screen flex flex-col antialiased selection:bg-primary-fixed selection:text-on-primary-fixed">
+<!-- Modal Header -->
+<header class="w-full flex items-center justify-between px-container-margin py-4 bg-surface/85 backdrop-blur-xl border-b-[0.5px] border-white/40 sticky top-0 z-50">
+<button class="text-primary font-body-md text-body-md hover:opacity-80 transition-opacity active:scale-95 duration-200">
+            Cancel
+        </button>
+<span class="text-on-surface-variant font-label-caps text-label-caps uppercase tracking-wider">Step 1 of 2</span>
+<button class="text-primary font-body-md text-body-md font-semibold hover:opacity-80 transition-opacity active:scale-95 duration-200">
+            Next
+        </button>
+</header>
+<!-- Main Content Canvas -->
+<main class="flex-1 flex flex-col items-center justify-between pt-section-margin pb-32">
+<!-- Display Section -->
+<div class="flex flex-col items-center gap-stack-gap w-full px-container-margin mb-8">
+<div class="flex items-center gap-2 bg-surface-container-low px-4 py-2 rounded-full border border-surface-variant">
+<span class="material-symbols-outlined text-[16px] text-on-surface-variant" data-icon="calendar_today">calendar_today</span>
+<span class="text-body-md font-body-md text-on-surface-variant">Today, Aug 14</span>
+</div>
+<div class="flex items-baseline gap-1 mt-4">
+<span class="text-on-surface-variant text-currency-display font-currency-display mb-1">$</span>
+<span class="text-5xl font-bold tracking-tight tabular-nums text-on-background">24.50</span>
+</div>
+</div>
+<!-- Categories Row (Scrollable) -->
+<div class="w-full overflow-x-auto no-scrollbar px-container-margin py-4 mb-auto">
+<div class="flex gap-4 min-w-max pb-2">
+<!-- Selected Category -->
+<button class="flex flex-col items-center justify-center w-[80px] h-[80px] rounded-2xl flat-card border-primary/50 bg-primary-fixed/20 transition-transform active:scale-95 animate-reveal">
+<span class="material-symbols-outlined text-[28px] text-primary mb-1" data-icon="restaurant" style="font-variation-settings: 'FILL' 1;">restaurant</span>
+<span class="text-label-caps font-label-caps text-primary">Food</span>
+</button>
+<button class="flex flex-col items-center justify-center w-[80px] h-[80px] rounded-2xl flat-card transition-transform active:scale-95 hover:bg-surface-container-lowest animate-reveal" style="animation-delay: 0.05s;">
+<span class="material-symbols-outlined text-[28px] text-on-surface-variant mb-1" data-icon="directions_bus">directions_bus</span>
+<span class="text-label-caps font-label-caps text-on-surface-variant">Transit</span>
+</button>
+<button class="flex flex-col items-center justify-center w-[80px] h-[80px] rounded-2xl flat-card transition-transform active:scale-95 hover:bg-surface-container-lowest animate-reveal" style="animation-delay: 0.1s;">
+<span class="material-symbols-outlined text-[28px] text-on-surface-variant mb-1" data-icon="home">home</span>
+<span class="text-label-caps font-label-caps text-on-surface-variant">Housing</span>
+</button>
+<button class="flex flex-col items-center justify-center w-[80px] h-[80px] rounded-2xl flat-card transition-transform active:scale-95 hover:bg-surface-container-lowest animate-reveal" style="animation-delay: 0.15s;">
+<span class="material-symbols-outlined text-[28px] text-on-surface-variant mb-1" data-icon="local_mall">local_mall</span>
+<span class="text-label-caps font-label-caps text-on-surface-variant">Shopping</span>
+</button>
+<button class="flex flex-col items-center justify-center w-[80px] h-[80px] rounded-2xl flat-card transition-transform active:scale-95 hover:bg-surface-container-lowest animate-reveal" style="animation-delay: 0.2s;">
+<span class="material-symbols-outlined text-[28px] text-on-surface-variant mb-1" data-icon="more_horiz">more_horiz</span>
+<span class="text-label-caps font-label-caps text-on-surface-variant">More</span>
+</button>
+</div>
+</div>
+<!-- Numeric Keypad -->
+<div class="w-full px-container-margin max-w-[400px] mx-auto mt-auto pb-8">
+<div class="grid grid-cols-3 gap-2">
+<button class="numpad-key h-16 rounded-xl text-currency-display font-currency-display text-on-background flex items-center justify-center active:scale-95 transition-transform">1</button>
+<button class="numpad-key h-16 rounded-xl text-currency-display font-currency-display text-on-background flex items-center justify-center active:scale-95 transition-transform">2</button>
+<button class="numpad-key h-16 rounded-xl text-currency-display font-currency-display text-on-background flex items-center justify-center active:scale-95 transition-transform">3</button>
+<button class="numpad-key h-16 rounded-xl text-currency-display font-currency-display text-on-background flex items-center justify-center active:scale-95 transition-transform">4</button>
+<button class="numpad-key h-16 rounded-xl text-currency-display font-currency-display text-on-background flex items-center justify-center active:scale-95 transition-transform">5</button>
+<button class="numpad-key h-16 rounded-xl text-currency-display font-currency-display text-on-background flex items-center justify-center active:scale-95 transition-transform">6</button>
+<button class="numpad-key h-16 rounded-xl text-currency-display font-currency-display text-on-background flex items-center justify-center active:scale-95 transition-transform">7</button>
+<button class="numpad-key h-16 rounded-xl text-currency-display font-currency-display text-on-background flex items-center justify-center active:scale-95 transition-transform">8</button>
+<button class="numpad-key h-16 rounded-xl text-currency-display font-currency-display text-on-background flex items-center justify-center active:scale-95 transition-transform">9</button>
+<button class="numpad-key h-16 rounded-xl text-currency-display font-currency-display text-on-background flex items-center justify-center active:scale-95 transition-transform">.</button>
+<button class="numpad-key h-16 rounded-xl text-currency-display font-currency-display text-on-background flex items-center justify-center active:scale-95 transition-transform">0</button>
+<button class="numpad-key h-16 rounded-xl flex items-center justify-center text-on-surface-variant active:scale-95 transition-transform">
+<span class="material-symbols-outlined" data-icon="backspace">backspace</span>
+</button>
+</div>
+</div>
+</main>
+<!-- Bottom Action Area (Liquid Glass Sheet) -->
+<div class="fixed bottom-0 w-full z-50 liquid-glass px-container-margin py-6 pb-8 md:max-w-[600px] md:left-1/2 md:-translate-x-1/2 md:rounded-t-3xl border-t-[0.5px] border-white/40 ease-quintic">
+<button class="w-full bg-[#007AFF] text-white rounded-[12px] py-4 px-6 flex items-center justify-center gap-2 active:scale-[0.98] transition-transform font-card-header text-card-header shadow-sm">
+<span class="">Next: Select Sub-Category</span>
+<span class="material-symbols-outlined text-[20px]" data-icon="arrow_forward">arrow_forward</span>
+</button>
+</div>
+
+
+</body></html>

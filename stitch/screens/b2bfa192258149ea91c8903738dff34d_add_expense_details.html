@@ -1,0 +1,219 @@
+<!DOCTYPE html><html class="light" lang="en"><head>
+<meta charset="utf-8">
+<meta content="width=device-width, initial-scale=1.0" name="viewport">
+<title>Add Expense - Step 2</title>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet">
+<style>
+        .material-symbols-outlined {
+            font-variation-settings: 'FILL' 0, 'wght' 300, 'GRAD' 0, 'opsz' 24;
+        }
+    </style>
+<script id="tailwind-config">
+        tailwind.config = {
+            darkMode: "class",
+            theme: {
+                extend: {
+                    "colors": {
+                        "secondary": "#556158",
+                        "primary-container": "#0070eb",
+                        "primary-fixed": "#d8e2ff",
+                        "inverse-surface": "#2e3034",
+                        "on-primary-fixed": "#001a41",
+                        "on-surface-variant": "#414755",
+                        "outline": "#717786",
+                        "on-secondary-container": "#5b675e",
+                        "on-primary-fixed-variant": "#004493",
+                        "surface-variant": "#e2e2e7",
+                        "surface-bright": "#f9f9fe",
+                        "on-primary": "#ffffff",
+                        "on-error-container": "#93000a",
+                        "surface": "#f9f9fe",
+                        "primary": "#0058bc",
+                        "on-secondary-fixed": "#131e17",
+                        "tertiary-fixed-dim": "#ccc6b1",
+                        "tertiary": "#605c4b",
+                        "secondary-fixed-dim": "#bdcabe",
+                        "on-tertiary-fixed": "#1e1c0e",
+                        "error-container": "#ffdad6",
+                        "surface-container-high": "#e8e8ed",
+                        "surface-container-lowest": "#ffffff",
+                        "surface-container-highest": "#e2e2e7",
+                        "on-background": "#1a1c1f",
+                        "error": "#ba1a1a",
+                        "on-tertiary-fixed-variant": "#4a4737",
+                        "secondary-container": "#d9e6da",
+                        "surface-container-low": "#f3f3f8",
+                        "surface-container": "#ededf2",
+                        "inverse-on-surface": "#f0f0f5",
+                        "on-secondary-fixed-variant": "#3e4a41",
+                        "on-error": "#ffffff",
+                        "primary-fixed-dim": "#adc6ff",
+                        "inverse-primary": "#adc6ff",
+                        "on-secondary": "#ffffff",
+                        "secondary-fixed": "#d9e6da",
+                        "background": "#f9f9fe",
+                        "on-surface": "#1a1c1f",
+                        "on-tertiary-container": "#fffbff",
+                        "tertiary-fixed": "#e9e2cc",
+                        "on-primary-container": "#fefcff",
+                        "on-tertiary": "#ffffff",
+                        "tertiary-container": "#797562",
+                        "outline-variant": "#c1c6d7",
+                        "surface-tint": "#005bc1",
+                        "surface-dim": "#d9dade"
+                    },
+                    "borderRadius": {
+                        "DEFAULT": "0.25rem",
+                        "lg": "0.5rem",
+                        "xl": "0.75rem",
+                        "full": "9999px"
+                    },
+                    "spacing": {
+                        "container-margin": "16px",
+                        "stack-gap": "12px",
+                        "section-margin": "32px",
+                        "card-padding": "20px"
+                    },
+                    "fontFamily": {
+                        "body-md": ["Inter"],
+                        "label-caps": ["Inter"],
+                        "card-header": ["Inter"],
+                        "currency-display": ["Inter"],
+                        "headline-lg": ["Inter"]
+                    },
+                    "fontSize": {
+                        "body-md": ["14px", { "lineHeight": "20px", "fontWeight": "400" }],
+                        "label-caps": ["12px", { "lineHeight": "16px", "letterSpacing": "0.05em", "fontWeight": "600" }],
+                        "card-header": ["17px", { "lineHeight": "22px", "letterSpacing": "-0.01em", "fontWeight": "600" }],
+                        "currency-display": ["22px", { "lineHeight": "28px", "fontWeight": "500" }],
+                        "headline-lg": ["28px", { "lineHeight": "34px", "letterSpacing": "-0.02em", "fontWeight": "600" }]
+                    }
+                }
+            }
+        }
+    </script>
+<style>
+    body {
+      min-height: max(884px, 100dvh);
+    }
+  </style>
+  <style>@keyframes modalEntrance { from { opacity: 0; transform: translateY(20px); } to { opacity: 1; transform: translateY(0); } } @keyframes staggeredReveal { from { opacity: 0; transform: scale(0.98); } to { opacity: 1; transform: scale(1); } } @media (prefers-reduced-motion: reduce) { * { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; scroll-behavior: auto !important; } }</style></head>
+<body class="bg-background text-on-background font-body-md antialiased selection:bg-primary/20 selection:text-primary">
+<!-- Transactional Full-Screen Modal (Navigation Shell Suppressed) -->
+<div class="fixed inset-0 z-50 flex flex-col bg-surface" style="transition-timing-function: cubic-bezier(0.22, 1, 0.36, 1); animation: 0.5s cubic-bezier(0.22, 1, 0.36, 1) 0s 1 normal forwards running modalEntrance;">
+<!-- Liquid Glass Header -->
+<header class="sticky top-0 z-40 bg-surface/85 backdrop-blur-xl border-b-[0.5px] border-surface-variant px-container-margin py-4 flex justify-between items-center">
+<button aria-label="Go back" class="flex items-center text-primary hover:opacity-80 transition-opacity active:scale-95">
+<span class="material-symbols-outlined mr-1 text-[20px]">arrow_back_ios_new</span>
+<span class="font-body-md text-body-md">Back</span>
+</button>
+<h1 class="font-card-header text-card-header text-on-surface">Step 2 of 2</h1>
+<button class="text-primary font-card-header text-card-header hover:opacity-80 transition-opacity active:scale-95">Save</button>
+</header>
+<!-- Scrollable Content Canvas -->
+<main class="flex-1 overflow-y-auto px-container-margin py-section-margin space-y-section-margin">
+<!-- Context Summary Strip (Step 1 Data) -->
+<section class="bg-surface-container-low rounded-xl p-4 flex items-center justify-between border-[0.5px] border-surface-variant shadow-sm" style="animation: 0.4s ease-out 0.1s 1 normal both running staggeredReveal;">
+<div class="flex flex-col">
+<span class="text-label-caps font-label-caps text-on-surface-variant mb-1">Summary</span>
+<div class="flex items-center gap-2 text-on-surface">
+<span class="font-card-header text-card-header">Food &amp; Dining</span>
+<span class="text-outline-variant">•</span>
+<span class="font-body-md text-body-md text-on-surface-variant">Aug 14</span>
+</div>
+</div>
+<div class="text-right">
+<span class="font-currency-display text-currency-display text-on-surface">$24.50</span>
+</div>
+</section>
+<!-- Sub-Category Chips -->
+<section style="animation: 0.4s ease-out 0.2s 1 normal both running staggeredReveal;">
+<h2 class="text-label-caps font-label-caps text-on-surface-variant mb-stack-gap uppercase tracking-wider">Sub-Category</h2>
+<div class="flex flex-wrap gap-3">
+<button class="px-5 py-2.5 rounded-full bg-primary text-on-primary font-body-md text-body-md transition-all active:scale-95 shadow-sm">
+                        Cafes &amp; Coffee
+                    </button>
+<button class="px-5 py-2.5 rounded-full bg-surface-container text-on-surface-variant border border-outline-variant font-body-md text-body-md hover:bg-surface-container-high transition-all active:scale-95">
+                        Groceries
+                    </button>
+<button class="px-5 py-2.5 rounded-full bg-surface-container text-on-surface-variant border border-outline-variant font-body-md text-body-md hover:bg-surface-container-high transition-all active:scale-95">
+                        Restaurants
+                    </button>
+<button class="px-5 py-2.5 rounded-full bg-surface-container text-on-surface-variant border border-outline-variant font-body-md text-body-md hover:bg-surface-container-high transition-all active:scale-95">
+                        Bars &amp; Pubs
+                    </button>
+<button class="px-5 py-2.5 rounded-full bg-surface-container text-on-surface-variant border border-outline-variant font-body-md text-body-md hover:bg-surface-container-high transition-all active:scale-95">
+                        Fast Food
+                    </button>
+</div>
+</section>
+<!-- Details Card -->
+<section style="animation: 0.4s ease-out 0.3s 1 normal both running staggeredReveal;">
+<h2 class="text-label-caps font-label-caps text-on-surface-variant mb-stack-gap uppercase tracking-wider">Details</h2>
+<div class="bg-surface-container-lowest rounded-xl border-[0.5px] border-surface-variant overflow-hidden flex flex-col">
+<!-- Text Note Field -->
+<div class="p-card-padding border-b-[0.5px] border-surface-variant focus-within:bg-surface-container-low transition-colors">
+<label class="block text-label-caps font-label-caps text-primary mb-1" for="expense-note">Note</label>
+<input class="w-full bg-transparent border-none p-0 font-body-md text-body-md text-on-surface focus:ring-0 placeholder:text-outline" id="expense-note" placeholder="What was this for?" type="text" value="Morning pour-over coffee">
+</div>
+<!-- Attach Receipt Row -->
+<button class="w-full p-card-padding flex items-center justify-between border-b-[0.5px] border-surface-variant hover:bg-surface-container-low transition-colors active:bg-surface-container">
+<div class="flex items-center gap-3">
+<span class="material-symbols-outlined text-primary">receipt_long</span>
+<span class="font-body-md text-body-md text-on-surface">Attach Receipt</span>
+</div>
+<span class="material-symbols-outlined text-outline">chevron_right</span>
+</button>
+<!-- Recurring Toggle -->
+<div class="p-card-padding flex items-center justify-between">
+<div class="flex items-center gap-3">
+<span class="material-symbols-outlined text-outline">autorenew</span>
+<span class="font-body-md text-body-md text-on-surface">Recurring</span>
+</div>
+<!-- Toggle Switch (Unchecked State) -->
+<button aria-checked="false" class="w-[50px] h-[30px] bg-surface-variant rounded-full relative transition-colors duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2" role="switch" type="button">
+<span aria-hidden="true" class="translate-x-1 inline-block w-[22px] h-[22px] transform bg-surface-container-lowest rounded-full shadow absolute top-[4px] left-0 transition duration-200 ease-in-out"></span>
+</button>
+</div>
+</div>
+</section>
+</main>
+<!-- Fixed Bottom Action Area -->
+<div class="p-container-margin pb-8 bg-surface/85 backdrop-blur-xl border-t-[0.5px] border-surface-variant">
+<button class="w-full bg-primary text-on-primary py-4 rounded-xl font-card-header text-card-header active:scale-[0.98] transition-transform duration-200 shadow-sm flex items-center justify-center gap-2">
+<span class="material-symbols-outlined text-[20px]">check_circle</span>
+                Save Expense
+            </button>
+</div>
+</div>
+<!-- Minimal JS for Toggle Interaction Demonstration -->
+<script>
+        document.addEventListener('DOMContentLoaded', () => {
+            const toggleBtn = document.querySelector('button[role="switch"]');
+            const toggleKnob = toggleBtn.querySelector('span');
+
+            toggleBtn.addEventListener('click', () => {
+                const isChecked = toggleBtn.getAttribute('aria-checked') === 'true';
+                
+                if (isChecked) {
+                    toggleBtn.setAttribute('aria-checked', 'false');
+                    toggleBtn.classList.remove('bg-primary');
+                    toggleBtn.classList.add('bg-surface-variant');
+                    toggleKnob.classList.remove('translate-x-[22px]');
+                    toggleKnob.classList.add('translate-x-1');
+                } else {
+                    toggleBtn.setAttribute('aria-checked', 'true');
+                    toggleBtn.classList.remove('bg-surface-variant');
+                    toggleBtn.classList.add('bg-primary');
+                    toggleKnob.classList.remove('translate-x-1');
+                    toggleKnob.classList.add('translate-x-[22px]');
+                }
+            });
+        });
+    </script>
+
+
+</body></html>

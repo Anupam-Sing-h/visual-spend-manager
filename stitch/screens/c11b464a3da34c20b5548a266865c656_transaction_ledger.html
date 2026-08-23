@@ -1,0 +1,264 @@
+<!DOCTYPE html><html class="light" lang="en"><head>
+<meta charset="utf-8">
+<meta content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" name="viewport">
+<title>AuraSpend - Filtered Transactions</title>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet">
+<script id="tailwind-config">
+        tailwind.config = {
+          darkMode: "class",
+          theme: {
+            extend: {
+              "colors": {
+                      "secondary": "#556158",
+                      "primary-container": "#0070eb",
+                      "primary-fixed": "#d8e2ff",
+                      "inverse-surface": "#2e3034",
+                      "on-primary-fixed": "#001a41",
+                      "on-surface-variant": "#414755",
+                      "outline": "#717786",
+                      "on-secondary-container": "#5b675e",
+                      "on-primary-fixed-variant": "#004493",
+                      "surface-variant": "#e2e2e7",
+                      "surface-bright": "#f9f9fe",
+                      "on-primary": "#ffffff",
+                      "on-error-container": "#93000a",
+                      "surface": "#f9f9fe",
+                      "primary": "#0058bc",
+                      "on-secondary-fixed": "#131e17",
+                      "tertiary-fixed-dim": "#ccc6b1",
+                      "tertiary": "#605c4b",
+                      "secondary-fixed-dim": "#bdcabe",
+                      "on-tertiary-fixed": "#1e1c0e",
+                      "error-container": "#ffdad6",
+                      "surface-container-high": "#e8e8ed",
+                      "surface-container-lowest": "#ffffff",
+                      "surface-container-highest": "#e2e2e7",
+                      "on-background": "#1a1c1f",
+                      "error": "#ba1a1a",
+                      "on-tertiary-fixed-variant": "#4a4737",
+                      "secondary-container": "#d9e6da",
+                      "surface-container-low": "#f3f3f8",
+                      "surface-container": "#ededf2",
+                      "inverse-on-surface": "#f0f0f5",
+                      "on-secondary-fixed-variant": "#3e4a41",
+                      "on-error": "#ffffff",
+                      "primary-fixed-dim": "#adc6ff",
+                      "inverse-primary": "#adc6ff",
+                      "on-secondary": "#ffffff",
+                      "secondary-fixed": "#d9e6da",
+                      "background": "#f9f9fe",
+                      "on-surface": "#1a1c1f",
+                      "on-tertiary-container": "#fffbff",
+                      "tertiary-fixed": "#e9e2cc",
+                      "on-primary-container": "#fefcff",
+                      "on-tertiary": "#ffffff",
+                      "tertiary-container": "#797562",
+                      "outline-variant": "#c1c6d7",
+                      "surface-tint": "#005bc1",
+                      "surface-dim": "#d9dade"
+              },
+              "borderRadius": {
+                      "DEFAULT": "0.25rem",
+                      "lg": "0.5rem",
+                      "xl": "0.75rem",
+                      "full": "9999px"
+              },
+              "spacing": {
+                      "container-margin": "16px",
+                      "stack-gap": "12px",
+                      "section-margin": "32px",
+                      "card-padding": "20px"
+              },
+              "fontFamily": {
+                      "body-md": [
+                              "Inter"
+                      ],
+                      "label-caps": [
+                              "Inter"
+                      ],
+                      "card-header": [
+                              "Inter"
+                      ],
+                      "currency-display": [
+                              "Inter"
+                      ],
+                      "headline-lg": [
+                              "Inter"
+                      ]
+              },
+              "fontSize": {
+                      "body-md": [
+                              "14px",
+                              {
+                                      "lineHeight": "20px",
+                                      "fontWeight": "400"
+                              }
+                      ],
+                      "label-caps": [
+                              "12px",
+                              {
+                                      "lineHeight": "16px",
+                                      "letterSpacing": "0.05em",
+                                      "fontWeight": "600"
+                              }
+                      ],
+                      "card-header": [
+                              "17px",
+                              {
+                                      "lineHeight": "22px",
+                                      "letterSpacing": "-0.01em",
+                                      "fontWeight": "600"
+                              }
+                      ],
+                      "currency-display": [
+                              "22px",
+                              {
+                                      "lineHeight": "28px",
+                                      "fontWeight": "500"
+                              }
+                      ],
+                      "headline-lg": [
+                              "28px",
+                              {
+                                      "lineHeight": "34px",
+                                      "letterSpacing": "-0.02em",
+                                      "fontWeight": "600"
+                              }
+                      ]
+              }
+            },
+          }
+        }
+    </script>
+<style>
+        body {
+            -webkit-tap-highlight-color: transparent;
+        }
+        /* Custom scrollbar for webkit */
+        ::-webkit-scrollbar {
+            width: 4px;
+        }
+        ::-webkit-scrollbar-track {
+            background: transparent;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #c1c6d7;
+            border-radius: 4px;
+        }
+        
+        /* Thin icon strokes */
+        .material-symbols-outlined {
+            font-variation-settings: 'FILL' 0, 'wght' 200, 'GRAD' 0, 'opsz' 24;
+        }
+    </style>
+<style>
+    body {
+      min-height: max(884px, 100dvh);
+    }
+  </style>
+  </head>
+<body class="bg-background text-on-background font-body-md antialiased w-full h-full min-h-screen flex flex-col md:max-w-[600px] md:mx-auto relative">
+<!-- Top Navigation (Liquid Glass) -->
+<header class="fixed top-0 w-full z-50 flex justify-between items-center px-container-margin py-4 bg-surface/85 backdrop-blur-[20px] saturate-[180%] border-b-[0.5px] border-white/40 shadow-none md:max-w-[600px]">
+<button class="flex items-center text-primary active:scale-95 transition-transform duration-200 hover:opacity-80">
+<span class="material-symbols-outlined mr-1">chevron_left</span>
+<span class="font-body-md text-body-md font-medium">Reports</span>
+</button>
+<h1 class="font-card-header text-card-header text-on-surface">Transactions</h1>
+<button class="text-primary active:scale-95 transition-transform duration-200 hover:opacity-80">
+<span class="font-body-md text-body-md font-medium">Filter</span>
+</button>
+</header>
+<!-- Main Content Canvas -->
+<main class="flex-1 w-full flex flex-col pt-[72px] pb-[40px] px-container-margin">
+<!-- Active Filters Container -->
+<div class="flex flex-nowrap overflow-x-auto gap-2 py-4 mb-2 no-scrollbar border-b-[0.5px] border-surface-variant">
+<!-- Filter Chip 1 -->
+<div class="flex items-center bg-secondary-container/50 border-[0.5px] border-outline-variant px-3 py-1.5 rounded-full flex-shrink-0">
+<span class="material-symbols-outlined text-[16px] mr-1.5 text-primary">restaurant</span>
+<span class="font-body-md text-body-md text-on-surface-variant font-medium">Food &amp; Dining</span>
+<button class="ml-1.5 flex items-center justify-center text-outline hover:text-on-surface transition-colors active:scale-95 transition-transform duration-200">
+<span class="material-symbols-outlined text-[14px]">close</span>
+</button>
+</div>
+<!-- Filter Chip 2 -->
+<div class="flex items-center bg-surface-container px-3 py-1.5 rounded-full border-[0.5px] border-outline-variant flex-shrink-0">
+<span class="material-symbols-outlined text-[16px] mr-1.5 text-on-surface-variant">calendar_today</span>
+<span class="font-body-md text-body-md text-on-surface-variant font-medium">August 2026</span>
+<button class="ml-1.5 flex items-center justify-center text-outline hover:text-on-surface transition-colors active:scale-95 transition-transform duration-200">
+<span class="material-symbols-outlined text-[14px]">close</span>
+</button>
+</div>
+</div>
+<!-- Ledger Content -->
+<div class="flex flex-col flex-1">
+<!-- Group 1 -->
+<div class="mb-section-margin">
+<!-- Sticky Header -->
+<div class="sticky top-[72px] z-40 bg-background/95 backdrop-blur-md py-2 border-b-[0.5px] border-surface-variant/50">
+<h2 class="font-label-caps text-label-caps text-outline uppercase">Friday, Aug 14</h2>
+</div>
+<div class="flex flex-col gap-0">
+<!-- Transaction Item -->
+<div class="flex items-center justify-between py-4 border-b-[0.5px] border-surface-variant/40 hover:bg-surface-container-low transition-colors active:scale-[0.99] animate-reveal stagger-1">
+<div class="flex items-center gap-3">
+<div class="w-10 h-10 rounded-full bg-secondary-container flex items-center justify-center text-on-secondary-container">
+<span class="material-symbols-outlined">local_cafe</span>
+</div>
+<div class="flex flex-col">
+<span class="font-card-header text-card-header text-on-surface">Blue Bottle</span>
+<span class="font-body-md text-body-md text-outline">Coffee &amp; Snacks</span>
+</div>
+</div>
+<span class="font-currency-display text-[18px] text-on-surface font-medium">-$6.50</span>
+</div>
+<!-- Transaction Item -->
+<div class="flex items-center justify-between py-4 border-b-[0.5px] border-surface-variant/40 hover:bg-surface-container-low transition-colors active:scale-[0.99] animate-reveal stagger-2">
+<div class="flex items-center gap-3">
+<div class="w-10 h-10 rounded-full bg-secondary-container flex items-center justify-center text-on-secondary-container">
+<span class="material-symbols-outlined">restaurant</span>
+</div>
+<div class="flex flex-col">
+<span class="font-card-header text-card-header text-on-surface">Sweetgreen</span>
+<span class="font-body-md text-body-md text-outline">Lunch</span>
+</div>
+</div>
+<span class="font-currency-display text-[18px] text-on-surface font-medium">-$18.00</span>
+</div>
+</div>
+</div>
+<!-- Group 2 -->
+<div class="mb-section-margin">
+<!-- Sticky Header -->
+<div class="sticky top-[72px] z-40 bg-background/95 backdrop-blur-md py-2 border-b-[0.5px] border-surface-variant/50">
+<h2 class="font-label-caps text-label-caps text-outline uppercase">Saturday, Aug 08</h2>
+</div>
+<div class="flex flex-col gap-0">
+<!-- Transaction Item -->
+<div class="flex items-center justify-between py-4 border-b-[0.5px] border-surface-variant/40 hover:bg-surface-container-low transition-colors active:scale-[0.99] animate-reveal stagger-3">
+<div class="flex items-center gap-3">
+<div class="w-10 h-10 rounded-full bg-secondary-container flex items-center justify-center text-on-secondary-container">
+<span class="material-symbols-outlined">restaurant_menu</span>
+</div>
+<div class="flex flex-col">
+<span class="font-card-header text-card-header text-on-surface">Gramercy Tavern</span>
+<span class="font-body-md text-body-md text-outline">Dinner</span>
+</div>
+</div>
+<span class="font-currency-display text-[18px] text-on-surface font-medium">-$140.00</span>
+</div>
+</div>
+</div>
+<!-- Empty State / End of list indicator -->
+<div class="py-8 flex justify-center items-center">
+<span class="font-body-md text-body-md text-outline-variant italic">End of results</span>
+</div>
+</div>
+</main>
+<!-- Bottom Nav is HIDDEN for this drill-down screen as per Contextual State & Identity logic -->
+
+
+</body></html>

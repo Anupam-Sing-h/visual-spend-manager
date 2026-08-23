@@ -1,0 +1,55 @@
+# AuraSpend v3.0 Design Documentation
+## Master UI/UX Specification & Screen Blueprint
+
+### 1. Project Overview
+**AuraSpend** is a mobile-first, offline-capable personal expense management application. It features a calendar-centric interface optimized for high-density financial data visualization and tactile interaction.
+
+### 2. Design System: AuraSpend Liquid Glass
+The design is built on the **Two-Material Architecture**, separating interaction surfaces from data surfaces.
+
+#### 2.1 Material System
+- **M1. Flat Content Layer**: All data surfaces (transaction cards, list rows, calendar cells, report cards) are 100% solid flat surfaces with zero backdrop blur.
+- **M2. Liquid Glass Layer**: Reserved for interaction controls (Bottom Tab Bar, FAB, Bottom Sheets, sticky headers). Uses `backdrop-filter: blur(20px) saturate(180%)` with a `0.5px` specular lensed rim.
+
+#### 2.2 Color & Contrast
+- **System Accent**: Apple System Blue (`#007AFF` Light / `#0A84FF` Dark).
+- **Budget Health Palette**: 
+  - Pale Mint Green (`#E8F5E9`): Positive / Under Budget.
+  - Pale Amber (`#FFF8E1`): Warning / Near Budget.
+  - Pale Coral Red (`#FFEBEE`): Alert / Over Budget.
+- **Borders**: 1px Hairlines (`#E5E5EA` Light / `#38383A` Dark).
+
+#### 2.3 Typography
+- **Font**: Inter / SF Pro.
+- **Tabular Numerals**: `font-variant-numeric: tabular-nums` is enforced on all currency displays to ensure vertical column alignment.
+- **Hierarchy**:
+  - Large Headline: 28–34px Semibold.
+  - Medium Title: 17px Semibold.
+  - Body/Meta: 14–15px Regular.
+
+### 3. Core Features & Technical Invariants
+- **Integer Cents**: All math is performed on integer cents (e.g., $24.50 = 2450) to prevent floating-point drift.
+- **Offline First**: Data is stored locally via IndexedDB (Dexie).
+- **Budgeting**: Uses Hare-Niemeyer Largest Remainder logic for sub-category distribution.
+- **Performance**: 60fps animations for all glass transitions.
+
+### 4. The 16-Screen Journey
+1.  **Calendar Home (Month View)**: Heatmap-based spending overview.
+2.  **Calendar Home (Week View)**: High-density weekly strip.
+3.  **Day Detail Sheet**: Refractive bottom sheet for daily breakdowns.
+4.  **Add Expense (Step 1)**: Amount and parent category selection.
+5.  **Add Expense (Step 2)**: Sub-category and details selection.
+6.  **Recurring Bill Details**: Management for upcoming commitments.
+7.  **Category Manager**: Hierarchical list view with progress bars.
+8.  **Category Tree Graph**: Spatial canvas for taxonomy visualization.
+9.  **Add/Edit Category Modal**: Live icon and color customization.
+10. **Monthly Report (Overview)**: High-level savings and KPI metrics.
+11. **Monthly Report (Categories)**: Interactive distribution donut.
+12. **Monthly Report (Trends)**: Spending velocity and MoM deltas.
+13. **Transaction Ledger**: Filtered, grouped list of all records.
+14. **Settings Home**: App preferences and vault status.
+15. **Theme Picker**: Light/Dark mode and accessibility settings.
+16. **Backup & Restore**: JSON snapshots and CSV exports.
+
+---
+*Generated via Stitch AI for AuraSpend v3.0 Production.*

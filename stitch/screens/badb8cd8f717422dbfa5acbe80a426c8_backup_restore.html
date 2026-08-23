@@ -1,0 +1,209 @@
+<!DOCTYPE html><html class="light" lang="en"><head>
+<meta charset="utf-8">
+<meta content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" name="viewport">
+<title>AuraSpend - Backup &amp; Restore</title>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet">
+<script id="tailwind-config">
+        tailwind.config = {
+            darkMode: "class",
+            theme: {
+                extend: {
+                    "colors": {
+                        "outline-variant": "#c1c6d7",
+                        "inverse-on-surface": "#f0f0f5",
+                        "surface-container-low": "#f3f3f8",
+                        "surface-container-highest": "#e2e2e7",
+                        "surface-bright": "#f9f9fe",
+                        "primary-fixed-dim": "#adc6ff",
+                        "on-primary-fixed-variant": "#004493",
+                        "on-tertiary-fixed": "#1e1c0e",
+                        "on-secondary": "#ffffff",
+                        "surface-container-high": "#e8e8ed",
+                        "on-background": "#1a1c1f",
+                        "secondary-fixed-dim": "#bdcabe",
+                        "surface-variant": "#e2e2e7",
+                        "on-surface-variant": "#414755",
+                        "tertiary-container": "#797562",
+                        "tertiary-fixed-dim": "#ccc6b1",
+                        "background": "#f9f9fe",
+                        "on-error-container": "#93000a",
+                        "tertiary-fixed": "#e9e2cc",
+                        "primary": "#0058bc",
+                        "secondary-fixed": "#d9e6da",
+                        "on-tertiary": "#ffffff",
+                        "surface-tint": "#005bc1",
+                        "on-error": "#ffffff",
+                        "error-container": "#ffdad6",
+                        "on-surface": "#1a1c1f",
+                        "inverse-surface": "#2e3034",
+                        "on-secondary-container": "#5b675e",
+                        "primary-fixed": "#d8e2ff",
+                        "on-tertiary-fixed-variant": "#4a4737",
+                        "on-primary-container": "#fefcff",
+                        "surface-container": "#ededf2",
+                        "on-tertiary-container": "#fffbff",
+                        "secondary": "#556158",
+                        "outline": "#717786",
+                        "tertiary": "#605c4b",
+                        "inverse-primary": "#adc6ff",
+                        "surface-container-lowest": "#ffffff",
+                        "secondary-container": "#d9e6da",
+                        "error": "#ba1a1a",
+                        "primary-container": "#0070eb",
+                        "surface": "#f9f9fe",
+                        "on-secondary-fixed": "#131e17",
+                        "on-primary-fixed": "#001a41",
+                        "on-primary": "#ffffff",
+                        "on-secondary-fixed-variant": "#3e4a41",
+                        "surface-dim": "#d9dade"
+                    },
+                    "borderRadius": {
+                        "DEFAULT": "0.25rem",
+                        "lg": "0.5rem",
+                        "xl": "0.75rem",
+                        "full": "9999px"
+                    },
+                    "spacing": {
+                        "stack-gap": "12px",
+                        "section-margin": "32px",
+                        "container-margin": "16px",
+                        "card-padding": "20px"
+                    },
+                    "fontFamily": {
+                        "headline-lg": ["Inter"],
+                        "card-header": ["Inter"],
+                        "label-caps": ["Inter"],
+                        "body-md": ["Inter"],
+                        "currency-display": ["Inter"]
+                    },
+                    "fontSize": {
+                        "headline-lg": ["28px", { "lineHeight": "34px", "letterSpacing": "-0.02em", "fontWeight": "600" }],
+                        "headline-lg-mobile": ["24px", { "lineHeight": "30px", "letterSpacing": "-0.02em", "fontWeight": "600" }],
+                        "card-header": ["17px", { "lineHeight": "22px", "letterSpacing": "-0.01em", "fontWeight": "600" }],
+                        "label-caps": ["12px", { "lineHeight": "16px", "letterSpacing": "0.05em", "fontWeight": "600" }],
+                        "body-md": ["14px", { "lineHeight": "20px", "fontWeight": "400" }],
+                        "currency-display": ["22px", { "lineHeight": "28px", "fontWeight": "500" }]
+                    }
+                }
+            }
+        }
+    </script>
+<style>
+        body { background-color: #F2F2F7; }
+        .glass-layer {
+            background-color: rgba(255, 255, 255, 0.75);
+            backdrop-filter: blur(20px) saturate(180%);
+            -webkit-backdrop-filter: blur(20px) saturate(180%);
+            border-top: 0.5px solid rgba(255, 255, 255, 0.4);
+        }
+    </style>
+<style>
+  @keyframes reveal {
+    from { opacity: 0; transform: scale(0.98) translateY(8px); }
+    to { opacity: 1; transform: scale(1) translateY(0); }
+  }
+  .animate-reveal {
+    animation: reveal 0.5s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    opacity: 0;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .animate-reveal {
+      animation: none !important;
+      opacity: 1 !important;
+      transform: none !important;
+    }
+    .active\:scale-95:active {
+      transform: none !important;
+    }
+  }
+</style></head>
+<body class="font-body-md text-on-surface antialiased min-h-screen relative overflow-x-hidden pb-8">
+<!-- Top Navigation (Transactional, minimal) -->
+<header class="fixed top-0 w-full z-50 glass-layer px-container-margin py-4 flex items-center justify-between">
+<button class="flex items-center text-primary font-body-md hover:opacity-80 transition-opacity active:scale-95">
+<span class="material-symbols-outlined mr-1" style="font-variation-settings: 'wght' 300;">arrow_back_ios</span>
+            Settings
+        </button>
+<h1 class="text-card-header font-card-header text-on-surface absolute left-1/2 transform -translate-x-1/2">Backup &amp; Restore</h1>
+<div class="w-[70px]"></div> <!-- Spacer for centering -->
+</header>
+<main class="pt-[88px] px-container-margin max-w-lg mx-auto flex flex-col gap-stack-gap">
+<!-- Vault Status Hero Card -->
+<section class="bg-surface-container-lowest rounded-xl border-[0.5px] border-outline-variant p-card-padding flex flex-col items-center text-center mt-4 animate-reveal" style="animation-delay: 0.1s;">
+<div class="w-16 h-16 rounded-full bg-primary-fixed flex items-center justify-center mb-4">
+<span class="material-symbols-outlined text-primary text-4xl" style="font-variation-settings: 'FILL' 1;">shield_lock</span>
+</div>
+<h2 class="text-card-header font-card-header text-on-surface mb-1">Secure Vault Active</h2>
+<p class="text-body-md font-body-md text-on-surface-variant mb-6">Last Auto-Snapshot: Today, 2:15 AM</p>
+<div class="grid grid-cols-2 gap-4 w-full pt-4 border-t-[0.5px] border-outline-variant">
+<div class="flex flex-col items-center">
+<span class="text-label-caps font-label-caps text-on-surface-variant mb-1">TRANSACTIONS</span>
+<span class="text-currency-display font-currency-display text-on-surface">1,248</span>
+</div>
+<div class="flex flex-col items-center border-l-[0.5px] border-outline-variant">
+<span class="text-label-caps font-label-caps text-on-surface-variant mb-1">CATEGORIES</span>
+<span class="text-currency-display font-currency-display text-on-surface">24</span>
+</div>
+</div>
+</section>
+<!-- Create Backup Section -->
+<div class="mt-section-margin animate-reveal" style="animation-delay: 0.2s;">
+<h3 class="text-label-caps font-label-caps text-on-surface-variant ml-4 mb-2 uppercase">Create Backup</h3>
+<div class="bg-surface-container-lowest rounded-xl border-[0.5px] border-outline-variant overflow-hidden flex flex-col">
+<button class="flex items-center justify-between p-4 bg-surface-container-lowest hover:bg-surface-container-low transition-colors text-left group active:scale-95">
+<div class="flex items-center gap-4">
+<div class="w-10 h-10 rounded-full bg-primary-fixed-dim/20 flex items-center justify-center">
+<span class="material-symbols-outlined text-primary">download</span>
+</div>
+<div class="flex flex-col">
+<span class="text-body-md font-body-md font-medium text-on-surface">Download Encrypted Backup File (.json)</span>
+<span class="text-label-caps font-label-caps text-on-surface-variant normal-case mt-0.5">Secure, full data snapshot</span>
+</div>
+</div>
+<span class="material-symbols-outlined text-outline group-hover:text-primary transition-colors">chevron_right</span>
+</button>
+<div class="h-[0.5px] bg-outline-variant ml-16"></div>
+<button class="flex items-center justify-between p-4 bg-surface-container-lowest hover:bg-surface-container-low transition-colors text-left group active:scale-95">
+<div class="flex items-center gap-4">
+<div class="w-10 h-10 rounded-full bg-surface-container-highest flex items-center justify-center">
+<span class="material-symbols-outlined text-on-surface-variant">table_chart</span>
+</div>
+<div class="flex flex-col">
+<span class="text-body-md font-body-md font-medium text-on-surface">Export All Transactions as CSV</span>
+<span class="text-label-caps font-label-caps text-on-surface-variant normal-case mt-0.5">For spreadsheet software</span>
+</div>
+</div>
+<span class="material-symbols-outlined text-outline group-hover:text-primary transition-colors">chevron_right</span>
+</button>
+</div>
+</div>
+<!-- Restore Data Section -->
+<div class="mt-stack-gap animate-reveal" style="animation-delay: 0.3s;">
+<h3 class="text-label-caps font-label-caps text-on-surface-variant ml-4 mb-2 uppercase">Restore Data</h3>
+<div class="bg-surface-container-lowest rounded-xl border-[0.5px] border-outline-variant overflow-hidden">
+<button class="w-full flex items-center justify-between p-4 bg-surface-container-lowest hover:bg-surface-container-low transition-colors text-left group active:scale-95">
+<div class="flex items-center gap-4">
+<div class="w-10 h-10 rounded-full bg-error-container/50 flex items-center justify-center">
+<span class="material-symbols-outlined text-error">settings_backup_restore</span>
+</div>
+<div class="flex flex-col">
+<span class="text-body-md font-body-md font-medium text-error">Restore from Backup File (.json)</span>
+<span class="text-label-caps font-label-caps text-on-surface-variant normal-case mt-0.5">Warning: Overwrites current data</span>
+</div>
+</div>
+<span class="material-symbols-outlined text-outline group-hover:text-error transition-colors">chevron_right</span>
+</button>
+</div>
+</div>
+<!-- Explanatory Caption -->
+<p class="text-label-caps font-label-caps text-on-surface-variant text-center mt-6 px-4 leading-relaxed normal-case">
+            Your encrypted backup files contain all your transaction history, custom categories, and app settings. Store these files securely. Restoring from a backup will permanently replace your current device data.
+        </p>
+</main>
+<!-- Bottom Nav Bar omitted as per instructions (sub-screen) -->
+
+
+</body></html>
