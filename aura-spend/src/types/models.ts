@@ -1,0 +1,115 @@
+/**
+ * Domain model contracts (TECH_STACK.md §5) — introduced early because the
+ * S01-T06 storage contract + stub depend on them; Sprint 02 builds the
+ * Dexie engine against these exact shapes.
+ */
+
+export type UUID = string;
+/** $24.50 is stored strictly as 2450 — integers only (I01). */
+export type Cents = number;
+
+export type SyncStatus = "local_only" | "pending_upload" | "synced" | "conflict";
+
+/** Base contract guaranteeing 1:1 Supabase replication in Phase 2. */
+export interface BaseEntity {
+  id: UUID; // crypto.randomUUID() (I02)
+  createdAt: string; // ISO 8601 UTC
+  updatedAt: string; // ISO 8601 UTC
+  isDeleted: boolean; // soft-delete tombstone for sync
+  syncStatus: SyncStatus;
+  version: number; // monotonic revision counter (conflict resolution)
+}
+
+/** Category hierarchy node. UI enforces max depth 2 (Parent -> Sub). */
+export interface CategoryNode extends BaseEntity {
+  name: string;
+  icon: string; // lucide icon identifier, e.g. 'utensils'
+  colorHex: string;
+  parentId: UUID | null; // null = root
+  orderIndex: number;
+  monthlyBudgetCapCents?: Cents;
+  isArchived?: boolean;
+}
+
+/** In-memory hydrated tree item (computed, never persisted). */
+export interface CategoryTreeItem extends CategoryNode {
+  depth: number;
+  path: string; // "Food & Dining > Cafes & Coffee"
+  children: CategoryTreeItem[];
+  totalMonthlySpentCents: Cents;
+  totalBudgetCapCents: Cents;
+}
+
+export type TransactionType = "expense" | "income" | "transfer";
+
+export interface Transaction extends BaseEntity {
+  amountCents: Cents;
+  type: TransactionType;
+  date: string; // YYYY-MM-DD
+  time?: string; // HH:mm
+  categoryId: UUID;
+  note?: string; // <= 500 chars (valibot-validated at intake, Sprint 02+)
+  tags?: string[]; // <= 5
+  isRecurring: boolean;
+  recurringFrequency?: "weekly" | "monthly" | "yearly";
+  /** FK -> receiptBlobs (Blob row). NEVER inline base64 (I13). */
+  receiptId?: UUID;
+}
+
+/** Binary attachment stored natively in IndexedDB (I13). */
+export interface ReceiptAttachment {
+  id: UUID;
+  transactionId: UUID;
+  mimeType: string; // image/jpeg | image/png | image/webp
+  byteSize: number; // reject > 5 MB at intake
+  createdAt: string;
+  blob: Blob;
+}
+
+export interface MonthlyBudgetConfig extends BaseEntity {
+  monthYear: string; // YYYY-MM
+  totalBudgetCapCents: Cents;
+  dailyBurnCapCents?: Cents;
+  paydayStartDay?: number; // 1..31, default 1
+}
+
+export type ThemeMode =
+  | "aurora-sage"
+  | "twilight-slate"
+  | "frost-light"
+  | "oled-black";
+export type AccentColor = "emerald" | "violet" | "cyan" | "amber";
+
+export interface AppSettings {
+  theme: ThemeMode;
+  accentColor: AccentColor;
+  currencyCode: "USD" | "EUR" | "GBP" | "INR";
+  autoSnapshotEnabled: boolean;
+  lastSnapshotAt?: string;
+  reduceTransparency: boolean;
+  hapticFeedbackEnabled: boolean;
+  privacyShieldEnabled: boolean;
+}
+
+/** Singleton row persisted under fixed id (ADR-15). */
+export interface AppSettingsRecord extends AppSettings {
+  id: "app-settings";
+}
+
+/** Encrypted snapshot plaintext payload (valibot-validated around crypto). */
+export interface BackupSnapshotData {
+  format: "auraspend-vault";
+  version: "4.0";
+  exportedAt: string;
+  categories: CategoryNode[];
+  transactions: Transaction[];
+  budgets: MonthlyBudgetConfig[];
+  settings: AppSettings;
+  /** Receipts serialized to base64 transiently for portability (I13 exception). */
+  receipts: Array<{
+    receiptId: UUID;
+    transactionId: UUID;
+    mimeType: string;
+    base64Data: string;
+  }>;
+}

@@ -7,6 +7,19 @@
 **Session context to load:** master protocol · `@alpha/PRD.md` (§7 FR targets, §9 model summary) · `@alpha/TECH_STACK.md` (§4 invariants, §5 models, §6 schema, §7 contract, §8 algorithms, §17 testing)  
 **Stitch context:** None — pure domain layer (no visual surfaces).
 
+### 🚀 Quick Launch (paste into a fresh AI chat)
+
+```text
+You are implementing Sprint 02 of AuraSpend v4.0-alpha.
+Work order: @alpha/roadmap/SPRINT_02_STORAGE_MATH.md  (this file)
+Priority: this file → @alpha/TECH_STACK.md (§4 invariants, §5 models, §6 schema,
+        §7 contract, §8 algorithms, §17 testing) → @alpha/PRD.md → @alpha/DEVOPS.md
+Stitch context: none — pure domain layer.
+Preflight: Sprint 01 merged (tag v0.1.0), CI green.
+Coverage gates (I23) enforce from your first commit — ship tests with every ticket.
+Tickets strictly S02-T01 … T13. End with the Sprint Report (per-ticket evidence).
+```
+
 ---
 
 ## Sprint Objective

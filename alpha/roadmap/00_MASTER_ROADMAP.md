@@ -60,6 +60,8 @@ graph TD
 
 ## 3. Independent Session Protocol (copy into every new chat)
 
+> 💡 **Shortcut:** every `SPRINT_*.md` file starts with a ready-to-paste **🚀 Quick Launch** block — a thin wrapper over this protocol with that sprint's preflight, gates, and stitch context pre-filled. Prefer it; this section remains the single source of truth for the rules.
+
 ```text
 You are implementing ONE sprint of AuraSpend v4.0-alpha.
 

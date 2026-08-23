@@ -7,6 +7,20 @@
 **Session context to load:** master protocol · `@alpha/PRD.md` (§12 audit matrix — this sprint executes it) · `@alpha/TECH_STACK.md` (§9 PWA architecture, §17 testing, §18 budgets)  
 **Stitch context:** All 16 app screens serve as visual tie-breakers during audits — index: `../../stitch/manifest.json` (no single-screen implementation input; the live app is the audit subject).
 
+### 🚀 Quick Launch (paste into a fresh AI chat)
+
+```text
+You are implementing Sprint 07 of AuraSpend v4.0-alpha.
+Work order: @alpha/roadmap/SPRINT_07_PWA_QA_AUDIT.md  (this file)
+Priority: this file → @alpha/PRD.md §12 (the audit contract this sprint executes)
+        → @alpha/TECH_STACK.md (§9 PWA, §17 testing, §18 budgets) → @alpha/DEVOPS.md
+Stitch context: all screens as tie-breakers only — the LIVE app is the audit subject.
+Preflight: Sprints 05 AND 06 complete; feature surface frozen.
+Outcome is contractual: 12/12 audits evidenced → tag v4.0.0-rc.1 at T10.
+No waivers: a failed audit blocks the tag, not the standard.
+Tickets strictly S07-T01 … T10. End with the Sprint Report + QA sign-off doc.
+```
+
 ---
 
 ## Sprint Objective

@@ -1,0 +1,124 @@
+name: CI
+
+# AuraSpend CI — DEVOPS §6.1 · pipeline order TECH §17:
+#   quality (typecheck → lint) → test (vitest+coverage) →
+#   build-budget (next build → size-limit → analyzer artifact) →
+#   e2e-smoke (Playwright, PRs only)
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    working-directory: aura-spend
+
+jobs:
+  quality:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - name: Setup Node
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: aura-spend/package-lock.json
+      - name: Install dependencies
+        run: npm ci
+      - name: Typecheck
+        run: npm run typecheck
+      - name: Lint
+        run: npm run lint
+
+  test:
+    runs-on: ubuntu-latest
+    needs: quality
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - name: Setup Node
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: aura-spend/package-lock.json
+      - name: Install dependencies
+        run: npm ci
+      - name: Unit & component tests (coverage)
+        run: npm run test:coverage
+      - name: Upload coverage artifact
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: coverage-report
+          path: aura-spend/coverage/
+          retention-days: 30
+          if-no-files-found: error
+
+  build-budget:
+    runs-on: ubuntu-latest
+    needs: test
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - name: Setup Node
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: aura-spend/package-lock.json
+      - name: Install dependencies
+        run: npm ci
+      - name: Build (static export)
+        run: npm run analyze
+      - name: Bundle budgets (size-limit)
+        run: npx size-limit | tee size-limit-output.txt
+      - name: Upload size-limit report
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: size-limit-report
+          path: |
+            aura-spend/size-limit-output.txt
+            aura-spend/.next/analyze/
+          retention-days: 30
+          if-no-files-found: warn
+
+  e2e-smoke:
+    runs-on: ubuntu-latest
+    needs: test
+    if: github.event_name == 'pull_request'
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - name: Setup Node
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: aura-spend/package-lock.json
+      - name: Install dependencies
+        run: npm ci
+      - name: Build (static export)
+        run: npm run build
+      - name: Install Playwright browsers
+        run: npx playwright install chromium --with-deps
+      - name: Playwright smoke suite
+        run: npm run e2e
+      - name: Upload Playwright report
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: playwright-report
+          path: aura-spend/playwright-report/
+          retention-days: 30
+          if-no-files-found: warn

@@ -1,10 +1,25 @@
 # Sprint 01 — Core Foundation, Design Tokens & Liquid Glass Shell
 
-**Status:** ☐ not-started  
+**Status:** ✔ complete (see `reports/SPRINT_01_REPORT.md`)  
 **Phase:** 1 · **Depends on:** nothing (project start) · **Tickets:** 7 · **Screens touched:** shell for all; refs 17–18
 
 **Session context to load:** `@alpha/roadmap/00_MASTER_ROADMAP.md` (protocol §3) · `@alpha/PRD.md` · `@alpha/TECH_STACK.md` · `@alpha/DEVOPS.md` (§1–§5 activate with T01's repository creation) · `@design/UI_DESIGN_SPEC.md` (visual truth)  
 **Stitch context:** Consume ONCE in T02 — `../../stitch/design_system/design_system.json` + `style_guidelines.md` (token source). Shell reference: `../../stitch/screens/f47e688c17474c46a4ac5d8e20f63748_auraspend_finance_app.html` · docs layout: `037b56e435214a29a9d45366943b627e_auraspend_v3_0_design_documentation.html`
+
+### 🚀 Quick Launch (paste into a fresh AI chat)
+
+```text
+You are implementing Sprint 01 of AuraSpend v4.0-alpha.
+Work order: @alpha/roadmap/SPRINT_01_CORE_FOUNDATION.md  (this file)
+Priority: this file → @alpha/TECH_STACK.md (§4, §12, §17, §18) → @alpha/PRD.md
+        → @alpha/DEVOPS.md (§1–§5 activate when T01 creates the repo)
+        → @design/UI_DESIGN_SPEC.md
+Stitch tokens: consume ONCE in T02 from ../../stitch/design_system/.
+Preflight: repository initialized on main with planning-baseline commit
+           (README, alpha/, design/, stitch/, archive/, .gitignore).
+Record Gate G3 (hosting base path) in the sprint report.
+Tickets strictly S01-T01 … T07. End with the Sprint Report (per-ticket evidence).
+```
 
 ---
 
@@ -17,13 +32,13 @@ None. This sprint bootstraps the repository.
 ## Ticket Tracker
 | ID | Ticket | Status |
 | :--- | :--- | :--- |
-| S01-T01 | Scaffold Next.js 15 workspace & engineering toolchain | ☐ |
-| S01-T02 | Tailwind v4 CSS-first token system & 4-theme engine | ☐ |
-| S01-T03 | Common primitives (ClientOnly, GlassCard, HairlineDivider, cn) | ☐ |
-| S01-T04 | Persistent shell layout + LiquidGlassTabBar | ☐ |
-| S01-T05 | FloatingActionButton with context-aware visibility | ☐ |
-| S01-T06 | Provider layer (Theme / Storage stub / PWA stub) | ☐ |
-| S01-T07 | Performance harness & CI gates | ☐ |
+| S01-T01 | Scaffold Next.js 15 workspace & engineering toolchain | ✔ |
+| S01-T02 | Tailwind v4 CSS-first token system & 4-theme engine | ✔ |
+| S01-T03 | Common primitives (ClientOnly, GlassCard, HairlineDivider, cn) | ✔ |
+| S01-T04 | Persistent shell layout + LiquidGlassTabBar | ✔ |
+| S01-T05 | FloatingActionButton with context-aware visibility | ✔ |
+| S01-T06 | Provider layer (Theme / Storage stub / PWA stub) | ✔ |
+| S01-T07 | Performance harness & CI gates | ✔ |
 
 ---
 

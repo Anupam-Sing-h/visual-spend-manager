@@ -1,0 +1,69 @@
+import type {
+  AppSettings,
+  AppSettingsRecord,
+  BackupSnapshotData,
+  CategoryNode,
+  CategoryTreeItem,
+  Cents,
+  MonthlyBudgetConfig,
+  ReceiptAttachment,
+  Transaction,
+  UUID,
+} from "@/types/models";
+
+type EntityBase = "id" | "createdAt" | "updatedAt" | "isDeleted" | "syncStatus" | "version";
+
+/**
+ * Storage repository contract (TECH_STACK.md §7, I10).
+ * UI components consume this interface — never Dexie/IndexedDB directly.
+ * Phase 2's SupabaseCloudRepository swaps in behind this identical seam.
+ */
+export interface IExpenseRepository {
+  // --- Transactions ---
+  getTransactionsByDate(dateStr: string): Promise<Transaction[]>;
+  getTransactionsByMonth(yearMonth: string): Promise<Transaction[]>;
+  getTransactionById(id: UUID): Promise<Transaction | null>;
+  addTransaction(tx: Omit<Transaction, EntityBase>): Promise<Transaction>;
+  updateTransaction(id: UUID, updates: Partial<Transaction>): Promise<Transaction>;
+  /** Soft tombstone by default. */
+  deleteTransaction(id: UUID, hardDelete?: boolean): Promise<void>;
+
+  // --- Category tree ---
+  getAllCategoryNodes(): Promise<CategoryNode[]>;
+  getCategoryTree(monthYear?: string): Promise<CategoryTreeItem[]>;
+  getLeafCategoryShortcuts(limit?: number): Promise<CategoryNode[]>;
+  addCategoryNode(node: Omit<CategoryNode, EntityBase>): Promise<CategoryNode>;
+  updateCategoryNode(id: UUID, updates: Partial<CategoryNode>): Promise<CategoryNode>;
+  reparentCategoryNode(
+    nodeId: UUID,
+    newParentId: UUID | null,
+    newOrderIndex: number
+  ): Promise<void>;
+  /** Blocked while transactions reference the node. */
+  deleteCategoryNode(id: UUID): Promise<void>;
+
+  // --- Budgets & analytics ---
+  getBudgetForMonth(yearMonth: string): Promise<MonthlyBudgetConfig | null>;
+  setMonthlyBudget(
+    budget: Omit<MonthlyBudgetConfig, EntityBase>
+  ): Promise<MonthlyBudgetConfig>;
+  getDailySpendSummary(yearMonth: string): Promise<Record<string, Cents>>;
+
+  // --- Receipt attachments ---
+  attachReceipt(
+    transactionId: UUID,
+    file: Blob,
+    mimeType: string
+  ): Promise<ReceiptAttachment>;
+  getReceipt(receiptId: UUID): Promise<ReceiptAttachment | null>;
+  deleteReceipt(receiptId: UUID): Promise<void>;
+
+  // --- Settings ---
+  getSettings(): Promise<AppSettingsRecord>;
+  updateSettings(patch: Partial<AppSettings>): Promise<AppSettingsRecord>;
+
+  // --- Vault ---
+  createBackupSnapshot(): Promise<BackupSnapshotData>;
+  restoreFromSnapshot(data: BackupSnapshotData): Promise<boolean>;
+  clearAllData(): Promise<void>;
+}

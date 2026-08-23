@@ -1,7 +1,24 @@
 # AuraSpend — Calendar-Centric Personal Expense Management PWA
 
-**Canonical documentation version:** `v4.0-alpha` · **Status:** pre-development (Sprint 01 next)  
+**Canonical documentation version:** `v4.0-alpha` · **Status:** Sprint 01 in progress · **App code:** [`aura-spend/`](aura-spend/)  
 **Start here → [`alpha/roadmap/00_MASTER_ROADMAP.md`](alpha/roadmap/00_MASTER_ROADMAP.md)**
+
+## Quickstart (app workspace)
+
+```bash
+cd aura-spend
+npm install          # restore lockfile-exact deps
+npm run dev          # local dev server (http://localhost:3000)
+npm run build        # static export → out/   (Phase 1 mandate, I05)
+npm run serve        # serve the static export at http://localhost:3000
+npm run typecheck && npm run lint && npm test    # quality gates
+npm run e2e          # Playwright suite (serves out/ automatically)
+npm run analyze      # @next/bundle-analyzer report (.next/analyze/)
+npm run size         # size-limit budget gates (PRD §8.1 / TECH §18)
+```
+
+Node 22 LTS + npm 11 required. Phase 1 is a 100%-offline static export; no env vars needed.
+
 
 ## Repository Map
 

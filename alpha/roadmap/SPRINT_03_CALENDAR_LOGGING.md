@@ -6,6 +6,20 @@
 **Session context to load:** master protocol · `@alpha/PRD.md` (§6.1, §7.1–7.5) · `@alpha/TECH_STACK.md` (§8.4 scorer, §11 tree, §13 haptics ladder) · `@design/UI_DESIGN_SPEC.md`  
 **Stitch context:** `../../stitch/screens/4a646ec94c074df98f8bfdb5ba361aeb_calendar_home_month_view.html` · `8e84c5052db54a18aeff09512da7636a_calendar_home_week_view.html` · `388bbefb54f2404a82f339ffabe21f58_day_detail_sheet.html` · `567992ee0bd344dfb8908f518f834e4c_add_expense_amount_category.html` · `b2bfa192258149ea91c8903738dff34d_add_expense_details.html` · `b621b8e09f36433fa9749fcabc0d3512_recurring_bill_details.html`
 
+### 🚀 Quick Launch (paste into a fresh AI chat)
+
+```text
+You are implementing Sprint 03 of AuraSpend v4.0-alpha.
+Work order: @alpha/roadmap/SPRINT_03_CALENDAR_LOGGING.md  (this file)
+Priority: this file → @alpha/TECH_STACK.md (§8.4 scorer, §11 tree, §13 haptics ladder)
+        → @alpha/PRD.md (§7.1–7.5) → @alpha/DEVOPS.md → @design/UI_DESIGN_SPEC.md
+Stitch context: six screen HTMLs listed above — visual acceptance criteria.
+Preflight: Sprint 02 complete — repository contracts (CRUD, daily summary,
+           leaf scorer, matrix hook) live and tested.
+This is the flagship UX sprint: the 2-Tap rule (I15) is verified on-device.
+Tickets strictly S03-T01 … T13. End with the Sprint Report (per-ticket evidence).
+```
+
 ---
 
 ## Sprint Objective

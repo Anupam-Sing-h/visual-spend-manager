@@ -7,6 +7,20 @@
 **Session context to load:** master protocol · `@alpha/PRD.md` (§0 framework rationale, §13 Sprint 08 row) · `@alpha/TECH_STACK.md` (§19 hosting, §20 sync blueprint, §3.7 deferred installs)  
 **Stitch context:** None — cloud layer only (auth UI lives inside the already-built Settings screen region).
 
+### 🚀 Quick Launch (paste into a fresh AI chat)
+
+```text
+You are implementing Sprint 08 of AuraSpend v4.0-alpha.
+Work order: @alpha/roadmap/SPRINT_08_SUPABASE_CLOUD_SYNC.md  (this file)
+Priority: this file → @alpha/TECH_STACK.md (§19 hosting, §20 sync, §3.7 deferred installs)
+        → @alpha/PRD.md → @alpha/DEVOPS.md (§6.5 CI jobs unlock here)
+Stitch context: none — cloud layer only.
+Preflight: v4.0.0-rc.1 tagged and baselined; Node-capable host chosen; offline suite green.
+Unlocks: npm i @supabase/supabase-js @supabase/ssr  (TECH §3.7 gate now open).
+Prime Directive: cloud is ADDITIVE — every Phase 1 suite must stay green.
+Tickets strictly S08-T01 … T08. End with the Sprint Report + release tag v4.1.0.
+```
+
 ---
 
 ## Sprint Objective

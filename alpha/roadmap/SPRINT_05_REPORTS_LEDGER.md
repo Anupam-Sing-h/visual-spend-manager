@@ -7,6 +7,20 @@
 **Session context to load:** master protocol · `@alpha/PRD.md` (§6.3, §7.7–7.8) · `@alpha/TECH_STACK.md` (§15 chart kit spec, §18 budgets) · `@design/UI_DESIGN_SPEC.md`  
 **Stitch context:** `../../stitch/screens/e0944ac7f9d94c239bb1e38a8ee44409_monthly_report_overview.html` · `da1c6014557d4483aabd6afd1a8f93f2_monthly_report_categories.html` · `2390ae6d49bc4b81876758de4de5c768_monthly_report_trends.html` · `c11b464a3da34c20b5548a266865c656_transaction_ledger.html`
 
+### 🚀 Quick Launch (paste into a fresh AI chat)
+
+```text
+You are implementing Sprint 05 of AuraSpend v4.0-alpha.
+Work order: @alpha/roadmap/SPRINT_05_REPORTS_LEDGER.md  (this file)
+Priority: this file → @alpha/TECH_STACK.md (§15 chart kit, §18 budgets) → @alpha/PRD.md
+        (§7.7–7.8) → @alpha/DEVOPS.md → @design/UI_DESIGN_SPEC.md
+Stitch context: four screen HTMLs listed above — visual acceptance criteria.
+Preflight: Sprints 03 AND 04 complete (rollups + grouped-subtotal utils available).
+Owns GATE G1 at T08: custom SVG kit vs Recharts — formal evidence-based verdict.
+All report figures must reconcile to integer-cent truth (S02 contracts).
+Tickets strictly S05-T01 … T11. End with the Sprint Report (per-ticket evidence).
+```
+
 ---
 
 ## Sprint Objective

@@ -1,0 +1,58 @@
+import type { Metadata, Viewport } from "next";
+import { ThemeProvider } from "@/components/providers/ThemeProvider";
+import { PWAProvider } from "@/components/providers/PWAProvider";
+import { StorageProvider } from "@/components/providers/StorageProvider";
+import {
+  DEFAULT_THEME,
+  THEMES,
+  THEME_STORAGE_KEY,
+} from "@/lib/theme-config";
+import "./globals.css";
+
+export const metadata: Metadata = {
+  title: "AuraSpend",
+  description:
+    "Calendar-centric personal expense management & tactile financial health PWA. 100% offline-first.",
+};
+
+// viewportFit=cover exposes env(safe-area-inset-*) for the glass chrome.
+export const viewport: Viewport = {
+  width: "device-width",
+  initialScale: 1,
+  viewportFit: "cover",
+};
+
+/**
+ * Pre-paint theme bootstrap (TECH §10.3, I07): applies the persisted
+ * `data-theme` to <html> before first paint so a hard refresh never
+ * flashes the default palette. Reads the exact key/value space that
+ * ThemeProvider persists. CSP note: hash/nonce this script at host
+ * configuration time (DEVOPS §8.2 P1-4).
+ */
+const THEME_BOOTSTRAP = `(function(){try{var t=localStorage.getItem(${JSON.stringify(
+  THEME_STORAGE_KEY,
+)});if(${JSON.stringify(THEMES)}.indexOf(t)===-1){t=${JSON.stringify(
+  DEFAULT_THEME,
+)};}document.documentElement.dataset.theme=t;}catch(e){document.documentElement.dataset.theme=${JSON.stringify(
+  DEFAULT_THEME,
+)};}})();`;
+
+export default function RootLayout({
+  children,
+}: Readonly<{
+  children: React.ReactNode;
+}>) {
+  return (
+    // suppressHydrationWarning: the bootstrap mutates data-theme pre-hydration.
+    <html lang="en" suppressHydrationWarning>
+      <body>
+        <script dangerouslySetInnerHTML={{ __html: THEME_BOOTSTRAP }} />
+        <ThemeProvider>
+          <PWAProvider>
+            <StorageProvider>{children}</StorageProvider>
+          </PWAProvider>
+        </ThemeProvider>
+      </body>
+    </html>
+  );
+}

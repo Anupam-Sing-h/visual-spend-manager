@@ -6,6 +6,20 @@
 **Session context to load:** master protocol · `@alpha/PRD.md` (§6.2, §7.6) · `@alpha/TECH_STACK.md` (§8.2/§8.3 algorithms, §15 SVG conventions) · `@design/UI_DESIGN_SPEC.md`  
 **Stitch context:** `../../stitch/screens/11d7a189ceb64210ae5013543197460a_category_manager.html` · `e3b9bb1520754c80a79e67233b9dbf32_category_tree_graph.html` · `bd66650bac3e4f4da2852dfef351918c_add_edit_category_modal.html`
 
+### 🚀 Quick Launch (paste into a fresh AI chat)
+
+```text
+You are implementing Sprint 04 of AuraSpend v4.0-alpha.
+Work order: @alpha/roadmap/SPRINT_04_TAXONOMY_TREE.md  (this file)
+Priority: this file → @alpha/TECH_STACK.md (§8.2 Hare-Niemeyer, §8.3 rollups, §15 SVG
+        conventions) → @alpha/PRD.md (§7.6) → @alpha/DEVOPS.md → @design/UI_DESIGN_SPEC.md
+Stitch context: three screen HTMLs listed above — visual acceptance criteria.
+Preflight: Sprint 02 complete (category repository + reparent/delete-guard APIs live).
+Parallel rule: may run CONCURRENTLY with Sprint 03 in a separate git worktree
+(DEVOPS §2) — never share a branch with another session.
+Tickets strictly S04-T01 … T07. End with the Sprint Report (per-ticket evidence).
+```
+
 ---
 
 ## Sprint Objective

@@ -1,0 +1,292 @@
+/* ---------------------------------------------------------------------------
+ * AuraSpend — Liquid Glass design tokens (Tailwind CSS v4, CSS-first).
+ * Single source of truth for all four curated palettes (PRD §11.3, TECH §12).
+ * There is deliberately NO tailwind.config.* — this file is the config.
+ *
+ * Token sources (consumed once, S01-T02):
+ *   - alpha/TECH_STACK.md §12          → token shape + aurora-sage values
+ *   - design/UI_DESIGN_SPEC.md §2–§3   → material physics, light/dark anchors
+ *   - stitch/design_system/*           → glass physics (blur 20px / sat 180%),
+ *                                        type scale, spacing rhythm, status tints
+ * ------------------------------------------------------------------------- */
+
+@import "tailwindcss";
+
+/* ---------------------------------------------------------------
+ * Theme mapping — utilities like bg-canvas, text-secondary,
+ * border-hairline, bg-glass are generated from these aliases and
+ * resolve through the CSS variables switched by [data-theme].
+ * --------------------------------------------------------------- */
+@theme inline {
+  --color-canvas: var(--bg-canvas);
+  --color-card: var(--card-solid);
+  --color-glass: var(--glass-surface);
+  --color-glass-nested: var(--glass-surface-nested);
+  --color-glass-border: var(--glass-border);
+  --color-hairline: var(--hairline);
+  --color-text-primary: var(--text-primary);
+  --color-text-secondary: var(--text-secondary);
+  --color-accent: var(--accent-primary);
+
+  --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI",
+    Roboto, sans-serif;
+
+  /* Stitch type scale (design_system.json · typography) */
+  --text-headline: 1.75rem;        /* 28px headline-lg */
+  --text-headline--line-height: 2.125rem;
+  --text-headline--letter-spacing: -0.02em;
+  --text-headline--font-weight: 600;
+  --text-title: 1.0625rem;         /* 17px card-header */
+  --text-title--line-height: 1.375rem;
+  --text-title--letter-spacing: -0.01em;
+  --text-title--font-weight: 600;
+  --text-body: 0.875rem;           /* 14px body-md */
+  --text-body--line-height: 1.25rem;
+  --text-body--font-weight: 400;
+  --text-currency: 1.375rem;       /* 22px currency-display */
+  --text-currency--line-height: 1.75rem;
+  --text-currency--font-weight: 500;
+  --text-label: 0.75rem;           /* 12px label-caps */
+  --text-label--line-height: 1rem;
+  --text-label--letter-spacing: 0.05em;
+  --text-label--font-weight: 600;
+
+  /* Stitch spacing rhythm */
+  --spacing-stack-gap: 0.75rem;    /* 12px vertical card rhythm */
+  --spacing-container-margin: 1rem; /* 16px horizontal safe margin */
+  --spacing-card-padding: 1.25rem; /* 20px inner card padding */
+  --spacing-section-margin: 2rem;  /* 32px semantic section separation */
+
+  /* Corner radii (UI_DESIGN_SPEC §4.3) */
+  --radius-card: 0.875rem;         /* 14px content cards */
+  --radius-hero: 1rem;             /* 16px hero KPI cards */
+  --radius-sheet: 1.75rem;         /* 28px liquid glass sheets */
+
+  /* Motion baseline (I17); springs live in components */
+}
+
+/* ---------------------------------------------------------------
+ * Material defaults shared by every theme.
+ * --------------------------------------------------------------- */
+:root {
+  --scrim: rgba(0, 0, 0, 0.35);
+}
+
+/* ===============================================================
+ * THEME 1 — Aurora Sage (default · Zen Biophilic)
+ * Values verbatim from TECH_STACK §12.
+ * =============================================================== */
+:root,
+:root[data-theme="aurora-sage"] {
+  color-scheme: dark;
+
+  --bg-canvas: #0f1412;
+  --card-solid: #1a2420;
+  --glass-surface: rgba(28, 38, 34, 0.65);
+  --glass-surface-nested: rgba(40, 54, 48, 0.75);
+  --glass-border: rgba(127, 227, 181, 0.15);
+  --glass-specular: linear-gradient(
+    135deg,
+    rgba(255, 255, 255, 0.4) 0%,
+    rgba(127, 227, 181, 0.1) 40%,
+    transparent 100%
+  );
+  --glass-blur: 20px;
+  --glass-saturation: 160%;
+  --solid-equivalent: #202b27;
+  --hairline: rgba(255, 255, 255, 0.08);
+  --text-primary: #f0fdf4;
+  --text-secondary: #86efac;
+  --accent-primary: #007aff;
+
+  /* Budget-health tints (heatmap cells, budget bars, deltas ONLY) */
+  --tint-mint-bg: rgba(46, 125, 50, 0.18);
+  --tint-mint-fg: #81c995;
+  --tint-amber-bg: rgba(245, 127, 23, 0.16);
+  --tint-amber-fg: #fdd663;
+  --tint-coral-bg: rgba(211, 47, 47, 0.2);
+  --tint-coral-fg: #ff8a80;
+}
+
+/* ===============================================================
+ * THEME 2 — Twilight Slate (night luxury · cyan/violet speculars)
+ * Canvas/accent anchored to PRD §11.3; glass derived from navy
+ * following the aurora-sage token shape.
+ * =============================================================== */
+:root[data-theme="twilight-slate"] {
+  color-scheme: dark;
+
+  --bg-canvas: #0b0f19;
+  --card-solid: #131c2e;
+  --glass-surface: rgba(23, 32, 51, 0.65);
+  --glass-surface-nested: rgba(33, 44, 68, 0.75);
+  --glass-border: rgba(125, 170, 255, 0.16);
+  --glass-specular: linear-gradient(
+    135deg,
+    rgba(255, 255, 255, 0.4) 0%,
+    rgba(103, 232, 249, 0.1) 45%,
+    rgba(196, 181, 253, 0.08) 70%,
+    transparent 100%
+  );
+  --glass-blur: 20px;
+  --glass-saturation: 180%;
+  --solid-equivalent: #182238;
+  --hairline: rgba(255, 255, 255, 0.09);
+  --text-primary: #eef2ff;
+  --text-secondary: #93c5fd;
+  --accent-primary: #0a84ff;
+
+  --tint-mint-bg: rgba(46, 125, 50, 0.18);
+  --tint-mint-fg: #81c995;
+  --tint-amber-bg: rgba(245, 127, 23, 0.16);
+  --tint-amber-fg: #fdd663;
+  --tint-coral-bg: rgba(211, 47, 47, 0.2);
+  --tint-coral-fg: #ff8a80;
+}
+
+/* ===============================================================
+ * THEME 3 — Frost Light (daylight editorial · white cards)
+ * Anchors from UI_DESIGN_SPEC §3.1; glass fill 78% per stitch
+ * style_guidelines ("white at 75–85% opacity").
+ * =============================================================== */
+:root[data-theme="frost-light"] {
+  color-scheme: light;
+
+  --bg-canvas: #f2f2f7;
+  --card-solid: #ffffff;
+  --glass-surface: rgba(255, 255, 255, 0.78);
+  --glass-surface-nested: rgba(255, 255, 255, 0.85);
+  --glass-border: rgba(60, 60, 67, 0.12);
+  --glass-specular: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.6) 0%,
+    rgba(255, 255, 255, 0.1) 100%
+  );
+  --glass-blur: 20px;
+  --glass-saturation: 180%;
+  --solid-equivalent: #f7f7fa;
+  --hairline: #e5e5ea;
+  --text-primary: #1c1c1e;
+  --text-secondary: #8e8e93;
+  --accent-primary: #007aff;
+
+  --tint-mint-bg: #e8f5e9;
+  --tint-mint-fg: #2e7d32;
+  --tint-amber-bg: #fff8e1;
+  --tint-amber-fg: #f57f17;
+  --tint-coral-bg: #ffebee;
+  --tint-coral-fg: #d32f2f;
+}
+
+/* ===============================================================
+ * THEME 4 — OLED Black (true black · max contrast)
+ * Canvas/hairline/text/accent anchored to PRD §11.3 + UI_DESIGN_SPEC §3.2.
+ * =============================================================== */
+:root[data-theme="oled-black"] {
+  color-scheme: dark;
+
+  --bg-canvas: #000000;
+  --card-solid: #121212;
+  --glass-surface: rgba(18, 18, 18, 0.72);
+  --glass-surface-nested: rgba(28, 28, 30, 0.8);
+  --glass-border: rgba(255, 255, 255, 0.14);
+  --glass-specular: linear-gradient(
+    135deg,
+    rgba(255, 255, 255, 0.35) 0%,
+    transparent 55%
+  );
+  --glass-blur: 20px;
+  --glass-saturation: 160%;
+  --solid-equivalent: #121212;
+  --hairline: #38383a;
+  --text-primary: #ffffff;
+  --text-secondary: #8e8e93;
+  --accent-primary: #0a84ff;
+
+  --tint-mint-bg: rgba(46, 125, 50, 0.2);
+  --tint-mint-fg: #7bd88f;
+  --tint-amber-bg: rgba(245, 127, 23, 0.18);
+  --tint-amber-fg: #ffd54f;
+  --tint-coral-bg: rgba(211, 47, 47, 0.22);
+  --tint-coral-fg: #ff8a80;
+}
+
+/* ---------------------------------------------------------------
+ * Base layer — canvas + typography defaults.
+ * --------------------------------------------------------------- */
+body {
+  background-color: var(--bg-canvas);
+  color: var(--text-primary);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+  overscroll-behavior-y: none;
+}
+
+/* WCAG 2.2 AA focus visibility (PRD §8.4) */
+:focus-visible {
+  outline: 2px solid var(--accent-primary);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+
+/* ---------------------------------------------------------------
+ * Utilities (TECH §12)
+ * --------------------------------------------------------------- */
+
+/* I16 — Tabular Numerals Rule: every currency/metric value. */
+.tabular {
+  font-variant-numeric: tabular-nums;
+}
+
+.safe-bottom {
+  padding-bottom: env(safe-area-inset-bottom);
+}
+
+/* Liquid Glass material primitive (control layer ONLY — I18).
+ * Consumers: TabBar, FAB, sheets, sticky headers, GlassCard. */
+.glass-material {
+  background-color: var(--glass-surface);
+  -webkit-backdrop-filter: blur(var(--glass-blur))
+    saturate(var(--glass-saturation));
+  backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturation));
+  border: 0.5px solid var(--glass-border);
+}
+
+.specular-top::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto 0;
+  height: 1px;
+  background: var(--glass-specular);
+  pointer-events: none;
+}
+
+/* ---------------------------------------------------------------
+ * Graceful capability degradation — reduced transparency (I17).
+ * OS-level signal wins automatically; the manual settings toggle
+ * (data-reduce-transparency) wins too, and forces opaque glass.
+ * --------------------------------------------------------------- */
+@media (prefers-reduced-transparency: reduce) {
+  :root {
+    --glass-blur: 0px;
+    --glass-surface: var(--solid-equivalent);
+    --glass-surface-nested: var(--solid-equivalent);
+  }
+}
+
+[data-reduce-transparency="true"] {
+  --glass-blur: 0px;
+  --glass-surface: var(--solid-equivalent);
+  --glass-surface-nested: var(--solid-equivalent);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

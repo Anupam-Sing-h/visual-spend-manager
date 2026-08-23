@@ -7,6 +7,20 @@
 **Session context to load:** master protocol · `@alpha/PRD.md` (§6.4, §7.9–7.10, §8.3) · `@alpha/TECH_STACK.md` (§16 vault crypto, §13 haptics ladder reuse, §14 exports)  
 **Stitch context:** `../../stitch/screens/85324582b0cb444c962a199a393aa9b3_settings.html` · `fb37bd328ee14ad9936b6ace49b19a3_theme_picker.html` · `badb8cd8f717422dbfa5acbe80a426c8_backup_restore.html`
 
+### 🚀 Quick Launch (paste into a fresh AI chat)
+
+```text
+You are implementing Sprint 06 of AuraSpend v4.0-alpha.
+Work order: @alpha/roadmap/SPRINT_06_VAULT_SETTINGS_EXPORTS.md  (this file)
+Priority: this file → @alpha/TECH_STACK.md (§16 vault crypto, §14 exports) → @alpha/PRD.md
+        (§7.9–7.10, §8.3) → @alpha/DEVOPS.md → @design/UI_DESIGN_SPEC.md
+Stitch context: three screen HTMLs listed above — visual acceptance criteria.
+Preflight: Sprint 02 complete (settings singleton + receipt Blobs live); S03 patterns advised.
+Owns GATES G2 (programmatic PDF) and G5 (HEIC) at T11 — evidence-based verdicts required.
+Vault crypto implemented EXACTLY per TECH §16 (PBKDF2 ≥600k / AES-GCM-256).
+Tickets strictly S06-T01 … T11. End with the Sprint Report (per-ticket evidence).
+```
+
 ---
 
 ## Sprint Objective
