@@ -39,7 +39,7 @@
 | A12 | PBKDF2 key-derivation parameters specified for vault snapshots | v3.1 said "AES-GCM" but omitted KDF, salt, and IV handling entirely |
 | A13 | Live-query seam defined (`services/storage/live.ts`) | Resolves tension between repository pattern and direct `dexie-react-hooks` usage in components |
 | A14 | Scaffolding command fixed to `--import-alias "@/*"` | v3.1 used `@/` imports everywhere while scaffolding with `--no-import-alias` (contradiction) |
-| A15 | `optimizePackageImports` documented as top-level (stable in Next 15) | v3.1 placed it under `experimental` |
+| ~~A15~~ | **CORRECTED 2026-08-24:** `optimizePackageImports` was claimed stable top-level in Next 15 — runtime proof (next@15.5.23 rejects top-level key) reverted this; it remains under `experimental:` through 15.x. See §9.1 snippet + §23 changelog. | v3.1 had it right; my correction was wrong |
 
 ---
 
@@ -533,7 +533,12 @@ const withSerwist = withSerwistInit({
 const nextConfig: NextConfig = {
   reactStrictMode: true,
   output: 'export',                    // I05 — removed only at Sprint 08
-  optimizePackageImports: ['lucide-react', 'date-fns', 'motion'], // stable top-level since Next 15 (A15)
+  experimental: {
+    // CORRECTED (see §23 changelog, 2026-08-24): the top-level key is REJECTED by
+    // next@15.5 ("Unrecognized key") — optimizePackageImports stays under
+    // `experimental:` throughout 15.x. Source: Sprint-01 report deviation #2.
+    optimizePackageImports: ['lucide-react', 'date-fns', 'motion'],
+  },
 };
 
 export default withSerwist(nextConfig);
@@ -626,12 +631,13 @@ aura-spend/
 │   ├── stores/
 │   │   ├── useAppStore.ts              # activeDate, activeDrawer, subtreeFilter
 │   │   └── useThemeStore.ts            # theme, accent, privacyShield
+│   ├── lib/
+│   │   └── cn.ts                       # clsx+tailwind-merge helper (as built — S01-T03)
 │   ├── types/models.ts
 │   └── utils/
 │       ├── money.ts                    # parseAmountToCents / formatCents
 │       ├── mathAllocation.ts           # Hare-Niemeyer
 │       ├── leafShortcuts.ts            # scorer (§8.4)
-│       ├── cn.ts
 │       └── validation.ts               # valibot schemas
 ├── next.config.ts                      # NOTE: no tailwind.config.ts (Tailwind v4 CSS-first)
 ├── tsconfig.json
@@ -840,8 +846,10 @@ Key properties:
 ## 21. Initialization Commands
 
 ```bash
-# 1. Scaffold (note: explicit import alias — the codebase uses @/ paths everywhere)
-npx create-next-app@latest aura-spend \
+# 1. Scaffold (explicit import alias — the codebase uses @/ paths everywhere)
+#    PINNED @15: `@latest` now resolves Next 16, violating §3.1's 15.x mandate.
+#    (Sprint-01 report deviation #1 — verified against next@15.5.23.)
+npx create-next-app@15 aura-spend \
   --typescript --tailwind --app --src-dir --eslint --import-alias "@/*"
 
 cd aura-spend
@@ -901,3 +909,8 @@ npm run dev
 
 - **2026-08-23:** §11 removed `public/mockups/` — prototype assets live only in `../stitch/` and must never enter build output (policy: [`DEVOPS.md`](./DEVOPS.md) §1). Registered [`DEVOPS.md`](./DEVOPS.md) as the process authority.
 - **2026-08-23 (repo restructure):** legacy documents relocated to `../archive/` with version-suffixed filenames; active design references moved to `../design/`; `stitch/` untouched; all registry paths above updated accordingly.
+- **2026-08-24 (post–Sprint-01 corrections, from `roadmap/reports/SPRINT_01_REPORT.md`):**
+  1. **A15 reverted** — §9.1 snippet moved `optimizePackageImports` back under `experimental:`; top-level key is rejected by next@15.5.23 (report deviation #2).
+  2. **§21 scaffold command pinned to `create-next-app@15`** — `@latest` resolves Next 16, violating §3.1 (deviation #1).
+  3. **§11 tree aligned to built reality** — `cn.ts` lives at `src/lib/cn.ts`, not `utils/` (deviation #3).
+  4. **ThemeMode/AccentColor canonical home** documented as `src/types/theme.ts`, with consolidation guidance added to Sprint-02 T01 (deviation #4).

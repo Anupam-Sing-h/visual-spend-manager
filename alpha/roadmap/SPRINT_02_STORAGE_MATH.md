@@ -53,7 +53,7 @@ Deliver the entire typed data spine — models, validation, Dexie schema, reposi
 - **Objective:** The exact TypeScript contracts from TECH §5 compile into `src/types/models.ts` — the vocabulary every other file speaks.
 - **Spec:** TECH §5 verbatim (BaseEntity, CategoryNode, CategoryTreeItem, Transaction, ReceiptAttachment, MonthlyBudgetConfig, AppSettingsRecord singleton, BackupSnapshotData).
 - **Invariants:** I01, I02, I13 (type-level encoding).
-- **Deliverables:** `src/types/models.ts` only.
+- **Deliverables:** `src/types/models.ts` only. **Carry-over note (S01-T06):** `ThemeMode`/`AccentColor` currently live canonically in `src/types/theme.ts` — either consolidate them into `models.ts` here or keep the split and re-export; record whichever you choose in the sprint report (both satisfy TECH §5 semantics).
 - **Verification:**
   - [ ] File matches TECH §5 field-for-field (reviewer diff); zero `any`.
   - [ ] Type-level negative tests (expectTypeError helpers or ts-expect-error blocks): assigning float-typed cents comment contract documented; `AppSettingsRecord.id` literal-only.
