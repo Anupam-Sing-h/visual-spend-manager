@@ -1,0 +1,84 @@
+name: Nightly
+
+# AuraSpend Nightly — DEVOPS §6.2 (scheduled evidence generator).
+# Complements ci.yml (push/PR gates) with the heavy, slow checks:
+#   - FULL Playwright suite (not just PR smoke) incl. offline journeys
+#   - Dependency audit watch (Sprint-01 deviation #7: accepted-risk advisories)
+# Artifacts feed the Sprint-07 QA sign-off and catch rot between sprints.
+# Lighthouse CI joins here at Sprint 07 (needs lhci config — deferred by design).
+
+on:
+  schedule:
+    - cron: '30 2 * * *' # 02:30 UTC daily
+  workflow_dispatch: {} # manual trigger for on-demand validation
+
+permissions:
+  contents: read
+
+concurrency:
+  group: nightly-${{ github.run_id }}
+  cancel-in-progress: false # never kill a deep run mid-flight
+
+defaults:
+  run:
+    working-directory: aura-spend
+
+jobs:
+  full-e2e:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - name: Setup Node
+        uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: aura-spend/package-lock.json
+      - name: Install dependencies
+        run: npm ci
+      - name: Build (static export)
+        run: npm run build
+      - name: Install Playwright browsers
+        run: npx playwright install chromium --with-deps
+      - name: Full Playwright suite
+        run: npx playwright test
+      - name: Upload Playwright report
+        if: always()
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
+        with:
+          name: nightly-playwright-report
+          path: aura-spend/playwright-report/
+          retention-days: 90
+          if-no-files-found: warn
+
+  dependency-audit:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - name: Setup Node
+        uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: aura-spend/package-lock.json
+      - name: Install dependencies
+        run: npm ci
+      - name: Production dependency audit
+        # Non-blocking by policy (DEVOPS §6.2): advisories inside next@15 bundled
+        # build tooling are an accepted risk until the Next-16 re-pin (report §Dev-7).
+        # This job WATCHES them daily; escalation = new advisory id appearing.
+        run: |
+          npm audit --omit=dev | tee npm-audit.txt || true
+          npm audit --omit=dev --json > npm-audit.json || true
+      - name: Upload audit report
+        if: always()
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
+        with:
+          name: nightly-dependency-audit
+          path: |
+            aura-spend/npm-audit.txt
+            aura-spend/npm-audit.json
+          retention-days: 90
+          if-no-files-found: warn
