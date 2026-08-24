@@ -100,4 +100,16 @@
 The workspace exhibited intermittent file-state rollbacks (a written `globals.css`, later `types/models.ts`, reverted to prior content; a deleted negative-test fixture transiently resurrected into one commit). Each incident was detected by post-write verification, corrected, and the final tree verified clean before merge. Root cause external to the repo (suspected sync/AV interference); recommend excluding this workspace from real-time sync tools during future sprints.
 
 ## Exit Criteria
-All tickets ✔ · full suite green · pipeline definition green-path verified locally stage-by-stage (GitHub-hosted run pending first push) · **G3 recorded (root-domain CDN, default)** · this report filed.
+All tickets ✔ · full suite green · pipeline green on GitHub-hosted runners (CI on push + Nightly dispatch, post Node-24 action repin `28ca4c6`) · **G3 recorded (root-domain CDN, default)** · this report filed.
+
+---
+
+## Post-Merge Verification (2026-08-24, maintainer-confirmed)
+
+| Item | Status |
+| :--- | :--- |
+| `main` + tag `v0.1.0` pushed to origin | ✔ (`28ca4c6` = Node-24 action repin; warnings from the pre-repin run are obsolete) |
+| GitHub Actions — CI & Nightly | ✔ green, zero deprecation annotations |
+| Production hosting | ✔ **<https://aura-spend.vercel.app>** — Aurora Sage shell, glass tab bar, FAB, all four placeholder routes (Root Directory `aura-spend`, static export served) |
+| Governance sync | ✔ `c02554e` spec corrections (deviations #1–#4 folded into TECH_STACK §23) · `8c9bda1` `nightly.yml` (DEVOPS §6.2) |
+| Sprint-01 statuses | ✔ header + 7/7 tracker rows flipped in `SPRINT_01_CORE_FOUNDATION.md` |
