@@ -1,6 +1,7 @@
 import Dexie, { type Table } from "dexie";
 import type {
   AppSettingsRecord,
+  BillDefinition,
   CategoryNode,
   MonthlyBudgetConfig,
   ReceiptAttachment,
@@ -8,12 +9,16 @@ import type {
 } from "@/types/models";
 
 /**
- * AuraSpend IndexedDB schema v1 (TECH_STACK.md §6).
+ * AuraSpend IndexedDB schema (TECH_STACK.md §6).
  *
  * Versioning discipline (Invariant I04): stores evolve ONLY via additive
  * `this.version(n)` blocks — a shipped store definition is never mutated.
  * The compound index `[date+categoryId]` powers day+category grouping in
  * O(log n) from Sprint 03 onward.
+ *
+ * v2 (S03-T12): adds the `bills` store for recurring definitions
+ * (FR-BILL-01..03). The v1 block below is byte-identical to the Sprint-02
+ * release — a regression test in DexieDatabase.test.ts guards this.
  */
 export class AuraSpendDatabase extends Dexie {
   transactions!: Table<Transaction, string>;
@@ -21,6 +26,7 @@ export class AuraSpendDatabase extends Dexie {
   budgets!: Table<MonthlyBudgetConfig, string>;
   appSettings!: Table<AppSettingsRecord, string>;
   receiptBlobs!: Table<ReceiptAttachment, string>;
+  bills!: Table<BillDefinition, string>;
 
   constructor() {
     super("AuraSpendDB");
@@ -32,7 +38,13 @@ export class AuraSpendDatabase extends Dexie {
       budgets: "id, monthYear, syncStatus",
       appSettings: "id", // singleton row 'app-settings'
       receiptBlobs: "id, transactionId", // Blob objects stored natively
-      // Phase 2 will add via version(2): outbox: '++seq, entityRef, createdAt'
+      // Phase 2 will add via a future version: outbox: '++seq, entityRef, createdAt'
+    });
+    // v2 — ADDITIVE ONLY (I04): recurring bill definitions land here; no v1
+    // store definition string is touched. Dexie merges cumulative versions,
+    // so existing installs upgrade in place and fresh installs get v2.
+    this.version(2).stores({
+      bills: "id, nextDueDate, isActive, syncStatus",
     });
   }
 }

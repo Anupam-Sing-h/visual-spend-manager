@@ -1,6 +1,7 @@
 import { useLiveQuery } from "dexie-react-hooks";
 import type {
   AppSettingsRecord,
+  BillDefinition,
   CategoryNode,
   CategoryTreeItem,
   Cents,
@@ -102,6 +103,31 @@ export function useLiveTransactionById(
   return useLiveQuery(async () => {
     if (id === null) return null;
     const row = await getDatabase().transactions.get(id);
+    if (row === undefined || row.isDeleted) return null;
+    return row;
+  }, [id]);
+}
+
+/**
+ * Active bill definitions in due-date order (S03-T13 projection input).
+ * Tombstoned and deactivated definitions drop out reactively.
+ */
+export function useLiveActiveBills(): BillDefinition[] | undefined {
+  return useLiveQuery(async () => {
+    const rows = await getDatabase().bills.toArray();
+    return rows
+      .filter((b) => !b.isDeleted && b.isActive)
+      .sort((a, b) => a.nextDueDate.localeCompare(b.nextDueDate));
+  }, []);
+}
+
+/** Single live bill definition (Bill Detail sheet). */
+export function useLiveBillById(
+  id: string | null
+): BillDefinition | null | undefined {
+  return useLiveQuery(async () => {
+    if (id === null) return null;
+    const row = await getDatabase().bills.get(id);
     if (row === undefined || row.isDeleted) return null;
     return row;
   }, [id]);

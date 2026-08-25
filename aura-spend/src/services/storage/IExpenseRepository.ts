@@ -2,6 +2,7 @@ import type {
   AppSettings,
   AppSettingsRecord,
   BackupSnapshotData,
+  BillDefinition,
   CategoryNode,
   CategoryTreeItem,
   Cents,
@@ -48,6 +49,14 @@ export interface IExpenseRepository {
     budget: Omit<MonthlyBudgetConfig, EntityBase>
   ): Promise<MonthlyBudgetConfig>;
   getDailySpendSummary(yearMonth: string): Promise<Record<string, Cents>>;
+
+  // --- Recurring bills (S03-T12, schema v2) ---
+  /** All live definitions sorted by nextDueDate (tombstones excluded). */
+  getAllBills(): Promise<BillDefinition[]>;
+  addBill(bill: Omit<BillDefinition, EntityBase>): Promise<BillDefinition>;
+  updateBill(id: UUID, updates: Partial<BillDefinition>): Promise<BillDefinition>;
+  /** Soft tombstone — history survives for sync. */
+  deleteBill(id: UUID): Promise<void>;
 
   // --- Receipt attachments ---
   attachReceipt(

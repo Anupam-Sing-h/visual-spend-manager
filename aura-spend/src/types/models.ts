@@ -75,6 +75,32 @@ export interface ReceiptAttachment {
   blob: Blob;
 }
 
+/** Recurring-bill cadence (PRD FR-BILL-01). */
+export type BillFrequency = "weekly" | "monthly" | "yearly";
+
+/**
+ * Recurring bill definition (S03-T12 · schema evolution v2, invariant I04).
+ * Definitions are PROJECTION SOURCES: occurrences are computed on the fly
+ * (≤90-day horizon) and materialized as transactions only on Mark-Paid or
+ * auto-log catch-up (FR-BILL-02/03).
+ */
+export interface BillDefinition extends BaseEntity {
+  title: string;
+  icon: string;
+  amountCents: Cents;
+  frequency: BillFrequency;
+  /** Next unpaid occurrence, YYYY-MM-DD (timezone-naive). */
+  nextDueDate: string;
+  /** When ON, past-due cycles are materialized automatically on boot. */
+  autoLog: boolean;
+  /** Inactive definitions stop projecting immediately (no tombstone). */
+  isActive: boolean;
+  /** Category the generated transaction lands in. */
+  categoryId: UUID;
+  /** Dot tint on calendar cells (curated palette hex). */
+  colorHex: string;
+}
+
 export interface MonthlyBudgetConfig extends BaseEntity {
   monthYear: string; // YYYY-MM
   totalBudgetCapCents: Cents;

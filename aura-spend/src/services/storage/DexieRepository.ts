@@ -3,6 +3,7 @@ import type {
   AppSettings,
   AppSettingsRecord,
   BackupSnapshotData,
+  BillDefinition,
   CategoryNode,
   CategoryTreeItem,
   Cents,
@@ -14,11 +15,13 @@ import type {
 import {
   AppSettingsSchema,
   BackupSnapshotSchema,
+  BillDefinitionInputSchema,
   CategoryNodeSchema,
   IsoDateSchema,
   MonthYearSchema,
   MonthlyBudgetInputSchema,
   SchemaValidationError,
+  StoredBillDefinitionSchema,
   StoredCategoryNodeSchema,
   StoredTransactionSchema,
   TransactionInputSchema,
@@ -671,6 +674,76 @@ export class DexieRepository implements IExpenseRepository {
   async getDailySpendSummary(yearMonth: string): Promise<Record<string, Cents>> {
     validateWith("monthYear", MonthYearSchema, yearMonth);
     return summarizeDailySpend(this.db, yearMonth);
+  }
+
+  // --- Recurring bills (S03-T12 · schema v2) --------------------------------
+
+  /** Live definitions in nextDueDate order — the projection engine's input. */
+  async getAllBills(): Promise<BillDefinition[]> {
+    const rows = await this.db.bills.toArray();
+    return rows
+      .filter((b) => !b.isDeleted)
+      .sort(
+        (a, b) =>
+          a.nextDueDate.localeCompare(b.nextDueDate) ||
+          a.createdAt.localeCompare(b.createdAt)
+      );
+  }
+
+  async addBill(bill: Omit<BillDefinition, EntityBase>): Promise<BillDefinition> {
+    const input = validateWith("bill", BillDefinitionInputSchema, bill);
+    const record: BillDefinition = {
+      ...input,
+      id: crypto.randomUUID(),
+      createdAt: nowIso(),
+      updatedAt: nowIso(),
+      isDeleted: false,
+      syncStatus: "local_only",
+      version: 1,
+    };
+    await this.db.bills.add(record);
+    return { ...record };
+  }
+
+  async updateBill(
+    id: UUID,
+    updates: Partial<BillDefinition>
+  ): Promise<BillDefinition> {
+    return await this.db.transaction("rw", this.db.bills, async () => {
+      const current = await this.db.bills.get(id);
+      if (!current || current.isDeleted) {
+        throw new RecordNotFoundError("bill", id);
+      }
+      const merged: BillDefinition = { ...current, ...updates, id };
+      const check = v.safeParse(StoredBillDefinitionSchema, merged);
+      if (!check.success) {
+        throw new SchemaValidationError(
+          "bill update",
+          summarizeIssues(check.issues)
+        );
+      }
+      const next: BillDefinition = {
+        ...check.output,
+        updatedAt: nowIso(),
+        version: current.version + 1,
+      };
+      await this.db.bills.put(next);
+      return next;
+    });
+  }
+
+  /** Soft tombstone (sync history survives), mirroring deleteTransaction. */
+  async deleteBill(id: UUID): Promise<void> {
+    await this.db.transaction("rw", this.db.bills, async () => {
+      const current = await this.db.bills.get(id);
+      if (!current) return;
+      await this.db.bills.put({
+        ...current,
+        isDeleted: true,
+        updatedAt: nowIso(),
+        version: current.version + 1,
+      });
+    });
   }
 
   // --- Receipt attachments --------------------------------------------------

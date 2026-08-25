@@ -169,6 +169,26 @@ export const MonthlyBudgetInputSchema = v.object({
 
 export type MonthlyBudgetInput = v.InferOutput<typeof MonthlyBudgetInputSchema>;
 
+/** Bill definition intake (PRD FR-BILL-01 boundaries · S03-T12). */
+export const BillFrequencySchema = v.picklist(["weekly", "monthly", "yearly"]);
+
+export const BillDefinitionInputSchema = v.object({
+  title: v.pipe(v.string(), v.minLength(1), v.maxLength(80)),
+  icon: v.pipe(v.string(), v.minLength(1), v.maxLength(64)),
+  colorHex: v.pipe(
+    v.string(),
+    v.regex(/^#[0-9a-fA-F]{6}$/, "colorHex must match #RRGGBB")
+  ),
+  amountCents: CentsSchema,
+  frequency: BillFrequencySchema,
+  nextDueDate: IsoDateSchema,
+  autoLog: v.boolean(),
+  isActive: v.boolean(),
+  categoryId: UuidSchema,
+});
+
+export type BillDefinitionInput = v.InferOutput<typeof BillDefinitionInputSchema>;
+
 /** Settings payload (unknown currency codes are rejected here — PRD FR-SET-03). */
 export const AppSettingsSchema = v.object({
   theme: v.picklist(["aurora-sage", "twilight-slate", "frost-light", "oled-black"]),
@@ -248,6 +268,20 @@ export const SnapshotReceiptEntrySchema = v.object({
     v.check(isAllowedReceiptMime, "mimeType is not an allowed image type")
   ),
   base64Data: v.pipe(v.string(), v.minLength(1)),
+});
+
+/** Full persisted bill definition as found inside a snapshot (S03-T12). */
+export const StoredBillDefinitionSchema = v.strictObject({
+  ...BaseEntityShape,
+  title: v.pipe(v.string(), v.minLength(1), v.maxLength(80)),
+  icon: v.pipe(v.string(), v.minLength(1), v.maxLength(64)),
+  colorHex: v.pipe(v.string(), v.regex(/^#[0-9a-fA-F]{6}$/)),
+  amountCents: CentsSchema,
+  frequency: BillFrequencySchema,
+  nextDueDate: IsoDateSchema,
+  autoLog: v.boolean(),
+  isActive: v.boolean(),
+  categoryId: UuidSchema,
 });
 
 const ALLOWED_RECEIPT_MIMES = new Set([
