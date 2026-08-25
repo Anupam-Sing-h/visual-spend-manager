@@ -2,16 +2,25 @@
 
 import { createContext, useContext, useRef } from "react";
 import type { IExpenseRepository } from "@/services/storage/IExpenseRepository";
-import { StubRepository } from "@/services/storage/StubRepository";
-
-const StorageContext = createContext<IExpenseRepository | null>(null);
+import { DexieRepository } from "@/services/storage/DexieRepository";
 
 /**
- * Single swap point for the storage engine (I10). Sprint 02 replaces the
- * stub with `DexieRepository` here; no component changes required.
+ * Lazily-constructed repository handle. Construction MUST NOT happen during
+ * the prerender pass (I06): `DexieRepository` opens IndexedDB, which exists
+ * only in the browser. Consumers below are ClientOnly-guarded, so the first
+ * `get()` always executes post-mount in a live window.
+ */
+export type RepositoryHandle = () => IExpenseRepository;
+
+const StorageContext = createContext<RepositoryHandle | null>(null);
+
+/**
+ * Single seam for the storage engine (I10). The Sprint-01 StubRepository was
+ * retired here in S03-T01: the app boots on real IndexedDB (Dexie) from this
+ * line onward. Tests inject interface-typed doubles via the `repository` prop.
  */
 export function createStorageAdapter(): IExpenseRepository {
-  return new StubRepository();
+  return new DexieRepository();
 }
 
 interface StorageProviderProps {
@@ -22,17 +31,22 @@ interface StorageProviderProps {
 
 export function StorageProvider({ children, repository }: StorageProviderProps) {
   const repoRef = useRef<IExpenseRepository | null>(null);
-  if (!repoRef.current) {
-    repoRef.current = repository ?? createStorageAdapter();
+
+  function getRepository(): IExpenseRepository {
+    if (!repoRef.current) {
+      repoRef.current = repository ?? createStorageAdapter();
+    }
+    return repoRef.current;
   }
 
-  return <StorageContext value={repoRef.current}>{children}</StorageContext>;
+  return <StorageContext value={getRepository}>{children}</StorageContext>;
 }
 
+/** Resolves the active engine on first call (never during prerender — I06). */
 export function useRepository(): IExpenseRepository {
-  const repo = useContext(StorageContext);
-  if (!repo) {
+  const getRepository = useContext(StorageContext);
+  if (!getRepository) {
     throw new Error("useRepository must be used within <StorageProvider>");
   }
-  return repo;
+  return getRepository();
 }

@@ -29,12 +29,13 @@ function SeamProbe() {
 }
 
 /**
- * T06 verification #2: swapping StubRepository for a different
- * IExpenseRepository implementation requires ZERO component changes — the
- * consumer above is identical in both renders.
+ * S03-T01 retired the StubRepository: the default engine is now the real
+ * DexieRepository (booting on fake-indexeddb in this suite). Swapping
+ * engines still requires ZERO consumer changes — the probe above is
+ * identical in both renders.
  */
-describe("storage seam (S01-T06)", () => {
-  it("defaults to the stub engine and serves settings through the interface", async () => {
+describe("storage seam (S01-T06, swapped S03-T01)", () => {
+  it("defaults to the live Dexie engine and serves settings through the interface", async () => {
     const user = userEvent.setup();
     render(
       <StorageProvider>
