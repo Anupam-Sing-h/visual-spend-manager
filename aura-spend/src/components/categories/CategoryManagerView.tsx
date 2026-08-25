@@ -14,6 +14,7 @@ import {
   type CategoryEditorTarget,
 } from "@/components/drawers/CategoryEditDrawer";
 import { DeleteGuardSheet } from "./DeleteGuardSheet";
+import { MoveCategorySheet } from "./MoveCategorySheet";
 import { LinearTreeGraph } from "@/components/tree/LinearTreeGraph";
 import { BudgetBar } from "./BudgetBar";
 import { CategoryIconBadge } from "./CategoryIconBadge";
@@ -68,6 +69,7 @@ export function CategoryManagerView() {
   const [editorTarget, setEditorTarget] =
     useState<CategoryEditorTarget | null>(null);
   const [deleteFlowId, setDeleteFlowId] = useState<UUID | null>(null);
+  const [moveFlowId, setMoveFlowId] = useState<UUID | null>(null);
 
   const forest = useCategoryForest(monthKey);
   const settings = useLiveSettings();
@@ -242,6 +244,16 @@ export function CategoryManagerView() {
             setEditorTarget(null);
             setDeleteFlowId(n.id);
           }}
+          onRequestMove={(n) => setMoveFlowId(n.id)}
+        />
+      )}
+
+      {moveFlowId !== null && forest && forest.byId.has(moveFlowId) && (
+        <MoveCategorySheet
+          key={moveFlowId}
+          item={forest.byId.get(moveFlowId)!}
+          flatNodes={forest.flat}
+          onClose={() => setMoveFlowId(null)}
         />
       )}
 
