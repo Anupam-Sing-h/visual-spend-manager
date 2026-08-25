@@ -1,0 +1,441 @@
+"use client";
+
+import { useMemo, useState } from "react";
+import { Plus, Search, Tags, X } from "lucide-react";
+import { cn } from "@/lib/cn";
+import { useCategoryForest } from "@/hooks/useCategoryTree";
+import { useLiveSettings } from "@/services/storage/live";
+import type { CategoryTreeItem } from "@/types/models";
+import { budgetProgress, type BudgetBand } from "@/utils/budgetProgress";
+import { formatCents, type SupportedCurrency } from "@/utils/money";
+import { BudgetBar } from "./BudgetBar";
+import { CategoryIconBadge } from "./CategoryIconBadge";
+
+export type ManagerSegment = "list" | "tree";
+
+const BAND_TEXT_CLASS: Record<BudgetBand, string> = {
+  under: "text-[var(--tint-mint-fg)]",
+  near: "text-[var(--tint-amber-fg)]",
+  over: "text-[var(--tint-coral-fg)]",
+};
+
+function currentMonthKey(): string {
+  // Post-mount only (ClientOnly boundary above this component) so Date use
+  // never reaches prerender/hydration (I06/I07).
+  return new Date().toISOString().slice(0, 7);
+}
+
+function matches(node: CategoryTreeItem, query: string): boolean {
+  return node.name.toLowerCase().includes(query);
+}
+
+/** Parents survive filtering when they or any child match; matches stay expanded. */
+function filterRoots(
+  roots: CategoryTreeItem[],
+  query: string
+): CategoryTreeItem[] {
+  const kept: CategoryTreeItem[] = [];
+  for (const root of roots) {
+    if (matches(root, query)) {
+      kept.push(root);
+      continue;
+    }
+    const children = root.children.filter((c) => matches(c, query));
+    if (children.length > 0) kept.push({ ...root, children });
+  }
+  return kept;
+}
+
+/**
+ * Screen 7 — Category Manager (S04-T02): flat grouped parent cards with live
+ * bottom-up rollup bars, collapsible sub rows, and a List ⇄ Tree segment
+ * switch that preserves expansion/search context by keeping both segments in
+ * ONE mounted component (no route unmount, I14 spirit).
+ */
+export function CategoryManagerView() {
+  const [monthKey] = useState(currentMonthKey);
+  const [segment, setSegment] = useState<ManagerSegment>("list");
+  const [searchQuery, setSearchQuery] = useState("");
+  const [expandedIds, setExpandedIds] = useState<ReadonlySet<string>>(new Set());
+
+  const forest = useCategoryForest(monthKey);
+  const settings = useLiveSettings();
+  const currency: SupportedCurrency = settings?.currencyCode ?? "USD";
+  const money = (cents: number) => formatCents(cents, currency);
+
+  const query = searchQuery.trim().toLowerCase();
+  const searching = query.length > 0;
+
+  const activeRoots = useMemo(
+    () => (forest ? filterRoots(forest.roots, query) : []),
+    [forest, query]
+  );
+
+  function toggleExpanded(id: string): void {
+    setExpandedIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  }
+
+  const countsLabel = forest
+    ? `${forest.roots.length} parents · ${
+        forest.flat.length - forest.roots.length
+      } subs`
+    : "…";
+
+  return (
+    <div data-testid="manager-root" className="flex flex-col gap-stack-gap">
+      {/* Header */}
+      <section className="flex items-start justify-between gap-3">
+        <div>
+          <h1 className="text-headline text-text-primary">Categories</h1>
+          <p
+            data-testid="counts-badge"
+            className="mt-1 text-label uppercase text-text-secondary"
+          >
+            {countsLabel}
+          </p>
+        </div>
+        <div className="flex items-center gap-2 pt-1">
+          <div
+            role="tablist"
+            aria-label="Categories view"
+            className="flex overflow-hidden rounded-full border border-hairline"
+          >
+            <button
+              type="button"
+              role="tab"
+              aria-selected={segment === "list"}
+              data-testid="segment-list"
+              onClick={() => setSegment("list")}
+              className={cn(
+                "min-h-11 px-4 text-body font-medium transition-colors",
+                segment === "list"
+                  ? "bg-accent/10 text-accent"
+                  : "text-text-secondary"
+              )}
+            >
+              List
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={segment === "tree"}
+              data-testid="segment-tree"
+              onClick={() => setSegment("tree")}
+              className={cn(
+                "min-h-11 px-4 text-body font-medium transition-colors",
+                segment === "tree"
+                  ? "bg-accent/10 text-accent"
+                  : "text-text-secondary"
+              )}
+            >
+              Tree
+            </button>
+          </div>
+          <AddCategoryButton />
+        </div>
+      </section>
+
+      {/* Search */}
+      <div className="relative">
+        <Search
+          size={18}
+          strokeWidth={1.5}
+          aria-hidden="true"
+          className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-text-secondary"
+        />
+        <input
+          type="search"
+          value={searchQuery}
+          onChange={(e) => setSearchQuery(e.target.value)}
+          placeholder="Search categories…"
+          aria-label="Search categories"
+          data-testid="search-categories"
+          className="h-11 w-full rounded-xl border border-hairline bg-card pl-10 pr-10 text-body text-text-primary placeholder:text-text-secondary focus:border-accent focus:outline-none"
+        />
+        {searching && (
+          <button
+            type="button"
+            aria-label="Clear search"
+            onClick={() => setSearchQuery("")}
+            className="absolute right-1 top-1/2 flex h-11 w-11 -translate-y-1/2 items-center justify-center text-text-secondary"
+          >
+            <X size={16} strokeWidth={1.5} />
+          </button>
+        )}
+      </div>
+
+      {segment === "tree" ? (
+        <TreeSegmentPlaceholder />
+      ) : (
+        <ListSegment
+          forest={forest}
+          roots={activeRoots}
+          searching={searching}
+          query={searchQuery.trim()}
+          expandedIds={expandedIds}
+          onToggle={toggleExpanded}
+          money={money}
+        />
+      )}
+    </div>
+  );
+}
+
+function AddCategoryButton() {
+  // S04-T03 wires the edit drawer; the control ships now for layout parity
+  // with the stitch screen and stays inert until then.
+  return (
+    <button
+      type="button"
+      aria-label="Add category"
+      data-testid="add-category"
+      disabled
+      title="Arriving with S04-T03"
+      className="flex h-11 w-11 items-center justify-center rounded-full bg-accent text-white disabled:opacity-60"
+    >
+      <Plus size={20} strokeWidth={1.5} />
+    </button>
+  );
+}
+
+function TreeSegmentPlaceholder() {
+  return (
+    <div
+      data-testid="tree-segment"
+      className="flex min-h-48 items-center justify-center rounded-card border border-dashed border-hairline p-6 text-center text-body text-text-secondary"
+    >
+      Spatial tree graph lands with S04-T05.
+    </div>
+  );
+}
+
+interface ListSegmentProps {
+  forest: ReturnType<typeof useCategoryForest>;
+  roots: CategoryTreeItem[];
+  searching: boolean;
+  query: string;
+  expandedIds: ReadonlySet<string>;
+  onToggle: (id: string) => void;
+  money: (cents: number) => string;
+}
+
+function ListSegment({
+  forest,
+  roots,
+  searching,
+  query,
+  expandedIds,
+  onToggle,
+  money,
+}: ListSegmentProps) {
+  if (!forest) {
+    return (
+      <div aria-busy="true" className="flex flex-col gap-stack-gap">
+        {[0, 1, 2].map((i) => (
+          <div
+            key={i}
+            className="h-28 animate-pulse rounded-card border border-hairline bg-card opacity-60"
+          />
+        ))}
+      </div>
+    );
+  }
+
+  if (roots.length === 0) {
+    return searching ? (
+      <EmptyBlock
+        testId="search-empty"
+        title="No matches"
+        body={`Nothing matches “${query}” — try a different name.`}
+      />
+    ) : (
+      <EmptyBlock
+        testId="empty-state"
+        icon
+        title="No categories yet"
+        body="Create your first parent category to start organizing spending."
+      />
+    );
+  }
+
+  return (
+    <section className="flex flex-col gap-stack-gap">
+      {roots.map((root) => (
+        <ParentCard
+          key={root.id}
+          node={root}
+          forceExpanded={searching}
+          expandedIds={expandedIds}
+          onToggle={onToggle}
+          money={money}
+        />
+      ))}
+    </section>
+  );
+}
+
+function EmptyBlock({
+  testId,
+  title,
+  body,
+  icon = false,
+}: {
+  testId: string;
+  title: string;
+  body: string;
+  icon?: boolean;
+}) {
+  return (
+    <div
+      data-testid={testId}
+      className="flex flex-col items-center gap-2 rounded-card border border-hairline bg-card px-6 py-12 text-center"
+    >
+      {icon && (
+        <Tags size={40} strokeWidth={1} aria-hidden="true" className="text-text-secondary" />
+      )}
+      <p className="text-title text-text-primary">{title}</p>
+      <p className="max-w-xs text-body text-text-secondary">{body}</p>
+    </div>
+  );
+}
+
+interface ParentCardProps {
+  node: CategoryTreeItem;
+  forceExpanded: boolean;
+  expandedIds: ReadonlySet<string>;
+  onToggle: (id: string) => void;
+  money: (cents: number) => string;
+}
+
+function ParentCard({
+  node,
+  forceExpanded,
+  expandedIds,
+  onToggle,
+  money,
+}: ParentCardProps) {
+  const expanded = forceExpanded || expandedIds.has(node.id);
+  const progress = budgetProgress(
+    node.totalMonthlySpentCents,
+    node.totalBudgetCapCents
+  );
+  const caption =
+    progress.band !== null && progress.percent !== null
+      ? `${progress.percent}% of budget`
+      : "No budget set";
+
+  return (
+    <article
+      data-testid={`parent-card-${node.name}`}
+      className="flex flex-col gap-3 rounded-card border border-hairline bg-card p-card-padding"
+    >
+      <div className="flex items-start justify-between gap-3">
+        <button
+          type="button"
+          onClick={() => onToggle(node.id)}
+          aria-expanded={expanded}
+          aria-controls={`subtree-${node.id}`}
+          data-testid={`toggle-${node.name}`}
+          className="-m-2 flex min-h-11 min-w-0 flex-1 items-center gap-3 rounded-xl p-2 text-left"
+        >
+          <CategoryIconBadge icon={node.icon} colorHex={node.colorHex} />
+          <span className="min-w-0">
+            <span className="block truncate text-title text-text-primary">
+              {node.name}
+            </span>
+            <span
+              className={cn(
+                "block text-label uppercase",
+                progress.band
+                  ? BAND_TEXT_CLASS[progress.band]
+                  : "text-text-secondary"
+              )}
+            >
+              {caption}
+            </span>
+          </span>
+        </button>
+        <div className="shrink-0 text-right">
+          <div className="text-currency tabular text-text-primary">
+            {money(node.totalMonthlySpentCents)}
+          </div>
+          {node.totalBudgetCapCents > 0 && (
+            <div className="text-body tabular text-text-secondary">
+              / {money(node.totalBudgetCapCents)}
+            </div>
+          )}
+        </div>
+      </div>
+
+      <BudgetBar
+        spentCents={node.totalMonthlySpentCents}
+        capCents={node.totalBudgetCapCents}
+        label={node.name}
+      />
+
+      {expanded && node.children.length > 0 && (
+        <ul id={`subtree-${node.id}`} className="ml-6 flex flex-col">
+          {node.children.map((child) => (
+            <SubRow key={child.id} node={child} money={money} />
+          ))}
+        </ul>
+      )}
+    </article>
+  );
+}
+
+function SubRow({
+  node,
+  money,
+}: {
+  node: CategoryTreeItem;
+  money: (cents: number) => string;
+}) {
+  const own = budgetProgress(
+    node.totalMonthlySpentCents,
+    node.monthlyBudgetCapCents ?? 0
+  );
+  const over = own.band === "over";
+  return (
+    <li>
+      <button
+        type="button"
+        data-testid={`sub-row-${node.name}`}
+        className="flex min-h-11 w-full items-center justify-between gap-3 border-b border-hairline py-2 text-left last:border-b-0"
+      >
+        <span className="flex min-w-0 items-center gap-3">
+          <CategoryIconBadge
+            icon={node.icon}
+            colorHex={node.colorHex}
+            size={26}
+          />
+          <span className="truncate text-body text-text-primary">
+            {node.name}
+          </span>
+        </span>
+        <span className="flex shrink-0 items-center gap-2">
+          {over && (
+            <span className="rounded-full bg-[var(--tint-coral-bg)] px-2 py-0.5 text-label uppercase text-[var(--tint-coral-fg)]">
+              Over
+            </span>
+          )}
+          <span
+            className={cn(
+              "text-body font-medium tabular",
+              over
+                ? "text-[var(--tint-coral-fg)]"
+                : "text-text-primary"
+            )}
+          >
+            {money(node.totalMonthlySpentCents)}
+          </span>
+        </span>
+      </button>
+    </li>
+  );
+}
