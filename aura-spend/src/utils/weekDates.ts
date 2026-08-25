@@ -4,13 +4,19 @@
  * Timezone-naive STRING math only — no local-time Date parsing anywhere
  * (same discipline as the repository aggregation). UTC arithmetic on parsed
  * Y/M/D parts is safe because formatting reads back the same fields.
+ * Inputs are validated against the REAL calendar (shared validator) so
+ * impossible dates throw instead of silently rolling over.
  */
+
+import { isRealCalendarDate } from "./validation";
 
 const DATE_PATTERN = /^(\d{4})-(\d{2})-(\d{2})$/;
 
 function parseIsoParts(isoDate: string): [number, number, number] {
   const match = DATE_PATTERN.exec(isoDate);
-  if (!match) throw new RangeError(`date must match YYYY-MM-DD, received '${isoDate}'`);
+  if (!match || !isRealCalendarDate(isoDate)) {
+    throw new RangeError(`date must be a real YYYY-MM-DD day, received '${isoDate}'`);
+  }
   return [Number(match[1]), Number(match[2]), Number(match[3])];
 }
 
