@@ -29,6 +29,7 @@ import {
 import type { IExpenseRepository } from "./IExpenseRepository";
 import type { AuraSpendDatabase } from "./DexieDatabase";
 import { getDatabase } from "./DexieDatabase";
+import { hydrateCategoryTree } from "@/utils/categoryTree";
 import { computeLeafShortcuts } from "@/utils/leafShortcuts";
 
 type EntityBase =
@@ -192,6 +193,8 @@ export async function fetchActiveCategories(
 
 /**
  * Bottom-up rollup tree (TECH §8.3) shared by repository + live seam.
+ * Delegates to the pure `hydrateCategoryTree` fold (S04-T01) so the manager,
+ * tree graph and reports all consume ONE computation.
  */
 export async function buildCategoryTree(
   db: AuraSpendDatabase,
@@ -211,55 +214,7 @@ export async function buildCategoryTree(
     }
   }
 
-  interface Draft {
-    node: CategoryNode;
-    children: Draft[];
-  }
-  const drafts = new Map<UUID, Draft>();
-  for (const node of nodes) drafts.set(node.id, { node, children: [] });
-
-  const roots: Draft[] = [];
-  for (const draft of drafts.values()) {
-    const parent = draft.node.parentId
-      ? drafts.get(draft.node.parentId)
-      : null;
-    if (parent) parent.children.push(draft);
-    else roots.push(draft);
-  }
-
-  const siblingOrder = (a: Draft, b: Draft): number =>
-    a.node.orderIndex - b.node.orderIndex ||
-    a.node.createdAt.localeCompare(b.node.createdAt);
-
-  for (const draft of drafts.values()) draft.children.sort(siblingOrder);
-  roots.sort(siblingOrder);
-
-  const buildItem = (
-    draft: Draft,
-    depth: number,
-    parentPath: string
-  ): CategoryTreeItem => {
-    const itemPath = parentPath
-      ? `${parentPath} > ${draft.node.name}`
-      : draft.node.name;
-    const builtChildren = draft.children.map((child) =>
-      buildItem(child, depth + 1, itemPath)
-    );
-    return {
-      ...draft.node,
-      depth,
-      path: itemPath,
-      children: builtChildren,
-      totalMonthlySpentCents:
-        (directSpend.get(draft.node.id) ?? 0) +
-        builtChildren.reduce((sum, c) => sum + c.totalMonthlySpentCents, 0),
-      totalBudgetCapCents:
-        (draft.node.monthlyBudgetCapCents ?? 0) +
-        builtChildren.reduce((sum, c) => sum + c.totalBudgetCapCents, 0),
-    };
-  };
-
-  return roots.map((root) => buildItem(root, 0, ""));
+  return hydrateCategoryTree(nodes, directSpend);
 }
 
 /** O(index) per-day expense totals (heatmap/KPI source, PRD FR-CAL-03/05). */
