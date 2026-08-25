@@ -100,10 +100,16 @@ describe("DeleteGuardSheet guided flow (S04-T04)", () => {
     renderHarness(cafesId);
 
     const txBlocker = await screen.findByTestId("blocker-transactions");
-    expect(txBlocker).toHaveAttribute("data-count", "2");
-    expect(screen.getByTestId("blocker-children")).toHaveAttribute(
-      "data-count",
-      "0"
+    // poll the VALUE, not just presence — counts render 0 until the live
+    // reference query settles
+    await waitFor(() =>
+      expect(txBlocker).toHaveAttribute("data-count", "2")
+    );
+    await waitFor(() =>
+      expect(screen.getByTestId("blocker-children")).toHaveAttribute(
+        "data-count",
+        "0"
+      )
     );
 
     await user.click(screen.getByText("Reassign transactions…"));
@@ -147,13 +153,17 @@ describe("DeleteGuardSheet guided flow (S04-T04)", () => {
 
     // Guard semantics: transactions block the node they DIRECTLY reference.
     // The Café tx blocks Cafes — Food's own blockers are its two children.
-    expect(await screen.findByTestId("blocker-transactions")).toHaveAttribute(
-      "data-count",
-      "0"
+    await waitFor(() =>
+      expect(screen.getByTestId("blocker-transactions")).toHaveAttribute(
+        "data-count",
+        "0"
+      )
     );
-    expect(screen.getByTestId("blocker-children")).toHaveAttribute(
-      "data-count",
-      "2"
+    await waitFor(() =>
+      expect(screen.getByTestId("blocker-children")).toHaveAttribute(
+        "data-count",
+        "2"
+      )
     );
 
     // child-resolution branch

@@ -16,9 +16,11 @@ import type {
   UUID,
 } from "@/types/models";
 import { parentOptionsFor } from "@/utils/parentOptions";
-import { parseAmountToCents } from "@/utils/money";
+import { parseAmountToCents, type SupportedCurrency } from "@/utils/money";
+import { useLiveSettings } from "@/services/storage/live";
 import { useRepository } from "@/components/providers/StorageProvider";
 import { CategoryIconBadge } from "@/components/categories/CategoryIconBadge";
+import { AllocationPanel } from "@/components/categories/AllocationPanel";
 
 export interface CategoryEditorTarget {
   /** null ⇒ creating a new node. */
@@ -57,6 +59,8 @@ export function CategoryEditDrawer({
   onRequestDelete,
 }: CategoryEditDrawerProps) {
   const repo = useRepository();
+  const settings = useLiveSettings();
+  const currency: SupportedCurrency = settings?.currencyCode ?? "USD";
 
   const isEdit = target.editingId !== null;
   const editing = useMemo(
@@ -377,6 +381,23 @@ export function CategoryEditDrawer({
                 </p>
               </div>
             </section>
+
+            {/* S04-T06 — Hare-Niemeyer distribution for parent caps */}
+            {isEdit && editing && editing.children.length > 0 && parsedCap !== null && (
+              <AllocationPanel
+                key={parsedCap}
+                parentCapCents={parsedCap}
+                childNodes={editing.children}
+                currency={currency}
+                onApply={async (allocations) => {
+                  for (let i = 0; i < editing.children.length; i++) {
+                    await repo.updateCategoryNode(editing.children[i]!.id, {
+                      monthlyBudgetCapCents: allocations[i],
+                    });
+                  }
+                }}
+              />
+            )}
 
             {/* lifecycle / danger zone (S04-T04) */}
             {isEdit && editing && (
