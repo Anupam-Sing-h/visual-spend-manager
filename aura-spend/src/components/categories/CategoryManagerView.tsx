@@ -1,13 +1,17 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { Plus, Search, Tags, X } from "lucide-react";
+import { Pencil, Plus, Search, Tags, X } from "lucide-react";
 import { cn } from "@/lib/cn";
 import { useCategoryForest } from "@/hooks/useCategoryTree";
 import { useLiveSettings } from "@/services/storage/live";
-import type { CategoryTreeItem } from "@/types/models";
+import type { CategoryTreeItem, UUID } from "@/types/models";
 import { budgetProgress, type BudgetBand } from "@/utils/budgetProgress";
 import { formatCents, type SupportedCurrency } from "@/utils/money";
+import {
+  CategoryEditDrawer,
+  type CategoryEditorTarget,
+} from "@/components/drawers/CategoryEditDrawer";
 import { BudgetBar } from "./BudgetBar";
 import { CategoryIconBadge } from "./CategoryIconBadge";
 
@@ -57,6 +61,8 @@ export function CategoryManagerView() {
   const [segment, setSegment] = useState<ManagerSegment>("list");
   const [searchQuery, setSearchQuery] = useState("");
   const [expandedIds, setExpandedIds] = useState<ReadonlySet<string>>(new Set());
+  const [editorTarget, setEditorTarget] =
+    useState<CategoryEditorTarget | null>(null);
 
   const forest = useCategoryForest(monthKey);
   const settings = useLiveSettings();
@@ -136,7 +142,7 @@ export function CategoryManagerView() {
               Tree
             </button>
           </div>
-          <AddCategoryButton />
+          <AddCategoryButton onAdd={() => setEditorTarget({ editingId: null, initialParentId: null })} />
         </div>
       </section>
 
@@ -180,23 +186,34 @@ export function CategoryManagerView() {
           expandedIds={expandedIds}
           onToggle={toggleExpanded}
           money={money}
+          onEditNode={(id: UUID) =>
+            setEditorTarget({ editingId: id, initialParentId: null })
+          }
+        />
+      )}
+
+      {editorTarget && forest && (
+        <CategoryEditDrawer
+          key={`${editorTarget.editingId ?? "new"}-${editorTarget.initialParentId ?? ""}`}
+          open
+          onClose={() => setEditorTarget(null)}
+          target={editorTarget}
+          nodes={forest.roots}
+          flatNodes={forest.flat}
         />
       )}
     </div>
   );
 }
 
-function AddCategoryButton() {
-  // S04-T03 wires the edit drawer; the control ships now for layout parity
-  // with the stitch screen and stays inert until then.
+function AddCategoryButton({ onAdd }: { onAdd: () => void }) {
   return (
     <button
       type="button"
       aria-label="Add category"
       data-testid="add-category"
-      disabled
-      title="Arriving with S04-T03"
-      className="flex h-11 w-11 items-center justify-center rounded-full bg-accent text-white disabled:opacity-60"
+      onClick={onAdd}
+      className="flex h-11 w-11 items-center justify-center rounded-full bg-accent text-white"
     >
       <Plus size={20} strokeWidth={1.5} />
     </button>
@@ -222,6 +239,7 @@ interface ListSegmentProps {
   expandedIds: ReadonlySet<string>;
   onToggle: (id: string) => void;
   money: (cents: number) => string;
+  onEditNode: (id: UUID) => void;
 }
 
 function ListSegment({
@@ -232,6 +250,7 @@ function ListSegment({
   expandedIds,
   onToggle,
   money,
+  onEditNode,
 }: ListSegmentProps) {
   if (!forest) {
     return (
@@ -273,6 +292,7 @@ function ListSegment({
           expandedIds={expandedIds}
           onToggle={onToggle}
           money={money}
+          onEditNode={onEditNode}
         />
       ))}
     </section>
@@ -310,6 +330,7 @@ interface ParentCardProps {
   expandedIds: ReadonlySet<string>;
   onToggle: (id: string) => void;
   money: (cents: number) => string;
+  onEditNode: (id: UUID) => void;
 }
 
 function ParentCard({
@@ -318,6 +339,7 @@ function ParentCard({
   expandedIds,
   onToggle,
   money,
+  onEditNode,
 }: ParentCardProps) {
   const expanded = forceExpanded || expandedIds.has(node.id);
   const progress = budgetProgress(
@@ -361,6 +383,17 @@ function ParentCard({
           </span>
         </button>
         <div className="shrink-0 text-right">
+          <div className="flex items-center justify-end gap-1">
+            <button
+              type="button"
+              aria-label={`Edit ${node.name}`}
+              data-testid={`edit-${node.name}`}
+              onClick={() => onEditNode(node.id)}
+              className="flex h-11 w-11 items-center justify-center rounded-full text-text-secondary"
+            >
+              <Pencil size={16} strokeWidth={1.5} />
+            </button>
+          </div>
           <div className="text-currency tabular text-text-primary">
             {money(node.totalMonthlySpentCents)}
           </div>
@@ -381,7 +414,12 @@ function ParentCard({
       {expanded && node.children.length > 0 && (
         <ul id={`subtree-${node.id}`} className="ml-6 flex flex-col">
           {node.children.map((child) => (
-            <SubRow key={child.id} node={child} money={money} />
+            <SubRow
+              key={child.id}
+              node={child}
+              money={money}
+              onEditNode={onEditNode}
+            />
           ))}
         </ul>
       )}
@@ -392,9 +430,11 @@ function ParentCard({
 function SubRow({
   node,
   money,
+  onEditNode,
 }: {
   node: CategoryTreeItem;
   money: (cents: number) => string;
+  onEditNode: (id: UUID) => void;
 }) {
   const own = budgetProgress(
     node.totalMonthlySpentCents,
@@ -406,6 +446,7 @@ function SubRow({
       <button
         type="button"
         data-testid={`sub-row-${node.name}`}
+        onClick={() => onEditNode(node.id)}
         className="flex min-h-11 w-full items-center justify-between gap-3 border-b border-hairline py-2 text-left last:border-b-0"
       >
         <span className="flex min-w-0 items-center gap-3">
