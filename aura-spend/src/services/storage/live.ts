@@ -4,6 +4,7 @@ import type {
   CategoryNode,
   CategoryTreeItem,
   Cents,
+  MonthlyBudgetConfig,
   Transaction,
 } from "@/types/models";
 import { getDatabase } from "./DexieDatabase";
@@ -68,6 +69,19 @@ export function useLiveDailySpend(
     () => summarizeDailySpend(getDatabase(), yearMonth),
     [yearMonth]
   );
+}
+
+/** Single-row-per-month budget read (heatmap/KPI calibration source). */
+export function useLiveBudgetForMonth(
+  yearMonth: string
+): MonthlyBudgetConfig | undefined {
+  return useLiveQuery(async () => {
+    const rows = await getDatabase()
+      .budgets.where("monthYear")
+      .equals(yearMonth)
+      .toArray();
+    return rows.find((b) => !b.isDeleted);
+  }, [yearMonth]);
 }
 
 /** `undefined` while loading OR before first seeding; never a bare null. */

@@ -1,9 +1,19 @@
 "use client";
 
 import { useCallback, useMemo } from "react";
+import { getDaysInMonth } from "date-fns";
 import { buildCalendarMatrix, currentIsoDate } from "@/hooks/useCalendarMatrix";
-import { useLiveDailySpend, useLiveSettings } from "@/services/storage/live";
+import {
+  useLiveBudgetForMonth,
+  useLiveDailySpend,
+  useLiveSettings,
+} from "@/services/storage/live";
 import { formatCents } from "@/utils/money";
+import {
+  buildHeatBands,
+  effectiveDailyCapCents,
+  heatBandClass,
+} from "@/utils/heatBands";
 import { useAppStore } from "@/stores/useAppStore";
 import { DayCell } from "./DayCell";
 
@@ -31,8 +41,30 @@ export function CalendarGrid({ yearMonth, todayIso }: CalendarGridProps) {
   );
 
   const dailySpend = useLiveDailySpend(yearMonth);
+  const budget = useLiveBudgetForMonth(yearMonth);
   const settings = useLiveSettings();
   const openDayDetail = useAppStore((s) => s.openDayDetail);
+
+  /**
+   * Band resolution is memoized per (month data, cap) — recomputed once per
+   * dataset change, never per cell render (S03-T03 verification #4).
+   */
+  const dailyCap = useMemo(
+    () =>
+      effectiveDailyCapCents(
+        {
+          dailyBurnCapCents: budget?.dailyBurnCapCents,
+          totalBudgetCapCents: budget?.totalBudgetCapCents,
+        },
+        getDaysInMonth(new Date(Number(yearMonth.slice(0, 4)), Number(yearMonth.slice(5, 7)) - 1, 1))
+      ),
+    [budget, yearMonth]
+  );
+
+  const heatBands = useMemo(
+    () => buildHeatBands(dailySpend ?? {}, dailyCap),
+    [dailySpend, dailyCap]
+  );
 
   const handleSelect = useCallback(
     (isoDate: string) => openDayDetail(isoDate),
@@ -71,6 +103,11 @@ export function CalendarGrid({ yearMonth, todayIso }: CalendarGridProps) {
                   total === undefined || total === 0
                     ? null
                     : formatCents(total, settings?.currencyCode ?? "USD")
+                }
+                heatClassName={
+                  cell.inMonth && total !== undefined && total > 0
+                    ? heatBandClass(total, dailyCap)
+                    : "heat-neutral"
                 }
                 onSelect={handleSelect}
               />
