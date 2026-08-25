@@ -84,6 +84,11 @@ export function useLiveBudgetForMonth(
   }, [yearMonth]);
 }
 
+/** Flat live category pool (badge lookups, pickers). Archived included. */
+export function useLiveCategories(): CategoryNode[] | undefined {
+  return useLiveQuery(() => fetchActiveCategories(getDatabase()), []);
+}
+
 /** `undefined` while loading OR before first seeding; never a bare null. */
 export function useLiveSettings(): AppSettingsRecord | undefined {
   return useLiveQuery(async () => {

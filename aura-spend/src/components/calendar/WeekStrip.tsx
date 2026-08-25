@@ -1,0 +1,126 @@
+"use client";
+
+import { format, parseISO } from "date-fns";
+import { ChevronLeft, ChevronRight } from "lucide-react";
+import { useLiveDailySpend, useLiveSettings } from "@/services/storage/live";
+import { useAppStore } from "@/stores/useAppStore";
+import { addIsoDays, mondayOf } from "@/utils/weekDates";
+import { cn } from "@/lib/cn";
+
+const WEEKDAY_INITIALS = ["M", "T", "W", "T", "F", "S", "S"] as const;
+
+/** Compact whole-currency badge (Intl-driven — never a manual symbol map). */
+function compactBadge(
+  cents: number,
+  currencyCode: "USD" | "EUR" | "GBP" | "INR"
+): string {
+  return new Intl.NumberFormat(undefined, {
+    style: "currency",
+    currency: currencyCode,
+    maximumFractionDigits: cents % 100 === 0 ? 0 : 2,
+  }).format(cents / 100);
+}
+
+/**
+ * Horizontal 7-day selector (PRD FR-WEEK-01..03 · stitch screen 2).
+ *
+ * Two-way sync: the strip renders the week containing `activeDate`, and a
+ * tap writes straight back to it — so returning to month view lands on the
+ * same day. Day-total badges come from the SAME live summary map the month
+ * grid consumes; they can never disagree with it.
+ */
+export function WeekStrip({ todayIso }: { todayIso: string }) {
+  const activeDate = useAppStore((s) => s.activeDate);
+  const setActiveDate = useAppStore((s) => s.setActiveDate);
+  const dailySpend = useLiveDailySpend(activeDate?.slice(0, 7) ?? "");
+  const settings = useLiveSettings();
+  const currencyCode = settings?.currencyCode ?? "USD";
+
+  if (activeDate === null) return null;
+
+  const days = Array.from({ length: 7 }, (_, index) =>
+    addIsoDays(mondayOf(activeDate), index)
+  );
+
+  const shiftWeek = (direction: 1 | -1) => {
+    setActiveDate(addIsoDays(activeDate, direction * 7));
+  };
+
+  return (
+    <div data-testid="week-strip">
+      <div className="mb-stack-gap flex items-center justify-between">
+        <button
+          type="button"
+          onClick={() => shiftWeek(-1)}
+          aria-label="Previous week"
+          data-testid="week-prev"
+          className="flex h-11 w-11 items-center justify-center rounded-xl text-text-secondary hover:bg-hairline hover:text-text-primary"
+        >
+          <ChevronLeft size={20} strokeWidth={1.5} aria-hidden="true" />
+        </button>
+        <span className="text-label uppercase text-text-secondary" suppressHydrationWarning>
+          {format(parseISO(days[0]), "MMM d")} – {format(parseISO(days[6]), "MMM d, yyyy")}
+        </span>
+        <button
+          type="button"
+          onClick={() => shiftWeek(1)}
+          aria-label="Next week"
+          data-testid="week-next"
+          className="flex h-11 w-11 items-center justify-center rounded-xl text-text-secondary hover:bg-hairline hover:text-text-primary"
+        >
+          <ChevronRight size={20} strokeWidth={1.5} aria-hidden="true" />
+        </button>
+      </div>
+
+      <div
+        role="tablist"
+        aria-label="Week days"
+        className="grid grid-cols-7 gap-1"
+      >
+        {days.map((isoDate, index) => {
+          const selected = isoDate === activeDate;
+          const isToday = isoDate === todayIso;
+          const total = dailySpend?.[isoDate];
+          return (
+            <button
+              key={isoDate}
+              type="button"
+              role="tab"
+              aria-selected={selected}
+              data-testid="week-day"
+              data-iso-date={isoDate}
+              onClick={() => setActiveDate(isoDate)}
+              className={cn(
+                "flex min-h-16 flex-col items-center justify-center gap-0.5 rounded-lg border px-1 py-1.5 transition-colors",
+                selected
+                  ? "border-accent bg-accent/10 text-text-primary"
+                  : "border-hairline bg-card text-text-secondary hover:bg-hairline",
+                isToday && !selected && "ring-1 ring-accent"
+              )}
+            >
+              <span className="text-[10px] font-semibold uppercase">
+                {WEEKDAY_INITIALS[index]}
+              </span>
+              <span
+                className={cn(
+                  "text-body tabular leading-none",
+                  isToday ? "font-semibold text-accent" : undefined
+                )}
+              >
+                {Number(isoDate.slice(8, 10))}
+              </span>
+              <span
+                className="max-w-full truncate text-[9px] leading-none tabular"
+                data-testid="week-day-total"
+              >
+                {total === undefined || total === 0
+                  ? "—"
+                  : compactBadge(total, currencyCode)}
+              </span>
+            </button>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
