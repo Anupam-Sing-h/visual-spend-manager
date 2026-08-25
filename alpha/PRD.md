@@ -35,6 +35,7 @@
 | A9 | Platform capability matrix + graceful-degradation requirements added (§4) | iOS install, haptics, persistence quota all behave differently than assumed in v3.0 |
 | A10 | Vault cryptography fully specified (PBKDF2-SHA256 ≥600k iterations, salt, IV policy) | v3.0 said "AES-GCM" without key derivation — unusable as spec |
 | A11 | Heatmap bands, KPI math, leaf-shortcut scoring given exact formulas (§6, §7) | Removes interpretation drift between design and engineering |
+| A12 | FR-CAT-04 delete-guard extended to **active child categories** (no orphaned subtrees) | Implemented in Sprint-02 repository (report deviation #6); Sprint-04 guided flow resolves both blocker classes |
 
 ---
 
@@ -263,7 +264,7 @@ Acceptance criteria (AC) are testable statements; each FR ships with tests per `
 - **FR-CAT-01** CRUD with validation: required name (unique per parent), icon + palette color, optional monthly cap (integer cents).
 - **FR-CAT-02** Depth ≤ 2 enforced in UI; reparenting validates cycle-freedom and reindexes siblings.
 - **FR-CAT-03** Archive hides from pickers/filters while preserving all historical reporting.
-- **FR-CAT-04** Delete is blocked while transactions reference the node; guided reassignment offered.
+- **FR-CAT-04** Delete is blocked while transactions reference the node **or while active child categories exist** (no orphaned subtrees); guided reassignment / child-resolution offered.
 - **FR-CAT-05** Tree Graph renders bezier connectors with animated expand/collapse and live rollup badges (spend/budget) computed bottom-up.
 - **FR-CAT-06** Distributing a parent cap among children uses Hare-Niemeyer allocation; UI displays the exact-sum guarantee result.
 

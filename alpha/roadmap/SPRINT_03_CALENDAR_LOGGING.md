@@ -16,6 +16,9 @@ Priority: this file → @alpha/TECH_STACK.md (§8.4 scorer, §11 tree, §13 hapt
 Stitch context: six screen HTMLs listed above — visual acceptance criteria.
 Preflight: Sprint 02 complete — repository contracts (CRUD, daily summary,
            leaf scorer, matrix hook) live and tested.
+BUDGET WATCH: calendar baseline is 159.31 KB of the 180 KB cap — lazy-load
+           drawers (I21) from the first component. A size-limit trip is the
+           gate working: optimize first, amend budget only with evidence.
 This is the flagship UX sprint: the 2-Tap rule (I15) is verified on-device.
 Tickets strictly S03-T01 … T13. End with the Sprint Report (per-ticket evidence).
 ```
@@ -54,7 +57,9 @@ Turn the calendar into the product: a month grid that reads financial velocity a
 - **Spec:** PRD FR-CAL-06; TECH §3.2 zustand rules.
 - **Invariants:** I14.
 - **Deliverables:** `stores/useAppStore.ts` finalized; localStorage persistence for view prefs only (never entity data).
+- **Carry-over (S02):** swap `createStorageAdapter()` → `DexieRepository` and DELETE `StubRepository` + its test suite (this retires the ~48% branch-coverage gate exclusion from S02 deviation #3). Confirm I23 gates stay green and the app boots on real IndexedDB.
 - **Verification:**
+  - [ ] Stub retired: zero `stub`-repository references remain; storage swap point removed or trivially thin.
   - [ ] Selector test: updating `activeDate` re-renders only subscribed components (render-count assertions).
   - [ ] Reload restores last viewed month/mode (integration via storage mock).
   - [ ] No transaction arrays ever enter the store (architecture lint assertion).

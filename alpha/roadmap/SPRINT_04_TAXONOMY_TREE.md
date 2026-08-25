@@ -82,6 +82,7 @@ Deliver the strict two-tier taxonomy system: managed lists with live rollups, an
 - **Depends on:** S04-T03
 - **Objective:** Non-destructive lifecycle: archive hides from pickers; delete blocked with guided reassignment.
 - **Spec:** PRD FR-CAT-03/04; repository contracts from S02-T05.
+- **Carry-over (S02 report deviation #6):** the repository now ALSO blocks deletion while **active child categories** exist (typed blocker count). The guided flow must resolve TWO blocker classes distinctly: referencing transactions (→ bulk reassign) and active children (→ reparent-children-first, or archive-subtree-instead). Surface both counts separately in the blocker summary sheet.
 - **Deliverables:** archive toggle in edit sheet + context menu; delete attempt → blocker summary sheet → bulk-reassign target picker → confirm.
 - **Verification:**
   - [ ] Archived category vanishes from quick-log chips/pickers but historical reports unchanged (cross-page integration assertions).

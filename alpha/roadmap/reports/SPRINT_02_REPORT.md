@@ -134,3 +134,14 @@ None observed this session — every write verified post-write; working tree cle
 
 ## Exit Criteria
 All tickets ✔ · coverage gates enforced and passing · architecture import-rule active (negative-proofed) · full suite + static build + budgets green · sprint report filed. Ready for `v0.2.0` tag on merge.
+
+---
+
+## Post-Merge Verification (2026-08-24, maintainer-confirmed)
+
+| Item | Status |
+| :--- | :--- |
+| Squash-merged to `main` (`86ec025`) · tag `v0.2.0` pushed | ✔ |
+| Sprint branches retired (`sprint/02…`, `sprint/01…`, `chore/ci-node24…`) | ✔ |
+| Carry-over notes issued | ✔ S04-T04 child-blocker flow · S03-T01 Stub retirement · S03 Quick-Launch budget watch · PRD FR-CAT-04 clause (A12) |
+| Vercel redeploy | Expected: zero visible change (domain layer) |
