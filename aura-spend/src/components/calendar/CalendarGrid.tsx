@@ -12,7 +12,7 @@ import { formatCents } from "@/utils/money";
 import {
   buildHeatBands,
   effectiveDailyCapCents,
-  heatBandClass,
+  HEAT_BAND_CLASS,
 } from "@/utils/heatBands";
 import { useAppStore } from "@/stores/useAppStore";
 import { DayCell } from "./DayCell";
@@ -106,7 +106,7 @@ export function CalendarGrid({ yearMonth, todayIso }: CalendarGridProps) {
                 }
                 heatClassName={
                   cell.inMonth && total !== undefined && total > 0
-                    ? heatBandClass(total, dailyCap)
+                    ? HEAT_BAND_CLASS[heatBands[cell.isoDate] ?? "neutral"]
                     : "heat-neutral"
                 }
                 onSelect={handleSelect}
