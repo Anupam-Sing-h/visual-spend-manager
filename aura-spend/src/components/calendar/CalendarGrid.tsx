@@ -1,0 +1,83 @@
+"use client";
+
+import { useCallback, useMemo } from "react";
+import { buildCalendarMatrix, currentIsoDate } from "@/hooks/useCalendarMatrix";
+import { useLiveDailySpend, useLiveSettings } from "@/services/storage/live";
+import { formatCents } from "@/utils/money";
+import { useAppStore } from "@/stores/useAppStore";
+import { DayCell } from "./DayCell";
+
+const WEEKDAY_LABELS = ["M", "T", "W", "T", "F", "S", "S"] as const;
+
+interface CalendarGridProps {
+  yearMonth: string;
+  /** Test/dev clock override; production captures the real today once. */
+  todayIso?: string;
+}
+
+/**
+ * Monday-start month matrix (PRD FR-CAL-01/02 · stitch screen 1).
+ *
+ * Data flows exclusively through the live seam (I10/I11): the matrix is a
+ * render-stable memo and daily totals arrive as one map per month — so a
+ * transaction write repaints exactly the affected cells without rebuilding
+ * the grid identity. All figures are integer-cent derived (I01) rendered
+ * through Intl with tabular numerals (I16).
+ */
+export function CalendarGrid({ yearMonth, todayIso }: CalendarGridProps) {
+  const matrix = useMemo(
+    () => buildCalendarMatrix(yearMonth, todayIso ?? currentIsoDate()),
+    [yearMonth, todayIso]
+  );
+
+  const dailySpend = useLiveDailySpend(yearMonth);
+  const settings = useLiveSettings();
+  const openDayDetail = useAppStore((s) => s.openDayDetail);
+
+  const handleSelect = useCallback(
+    (isoDate: string) => openDayDetail(isoDate),
+    [openDayDetail]
+  );
+
+  return (
+    <section
+      aria-label={`Calendar for ${yearMonth}`}
+      data-testid="calendar-grid"
+      className="rounded-card border border-hairline bg-card p-3"
+    >
+      <div className="mb-2 grid grid-cols-7 gap-1" aria-hidden="true">
+        {WEEKDAY_LABELS.map((label, index) => (
+          <div
+            key={index}
+            className="text-center text-label font-semibold uppercase text-text-secondary"
+          >
+            {label}
+          </div>
+        ))}
+      </div>
+
+      <div className="grid grid-cols-7 gap-1">
+        {matrix.flatMap((week) =>
+          week.map((cell) => {
+            const total = dailySpend?.[cell.isoDate];
+            return (
+              <DayCell
+                key={cell.isoDate}
+                isoDate={cell.isoDate}
+                dayNumber={Number(cell.isoDate.slice(8, 10))}
+                inMonth={cell.inMonth}
+                isToday={cell.isToday}
+                totalLabel={
+                  total === undefined || total === 0
+                    ? null
+                    : formatCents(total, settings?.currencyCode ?? "USD")
+                }
+                onSelect={handleSelect}
+              />
+            );
+          })
+        )}
+      </div>
+    </section>
+  );
+}
