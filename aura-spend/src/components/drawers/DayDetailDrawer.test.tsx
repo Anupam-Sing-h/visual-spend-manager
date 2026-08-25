@@ -93,7 +93,6 @@ describe("DayDetailDrawer (S03-T06)", () => {
 
     const rows = screen.getAllByTestId("day-detail-row");
     expect(rows).toHaveLength(3);
-    const cents = [650, 1800, 11800];
     let rendered = "";
     for (const row of rows) rendered += row.textContent;
     // Every row amount appears; the sum equals the pill by construction
