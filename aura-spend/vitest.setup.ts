@@ -38,3 +38,16 @@ if (typeof window !== "undefined" && typeof window.ResizeObserver !== "function"
   }
   window.ResizeObserver = ResizeObserverStub;
 }
+
+// jsdom lacks Pointer Capture; vaul's drag-handle pointer handlers need it.
+if (
+  typeof window !== "undefined" &&
+  typeof Element.prototype.setPointerCapture !== "function"
+) {
+  Element.prototype.setPointerCapture = function setPointerCapture(): void {};
+  Element.prototype.releasePointerCapture =
+    function releasePointerCapture(): void {};
+  Element.prototype.hasPointerCapture = function hasPointerCapture(): boolean {
+    return false;
+  };
+}

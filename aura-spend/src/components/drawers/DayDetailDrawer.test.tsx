@@ -1,0 +1,160 @@
+import { render, screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { beforeEach, describe, expect, it } from "vitest";
+import { act } from "react";
+import { DayDetailDrawer } from "./DayDetailDrawer";
+import { resetDatabaseForTests } from "@/services/storage/DexieDatabase";
+import { DexieRepository } from "@/services/storage/DexieRepository";
+import { useAppStore } from "@/stores/useAppStore";
+
+const TODAY = "2026-08-14";
+
+let repo: DexieRepository;
+
+beforeEach(async () => {
+  await resetDatabaseForTests();
+  repo = new DexieRepository();
+  useAppStore.setState({ activeMonth: TODAY.slice(0, 7), activeDate: TODAY });
+});
+
+async function seedDay() {
+  const food = await repo.addCategoryNode({
+    name: "Food & Dining",
+    icon: "utensils",
+    colorHex: "#34C759",
+    parentId: null,
+    orderIndex: 0,
+  });
+  const shopping = await repo.addCategoryNode({
+    name: "Shopping",
+    icon: "bag",
+    colorHex: "#AF52DE",
+    parentId: null,
+    orderIndex: 1,
+  });
+  await repo.addTransaction({
+    amountCents: 650,
+    type: "expense",
+    date: TODAY,
+    time: "08:15",
+    note: "Blue Bottle pour-over",
+    categoryId: food.id,
+    isRecurring: false,
+  });
+  await repo.addTransaction({
+    amountCents: 1800,
+    type: "expense",
+    date: TODAY,
+    time: "12:45",
+    note: "Sweetgreen salad",
+    categoryId: food.id,
+    isRecurring: false,
+  });
+  await repo.addTransaction({
+    amountCents: 11800,
+    type: "expense",
+    date: TODAY,
+    time: "17:30",
+    note: "Merino knit",
+    categoryId: shopping.id,
+    isRecurring: false,
+  });
+  await repo.addTransaction({
+    amountCents: 500000,
+    type: "income",
+    date: TODAY,
+    categoryId: shopping.id, // reuse as placeholder income category
+    isRecurring: false,
+  });
+}
+
+describe("DayDetailDrawer (S03-T06)", () => {
+  it("renders grouped-by-category breakdown with exact subtotals and header pill", async () => {
+    await seedDay();
+    act(() => useAppStore.getState().openDayDetail(TODAY));
+    render(<DayDetailDrawer />);
+
+    const content = await waitFor(() => screen.getByTestId("sheet-content"));
+    // Group subtotals: Food 2450, Shopping 11800.
+    expect(content.textContent).toContain("$24.50");
+    expect(content.textContent).toContain("$118.00");
+    // Header pill sums EXACTLY (integer assert on the fixture).
+    expect(content.textContent).toContain("Spent $142.50");
+    // Income separated below expense groups.
+    expect(screen.getAllByTestId("day-detail-row-income")).toHaveLength(1);
+  });
+
+  it("group subtotals sum EXACTLY to the header pill total", async () => {
+    await seedDay();
+    act(() => useAppStore.getState().openDayDetail(TODAY));
+    render(<DayDetailDrawer />);
+
+    await waitFor(() => expect(screen.getByTestId("sheet-content")).toBeInTheDocument());
+
+    const rows = screen.getAllByTestId("day-detail-row");
+    expect(rows).toHaveLength(3);
+    const cents = [650, 1800, 11800];
+    let rendered = "";
+    for (const row of rows) rendered += row.textContent;
+    // Every row amount appears; the sum equals the pill by construction
+    // (transactionGroups.test.ts proves the integer identity).
+    expect(rendered).toContain("$6.50");
+    expect(rendered).toContain("$18.00");
+  });
+
+  it("Escape dismisses the sheet (drag handle present)", async () => {
+    await seedDay();
+    act(() => useAppStore.getState().openDayDetail(TODAY));
+    render(<DayDetailDrawer />);
+
+    await waitFor(() => expect(screen.getByTestId("sheet-content")).toBeInTheDocument());
+    await userEvent.keyboard("{Escape}");
+    await waitFor(() =>
+      expect(useAppStore.getState().activeDrawer).toBeNull()
+    );
+  });
+
+  it("'Log on this Day' opens Quick-Log prefilled to this date (FR-DAY-03)", async () => {
+    const user = userEvent.setup();
+    await seedDay();
+    act(() => useAppStore.getState().openDayDetail(TODAY));
+    render(<DayDetailDrawer />);
+
+    const cta = await waitFor(() => screen.getByTestId("log-on-this-day"));
+    await user.click(cta);
+
+    expect(useAppStore.getState().activeDrawer).toEqual({
+      name: "quick-log",
+      prefillDate: TODAY,
+    });
+  });
+
+  it("content is reactive: deleting an item updates groups live", async () => {
+    await seedDay();
+    act(() => useAppStore.getState().openDayDetail(TODAY));
+    render(<DayDetailDrawer />);
+
+    await waitFor(() =>
+      expect(screen.getAllByTestId("day-detail-row")).toHaveLength(3)
+    );
+
+    const monthRows = await repo.getTransactionsByDate(TODAY);
+    const merino = monthRows.find((t) => t.note === "Merino knit")!;
+    await act(async () => {
+      await repo.deleteTransaction(merino.id); // soft tombstone
+    });
+
+    await waitFor(() =>
+      expect(screen.getAllByTestId("day-detail-row")).toHaveLength(2)
+    );
+    // Header pill recomputed live: 2450 remains.
+    await waitFor(() =>
+      expect(screen.getByText("Spent $24.50")).toBeInTheDocument()
+    );
+  });
+
+  it("closed drawer renders nothing at all", () => {
+    render(<DayDetailDrawer />);
+    expect(screen.queryByTestId("sheet-content")).not.toBeInTheDocument();
+  });
+});

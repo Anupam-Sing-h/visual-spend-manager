@@ -27,7 +27,10 @@ export function useLiveTransactionsByDate(
   dateStr: string
 ): Transaction[] | undefined {
   return useLiveQuery(
-    () => fetchTransactionsByDate(getDatabase(), dateStr),
+    () =>
+      // Empty key = "not mounted yet" (closed drawers keep hooks alive per
+      // React's rules-of-hooks); an empty slice beats a validation throw.
+      dateStr === "" ? Promise.resolve([]) : fetchTransactionsByDate(getDatabase(), dateStr),
     [dateStr]
   );
 }
@@ -36,7 +39,10 @@ export function useLiveTransactionsByMonth(
   yearMonth: string
 ): Transaction[] | undefined {
   return useLiveQuery(
-    () => fetchTransactionsByMonth(getDatabase(), yearMonth),
+    () =>
+      yearMonth === ""
+        ? Promise.resolve([])
+        : fetchTransactionsByMonth(getDatabase(), yearMonth),
     [yearMonth]
   );
 }
