@@ -76,6 +76,21 @@ describe("groupTransactionsByCategory (S03-T06 shared util)", () => {
     expect(result.incomeGroups[0].transactions[0].type).toBe("income");
   });
 
+  it("subtotal ties break alphabetically by category name", () => {
+    const beta = cat("cat-b", "Beta");
+    const alpha = cat("cat-a", "Alpha");
+    const result = groupTransactionsByCategory(
+      [
+        tx({ amountCents: 500, categoryId: beta.id }),
+        tx({ amountCents: 500, categoryId: alpha.id }),
+      ],
+      [beta, alpha]
+    );
+    // Equal subtotals → alphabetical fallback decides order.
+    expect(result.expenseGroups[0].category?.name).toBe("Alpha");
+    expect(result.expenseGroups[1].category?.name).toBe("Beta");
+  });
+
   it("unknown category ids degrade to a null-category group, not a crash", () => {
     const result = groupTransactionsByCategory([tx({ categoryId: "ghost" })], []);
     expect(result.expenseGroups[0].category).toBeNull();

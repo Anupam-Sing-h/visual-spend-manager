@@ -10,7 +10,7 @@ import {
 } from "./StorageProvider";
 
 function SeamProbe() {
-  const repo = useRepository();
+  const getRepository = useRepository();
   const [currency, setCurrency] = useState("unset");
 
   return (
@@ -19,7 +19,9 @@ function SeamProbe() {
       <button
         type="button"
         onClick={() => {
-          repo.getSettings().then((s) => setCurrency(s.currencyCode));
+          void getRepository().then((repo) =>
+            repo.getSettings().then((settings) => setCurrency(settings.currencyCode))
+          );
         }}
       >
         read

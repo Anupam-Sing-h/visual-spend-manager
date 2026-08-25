@@ -46,7 +46,7 @@ export function BillDetailDrawer() {
   void bills;
   const categories = useLiveCategories();
   const settings = useLiveSettings();
-  const repository = useRepository();
+  const getRepository = useRepository();
   const closeDrawer = useAppStore((s) => s.closeDrawer);
 
   const [confirmDelete, setConfirmDelete] = useState(false);
@@ -71,6 +71,7 @@ export function BillDetailDrawer() {
     if (billId === null || busy) return;
     setBusy(true);
     try {
+      const repository = await getRepository();
       await repository.markBillPaid(billId);
       closeDrawer();
     } finally {
@@ -82,6 +83,7 @@ export function BillDetailDrawer() {
     if (billId === null || busy) return;
     setBusy(true);
     try {
+      const repository = await getRepository();
       await repository.skipBillOccurrence(billId);
       closeDrawer();
     } finally {
@@ -91,11 +93,13 @@ export function BillDetailDrawer() {
 
   async function handleToggleAutoLog(next: boolean): Promise<void> {
     if (billId === null || bill === null || bill === undefined) return;
+    const repository = await getRepository();
     await repository.updateBill(billId, { autoLog: next });
   }
 
-  function handleDelete(): void {
+  async function handleDelete(): Promise<void> {
     if (billId === null) return;
+    const repository = await getRepository();
     void repository.deleteBill(billId);
     closeDrawer();
   }

@@ -43,7 +43,7 @@ export function TransactionEditSheet() {
       : null;
 
   const transaction = useLiveTransactionById(transactionId);
-  const repository = useRepository();
+  const getRepository = useRepository();
   const closeDrawer = useAppStore((s) => s.closeDrawer);
 
   const [display, setDisplay] = useState("0");
@@ -99,6 +99,7 @@ export function TransactionEditSheet() {
     if (cents === null || cents <= 0) return;
 
     closeDrawer();
+    const repository = await getRepository();
     await repository.updateTransaction(transactionId, {
       amountCents: cents,
       date: details.date,
@@ -113,9 +114,10 @@ export function TransactionEditSheet() {
     toast.success("Changes saved");
   }
 
-  function handleDelete(): void {
-    if (transactionId === null || transaction == null) return;
+  async function handleDelete(): Promise<void> {
+    if (transactionId === null || transaction === null || transaction === undefined) return;
     closeDrawer();
+    const repository = await getRepository();
     deleteWithUndo(repository, transaction, { toast });
   }
 

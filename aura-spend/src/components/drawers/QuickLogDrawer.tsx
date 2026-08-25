@@ -66,7 +66,7 @@ export function QuickLogDrawer() {
   const chips = useLiveLeafShortcuts(6);
   const categoryTree = useLiveCategoryTree();
   const settings = useLiveSettings();
-  const repository = useRepository();
+  const getRepository = useRepository();
   const haptics = useHapticFeedback();
   const activeDate = useAppStore((s) => s.activeDate);
   const closeDrawer = useAppStore((s) => s.closeDrawer);
@@ -128,6 +128,7 @@ export function QuickLogDrawer() {
     // Optimistic close + feedback NOW; write continues in the background.
     closeDrawer();
     haptics.commit();
+    const repository = await getRepository();
     const saved = await repository.addTransaction({
       amountCents: cents,
       type: "expense",
