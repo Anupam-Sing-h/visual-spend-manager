@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import { ThemeProvider } from "@/components/providers/ThemeProvider";
 import { PWAProvider } from "@/components/providers/PWAProvider";
 import { StorageProvider } from "@/components/providers/StorageProvider";
+import { AppToaster } from "@/components/providers/AppToaster";
 import {
   DEFAULT_THEME,
   THEMES,
@@ -49,7 +50,10 @@ export default function RootLayout({
         <script dangerouslySetInnerHTML={{ __html: THEME_BOOTSTRAP }} />
         <ThemeProvider>
           <PWAProvider>
-            <StorageProvider>{children}</StorageProvider>
+            <StorageProvider>
+              {children}
+              <AppToaster />
+            </StorageProvider>
           </PWAProvider>
         </ThemeProvider>
       </body>

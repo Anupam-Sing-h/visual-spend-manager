@@ -95,6 +95,18 @@ export function useLiveCategories(): CategoryNode[] | undefined {
   return useLiveQuery(() => fetchActiveCategories(getDatabase()), []);
 }
 
+/** Single live transaction (edit sheet). Null after load = not found. */
+export function useLiveTransactionById(
+  id: string | null
+): Transaction | null | undefined {
+  return useLiveQuery(async () => {
+    if (id === null) return null;
+    const row = await getDatabase().transactions.get(id);
+    if (row === undefined || row.isDeleted) return null;
+    return row;
+  }, [id]);
+}
+
 /** `undefined` while loading OR before first seeding; never a bare null. */
 export function useLiveSettings(): AppSettingsRecord | undefined {
   return useLiveQuery(async () => {

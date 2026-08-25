@@ -15,6 +15,12 @@ import { useAppStore } from "@/stores/useAppStore";
 const DayDetailDrawer = dynamic(() =>
   import("./DayDetailDrawer").then((m) => m.DayDetailDrawer)
 );
+const QuickLogDrawer = dynamic(() =>
+  import("./QuickLogDrawer").then((m) => m.QuickLogDrawer)
+);
+const TransactionEditSheet = dynamic(() =>
+  import("./TransactionEditSheet").then((m) => m.TransactionEditSheet)
+);
 
 export function CalendarDrawers() {
   const activeDrawer = useAppStore((s) => s.activeDrawer);
@@ -45,5 +51,11 @@ export function CalendarDrawers() {
     }
   }, [activeDrawer]);
 
-  return <DayDetailDrawer />;
+  return (
+    <>
+      <DayDetailDrawer />
+      <QuickLogDrawer />
+      <TransactionEditSheet />
+    </>
+  );
 }
