@@ -1,6 +1,6 @@
 # Sprint 03 — Calendar Hub, Heatmap & 2-Tap Quick-Log
 
-**Status:** ☐ not-started  
+**Status:** ✔ complete (see `reports/SPRINT_03_REPORT.md`)  
 **Phase:** 1 · **Depends on:** Sprint 02 complete · **Tickets:** 13 · **Screens:** 1–6
 
 **Session context to load:** master protocol · `@alpha/PRD.md` (§6.1, §7.1–7.5) · `@alpha/TECH_STACK.md` (§8.4 scorer, §11 tree, §13 haptics ladder) · `@design/UI_DESIGN_SPEC.md`  
@@ -35,19 +35,19 @@ Turn the calendar into the product: a month grid that reads financial velocity a
 ## Ticket Tracker
 | ID | Ticket | Status |
 | :--- | :--- | :--- |
-| S03-T01 | App store wiring & persisted view state | ☐ |
-| S03-T02 | CalendarGrid + DayCell rendering | ☐ |
-| S03-T03 | SpendingHeatmap tint engine | ☐ |
-| S03-T04 | Month navigation header + KPI card | ☐ |
-| S03-T05 | Week Strip view + mode toggle | ☐ |
-| S03-T06 | Day Detail sheet | ☐ |
-| S03-T07 | NumpadKeypad + capability-detected haptics hook | ☐ |
-| S03-T08 | QuickLogDrawer — the 2-tap core path | ☐ |
-| S03-T09 | Category grid fallback picker (breadcrumb ≤ depth 2) | ☐ |
-| S03-T10 | Expense Details step + receipt attach | ☐ |
-| S03-T11 | Edit / delete with undo toast | ☐ |
-| S03-T12 | Bill definitions store (schema v2 evolution) | ☐ |
-| S03-T13 | Bill projection dots, overdue marks & Bill Detail sheet | ☐ |
+| S03-T01 | App store wiring & persisted view state | ✔ |
+| S03-T02 | CalendarGrid + DayCell rendering | ✔ |
+| S03-T03 | SpendingHeatmap tint engine | ✔ |
+| S03-T04 | Month navigation header + KPI card | ✔ |
+| S03-T05 | Week Strip view + mode toggle | ✔ |
+| S03-T06 | Day Detail sheet | ✔ |
+| S03-T07 | NumpadKeypad + capability-detected haptics hook | ✔ |
+| S03-T08 | QuickLogDrawer — the 2-tap core path | ✔ |
+| S03-T09 | Category grid fallback picker (breadcrumb ≤ depth 2) | ✔ |
+| S03-T10 | Expense Details step + receipt attach | ✔ |
+| S03-T11 | Edit / delete with undo toast | ✔ |
+| S03-T12 | Bill definitions store (schema v2 evolution) | ✔ |
+| S03-T13 | Bill projection dots, overdue marks & Bill Detail sheet | ✔ |
 
 ---
 

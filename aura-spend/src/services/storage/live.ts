@@ -1,9 +1,11 @@
 import { useLiveQuery } from "dexie-react-hooks";
 import type {
   AppSettingsRecord,
+  BillDefinition,
   CategoryNode,
   CategoryTreeItem,
   Cents,
+  MonthlyBudgetConfig,
   Transaction,
 } from "@/types/models";
 import { getDatabase } from "./DexieDatabase";
@@ -26,7 +28,10 @@ export function useLiveTransactionsByDate(
   dateStr: string
 ): Transaction[] | undefined {
   return useLiveQuery(
-    () => fetchTransactionsByDate(getDatabase(), dateStr),
+    () =>
+      // Empty key = "not mounted yet" (closed drawers keep hooks alive per
+      // React's rules-of-hooks); an empty slice beats a validation throw.
+      dateStr === "" ? Promise.resolve([]) : fetchTransactionsByDate(getDatabase(), dateStr),
     [dateStr]
   );
 }
@@ -35,7 +40,10 @@ export function useLiveTransactionsByMonth(
   yearMonth: string
 ): Transaction[] | undefined {
   return useLiveQuery(
-    () => fetchTransactionsByMonth(getDatabase(), yearMonth),
+    () =>
+      yearMonth === ""
+        ? Promise.resolve([])
+        : fetchTransactionsByMonth(getDatabase(), yearMonth),
     [yearMonth]
   );
 }
@@ -68,6 +76,61 @@ export function useLiveDailySpend(
     () => summarizeDailySpend(getDatabase(), yearMonth),
     [yearMonth]
   );
+}
+
+/** Single-row-per-month budget read (heatmap/KPI calibration source). */
+export function useLiveBudgetForMonth(
+  yearMonth: string
+): MonthlyBudgetConfig | undefined {
+  return useLiveQuery(async () => {
+    const rows = await getDatabase()
+      .budgets.where("monthYear")
+      .equals(yearMonth)
+      .toArray();
+    return rows.find((b) => !b.isDeleted);
+  }, [yearMonth]);
+}
+
+/** Flat live category pool (badge lookups, pickers). Archived included. */
+export function useLiveCategories(): CategoryNode[] | undefined {
+  return useLiveQuery(() => fetchActiveCategories(getDatabase()), []);
+}
+
+/** Single live transaction (edit sheet). Null after load = not found. */
+export function useLiveTransactionById(
+  id: string | null
+): Transaction | null | undefined {
+  return useLiveQuery(async () => {
+    if (id === null) return null;
+    const row = await getDatabase().transactions.get(id);
+    if (row === undefined || row.isDeleted) return null;
+    return row;
+  }, [id]);
+}
+
+/**
+ * Active bill definitions in due-date order (S03-T13 projection input).
+ * Tombstoned and deactivated definitions drop out reactively.
+ */
+export function useLiveActiveBills(): BillDefinition[] | undefined {
+  return useLiveQuery(async () => {
+    const rows = await getDatabase().bills.toArray();
+    return rows
+      .filter((b) => !b.isDeleted && b.isActive)
+      .sort((a, b) => a.nextDueDate.localeCompare(b.nextDueDate));
+  }, []);
+}
+
+/** Single live bill definition (Bill Detail sheet). */
+export function useLiveBillById(
+  id: string | null
+): BillDefinition | null | undefined {
+  return useLiveQuery(async () => {
+    if (id === null) return null;
+    const row = await getDatabase().bills.get(id);
+    if (row === undefined || row.isDeleted) return null;
+    return row;
+  }, [id]);
 }
 
 /** `undefined` while loading OR before first seeding; never a bare null. */

@@ -1,28 +1,130 @@
 import { create } from "zustand";
+import {
+  isCalendarViewMode,
+  isValidIsoDate,
+  isValidYearMonth,
+  readViewPrefs,
+  writeViewPrefs,
+  type CalendarViewMode,
+} from "@/lib/view-prefs";
 
-export type DrawerName = "quick-log" | "day-detail" | null;
+export type { CalendarViewMode } from "@/lib/view-prefs";
+
+/**
+ * Drawer payloads travel with the open action so the store never accumulates
+ * per-drawer bookkeeping fields. Entity data (transactions/categories) is
+ * FORBIDDEN here — drawers re-read live state from the storage seam.
+ */
+export type ActiveDrawer =
+  | { name: "quick-log"; prefillDate?: string }
+  | { name: "day-detail"; date: string }
+  | { name: "bill-detail"; billId: string }
+  | { name: "edit-transaction"; transactionId: string }
+  | null;
 
 interface AppStoreState {
-  /** Selected calendar date, YYYY-MM-DD. Null until a client sets it. */
+  /** Visible month key YYYY-MM. Null until client hydration seeds it. */
+  activeMonth: string | null;
+  /** Selected day YYYY-MM-DD (grid tap target; week view selection). */
   activeDate: string | null;
-  drawer: DrawerName;
+  /** Persisted across reloads (FR-CAL-06) via localStorage view prefs. */
+  viewMode: CalendarViewMode;
+  activeDrawer: ActiveDrawer;
   subtreeFilterId: string | null;
+
+  setActiveMonth: (month: string) => void;
   setActiveDate: (date: string) => void;
-  openDrawer: (drawer: Exclude<DrawerName, null>) => void;
+  setViewMode: (mode: CalendarViewMode) => void;
+  openQuickLog: (prefillDate?: string) => void;
+  openDayDetail: (date: string) => void;
+  openBillDetail: (billId: string) => void;
+  openTransactionEditor: (transactionId: string) => void;
   closeDrawer: () => void;
   setSubtreeFilter: (categoryId: string | null) => void;
 }
 
 /**
- * Ephemeral UI state (ADR-04). Fine-grained selectors only — never store
- * entity lists here; entity data flows through the repository/live seam.
+ * Ephemeral UI state (ADR-04 · invariant I14). Fine-grained selectors only;
+ * entity lists NEVER enter this store — data flows through the repository /
+ * live seam (I10/I11). Guarded by the source-scan regression test in
+ * useAppStore.test.tsx.
  */
-export const useAppStore = create<AppStoreState>()((set) => ({
+export const useAppStore = create<AppStoreState>()((set, get) => ({
+  activeMonth: null,
   activeDate: null,
-  drawer: null,
+  viewMode: "month",
+  activeDrawer: null,
   subtreeFilterId: null,
-  setActiveDate: (date) => set({ activeDate: date }),
-  openDrawer: (drawer) => set({ drawer }),
-  closeDrawer: () => set({ drawer: null }),
+
+  setActiveMonth: (month) => {
+    if (!isValidYearMonth(month)) return;
+    set({ activeMonth: month });
+    persistViewPrefs(get());
+  },
+
+  setActiveDate: (date) => {
+    if (!isValidIsoDate(date)) return;
+    // Selecting a date always realigns the visible month to it so the two
+    // coordinates can never disagree after a week-strip or deep-link jump.
+    set({ activeDate: date, activeMonth: date.slice(0, 7) });
+    persistViewPrefs(get());
+  },
+
+  setViewMode: (mode) => {
+    set({ viewMode: mode });
+    persistViewPrefs(get());
+  },
+
+  openQuickLog: (prefillDate) =>
+    set(
+      prefillDate
+        ? { activeDrawer: { name: "quick-log", prefillDate } }
+        : { activeDrawer: { name: "quick-log" } }
+    ),
+
+  openDayDetail: (date) =>
+    set({ activeDrawer: { name: "day-detail", date }, activeDate: date }),
+
+  openBillDetail: (billId) =>
+    set({ activeDrawer: { name: "bill-detail", billId } }),
+
+  openTransactionEditor: (transactionId) =>
+    set({ activeDrawer: { name: "edit-transaction", transactionId } }),
+
+  closeDrawer: () => set({ activeDrawer: null }),
   setSubtreeFilter: (subtreeFilterId) => set({ subtreeFilterId }),
 }));
+
+function persistViewPrefs(state: AppStoreState): void {
+  writeViewPrefs({
+    activeMonth: state.activeMonth,
+    activeDate: state.activeDate,
+    viewMode: state.viewMode,
+  });
+}
+
+/**
+ * Client hydration entry (call once after mount): restores the last viewed
+ * month/mode and derives a sane selected date (FR-CAL-06 persistence).
+ * Never runs during prerender (I06).
+ */
+export function hydrateViewPrefs(todayIso: string): void {
+  const prefs = readViewPrefs();
+
+  const storedDate =
+    typeof prefs.activeDate === "string" && isValidIsoDate(prefs.activeDate)
+      ? prefs.activeDate
+      : null;
+  // Writes always persist month+date as one consistent pair; a valid pair
+  // restores verbatim, anything else falls back to today.
+  const date = storedDate ?? todayIso;
+  const storedMonth =
+    typeof prefs.activeMonth === "string" && isValidYearMonth(prefs.activeMonth)
+      ? prefs.activeMonth
+      : null;
+  const month =
+    storedDate !== null ? date.slice(0, 7) : (storedMonth ?? todayIso.slice(0, 7));
+  const viewMode = isCalendarViewMode(prefs.viewMode) ? prefs.viewMode : "month";
+
+  useAppStore.setState({ activeMonth: month, activeDate: date, viewMode });
+}

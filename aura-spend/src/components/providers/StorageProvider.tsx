@@ -2,16 +2,31 @@
 
 import { createContext, useContext, useRef } from "react";
 import type { IExpenseRepository } from "@/services/storage/IExpenseRepository";
-import { StubRepository } from "@/services/storage/StubRepository";
-
-const StorageContext = createContext<IExpenseRepository | null>(null);
 
 /**
- * Single swap point for the storage engine (I10). Sprint 02 replaces the
- * stub with `DexieRepository` here; no component changes required.
+ * Lazily-resolved repository handle (I10 + I21 · S03 budget recovery).
+ *
+ * Construction MUST NOT happen during prerender (I06): DexieRepository opens
+ * IndexedDB, which exists only in the browser. Beyond the I06 guard, the
+ * engine MODULE itself is dynamically imported on first use so `dexie`,
+ * `valibot` and the repository implementation never enter any route's
+ * INITIAL JavaScript graph — the calendar route's §18 budget depends on it
+ * (evidence: S03 bundle-analyzer snapshot in the sprint report). Every
+ * consumer resolves the handle inside async flows; nothing blocks paint.
  */
-export function createStorageAdapter(): IExpenseRepository {
-  return new StubRepository();
+export type RepositoryHandle = () => Promise<IExpenseRepository>;
+
+const StorageContext = createContext<RepositoryHandle | null>(null);
+
+/**
+ * Single seam for the storage engine (I10). The Sprint-01 StubRepository was
+ * retired here in S03-T01: the app boots on real IndexedDB (Dexie) from this
+ * line onward. Tests inject interface-typed doubles via the `repository` prop.
+ */
+export function createStorageAdapter(): Promise<IExpenseRepository> {
+  return import("@/services/storage/DexieRepository").then(
+    (module) => new module.DexieRepository()
+  );
 }
 
 interface StorageProviderProps {
@@ -21,18 +36,30 @@ interface StorageProviderProps {
 }
 
 export function StorageProvider({ children, repository }: StorageProviderProps) {
-  const repoRef = useRef<IExpenseRepository | null>(null);
-  if (!repoRef.current) {
-    repoRef.current = repository ?? createStorageAdapter();
+  const repoPromiseRef = useRef<Promise<IExpenseRepository> | null>(null);
+
+  function getRepository(): Promise<IExpenseRepository> {
+    if (!repoPromiseRef.current) {
+      repoPromiseRef.current =
+        repository !== undefined
+          ? Promise.resolve(repository)
+          : createStorageAdapter();
+    }
+    return repoPromiseRef.current;
   }
 
-  return <StorageContext value={repoRef.current}>{children}</StorageContext>;
+  return <StorageContext value={getRepository}>{children}</StorageContext>;
 }
 
-export function useRepository(): IExpenseRepository {
-  const repo = useContext(StorageContext);
-  if (!repo) {
+/**
+ * Returns the lazily-resolved repository HANDLE. Call sites invoke it inside
+ * async flows (`await getRepository()`) — nothing may touch IndexedDB during
+ * render anyway (I06/I20: writes never block UI).
+ */
+export function useRepository(): RepositoryHandle {
+  const getRepository = useContext(StorageContext);
+  if (!getRepository) {
     throw new Error("useRepository must be used within <StorageProvider>");
   }
-  return repo;
+  return getRepository;
 }

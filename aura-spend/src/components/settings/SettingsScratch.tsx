@@ -9,22 +9,24 @@ import { useRepository } from "@/components/providers/StorageProvider";
  * components depend on the interface, not an implementation.
  */
 export function SettingsScratch() {
-  const repo = useRepository();
+  const getRepository = useRepository();
   const [currency, setCurrency] = useState<string | null>(null);
   const [theme, setTheme] = useState<string | null>(null);
 
   useEffect(() => {
     let cancelled = false;
-    repo.getSettings().then((settings) => {
-      if (!cancelled) {
-        setCurrency(settings.currencyCode);
-        setTheme(settings.theme);
-      }
-    });
+    void getRepository().then((repo) =>
+      repo.getSettings().then((settings) => {
+        if (!cancelled) {
+          setCurrency(settings.currencyCode);
+          setTheme(settings.theme);
+        }
+      })
+    );
     return () => {
       cancelled = true;
     };
-  }, [repo]);
+  }, [getRepository]);
 
   return (
     <div className="mt-stack-gap w-full max-w-sm rounded-card border border-hairline bg-card p-card-padding">

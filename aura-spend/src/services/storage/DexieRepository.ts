@@ -3,6 +3,7 @@ import type {
   AppSettings,
   AppSettingsRecord,
   BackupSnapshotData,
+  BillDefinition,
   CategoryNode,
   CategoryTreeItem,
   Cents,
@@ -14,11 +15,13 @@ import type {
 import {
   AppSettingsSchema,
   BackupSnapshotSchema,
+  BillDefinitionInputSchema,
   CategoryNodeSchema,
   IsoDateSchema,
   MonthYearSchema,
   MonthlyBudgetInputSchema,
   SchemaValidationError,
+  StoredBillDefinitionSchema,
   StoredCategoryNodeSchema,
   StoredTransactionSchema,
   TransactionInputSchema,
@@ -30,6 +33,7 @@ import type { IExpenseRepository } from "./IExpenseRepository";
 import type { AuraSpendDatabase } from "./DexieDatabase";
 import { getDatabase } from "./DexieDatabase";
 import { computeLeafShortcuts } from "@/utils/leafShortcuts";
+import { advanceOccurrence } from "@/utils/billProjection";
 
 type EntityBase =
   | "id"
@@ -671,6 +675,181 @@ export class DexieRepository implements IExpenseRepository {
   async getDailySpendSummary(yearMonth: string): Promise<Record<string, Cents>> {
     validateWith("monthYear", MonthYearSchema, yearMonth);
     return summarizeDailySpend(this.db, yearMonth);
+  }
+
+  // --- Recurring bills (S03-T12 · schema v2) --------------------------------
+
+  /** Live definitions in nextDueDate order — the projection engine's input. */
+  async getAllBills(): Promise<BillDefinition[]> {
+    const rows = await this.db.bills.toArray();
+    return rows
+      .filter((b) => !b.isDeleted)
+      .sort(
+        (a, b) =>
+          a.nextDueDate.localeCompare(b.nextDueDate) ||
+          a.createdAt.localeCompare(b.createdAt)
+      );
+  }
+
+  async addBill(bill: Omit<BillDefinition, EntityBase>): Promise<BillDefinition> {
+    const input = validateWith("bill", BillDefinitionInputSchema, bill);
+    const record: BillDefinition = {
+      ...input,
+      id: crypto.randomUUID(),
+      createdAt: nowIso(),
+      updatedAt: nowIso(),
+      isDeleted: false,
+      syncStatus: "local_only",
+      version: 1,
+    };
+    await this.db.bills.add(record);
+    return { ...record };
+  }
+
+  async updateBill(
+    id: UUID,
+    updates: Partial<BillDefinition>
+  ): Promise<BillDefinition> {
+    return await this.db.transaction("rw", this.db.bills, async () => {
+      const current = await this.db.bills.get(id);
+      if (!current || current.isDeleted) {
+        throw new RecordNotFoundError("bill", id);
+      }
+      const merged: BillDefinition = { ...current, ...updates, id };
+      const check = v.safeParse(StoredBillDefinitionSchema, merged);
+      if (!check.success) {
+        throw new SchemaValidationError(
+          "bill update",
+          summarizeIssues(check.issues)
+        );
+      }
+      const next: BillDefinition = {
+        ...check.output,
+        updatedAt: nowIso(),
+        version: current.version + 1,
+      };
+      await this.db.bills.put(next);
+      return next;
+    });
+  }
+
+  /** Soft tombstone (sync history survives), mirroring deleteTransaction. */
+  async deleteBill(id: UUID): Promise<void> {
+    await this.db.transaction("rw", this.db.bills, async () => {
+      const current = await this.db.bills.get(id);
+      if (!current) return;
+      await this.db.bills.put({
+        ...current,
+        isDeleted: true,
+        updatedAt: nowIso(),
+        version: current.version + 1,
+      });
+    });
+  }
+
+  /**
+   * Mark Paid (FR-BILL-02): one atomic step — dated expense transaction ON
+   * the due date + nextDueDate advanced with month-end clamping. The
+   * generated transaction links back via `billId`.
+   */
+  async markBillPaid(
+    billId: UUID
+  ): Promise<{ bill: BillDefinition; transaction: Transaction }> {
+    return await this.db.transaction(
+      "rw",
+      [this.db.bills, this.db.transactions],
+      async (): Promise<{ bill: BillDefinition; transaction: Transaction }> => {
+        const bill = await this.db.bills.get(billId);
+        if (!bill || bill.isDeleted) {
+          throw new RecordNotFoundError("bill", billId);
+        }
+
+        const dueDate = bill.nextDueDate;
+        const record: Transaction = {
+          id: crypto.randomUUID(),
+          createdAt: nowIso(),
+          updatedAt: nowIso(),
+          isDeleted: false,
+          syncStatus: "local_only",
+          version: 1,
+          amountCents: bill.amountCents,
+          type: "expense",
+          date: dueDate,
+          time: undefined,
+          categoryId: bill.categoryId,
+          note: bill.title,
+          isRecurring: true,
+          recurringFrequency: bill.frequency,
+          billId,
+        };
+        await this.db.transactions.add(record);
+
+        const advanced = advanceOccurrence(
+          bill.nextDueDate,
+          bill.frequency,
+          Number(bill.nextDueDate.slice(8, 10))
+        );
+        const nextBill: BillDefinition = {
+          ...bill,
+          nextDueDate: advanced,
+          updatedAt: nowIso(),
+          version: bill.version + 1,
+        };
+        await this.db.bills.put(nextBill);
+
+        return { bill: nextBill, transaction: { ...record } };
+      }
+    );
+  }
+
+  /** Skip (FR-BILL-03): dismissal recorded by advancing — no transaction. */
+  async skipBillOccurrence(billId: UUID): Promise<BillDefinition> {
+    return await this.db.transaction("rw", this.db.bills, async () => {
+      const bill = await this.db.bills.get(billId);
+      if (!bill || bill.isDeleted) {
+        throw new RecordNotFoundError("bill", billId);
+      }
+      const next: BillDefinition = {
+        ...bill,
+        nextDueDate: advanceOccurrence(
+          bill.nextDueDate,
+          bill.frequency,
+          Number(bill.nextDueDate.slice(8, 10))
+        ),
+        updatedAt: nowIso(),
+        version: bill.version + 1,
+      };
+      await this.db.bills.put(next);
+      return next;
+    });
+  }
+
+  /**
+   * Auto-log catch-up (FR-BILL-02 opt-in): materializes EVERY past-due
+   * cycle for autoLog bills up to today, advancing as it goes. Iteration
+   * cap keeps a corrupted definition from writing unbounded rows.
+   */
+  async materializeAutoLogBills(todayIso: string): Promise<Transaction[]> {
+    validateWith("today", IsoDateSchema, todayIso);
+    const created: Transaction[] = [];
+    const bills = await this.getAllBills();
+
+    for (const bill of bills) {
+      if (!bill.autoLog) continue;
+      let guard = 0;
+      let cursor: BillDefinition | null =
+        bill.nextDueDate <= todayIso ? bill : null;
+
+      while (cursor !== null && guard < 60) {
+        const { transaction, bill: advanced } = await this.markBillPaid(
+          cursor.id
+        );
+        created.push(transaction);
+        cursor = advanced.nextDueDate <= todayIso ? advanced : null;
+        guard++;
+      }
+    }
+    return created;
   }
 
   // --- Receipt attachments --------------------------------------------------
