@@ -5,7 +5,16 @@
  */
 
 export type UUID = string;
-/** $24.50 is stored strictly as 2450 — integers only (I01). */
+/**
+ * $24.50 is stored strictly as 2450 — integers only (I01).
+ *
+ * FLOAT-CONTRACT NOTE (S02-T01): TypeScript's number type cannot express
+ * integer-only, so this is a RUNTIME contract, not a compile-time one.
+ * Enforcement lives in `utils/validation.ts` (`amountCents` schemas reject
+ * non-integers) and the parse doorway `utils/money.ts::parseAmountToCents`
+ * never applies float math to user input. Never persist a fractional value
+ * into a Cents field; convert only at display via `utils/money.ts`.
+ */
 export type Cents = number;
 
 export type SyncStatus = "local_only" | "pending_upload" | "synced" | "conflict";
@@ -73,6 +82,11 @@ export interface MonthlyBudgetConfig extends BaseEntity {
   paydayStartDay?: number; // 1..31, default 1
 }
 
+/**
+ * Theme primitives (S02-T01 consolidation): `models.ts` is the CANONICAL home
+ * per TECH §5's single-file mandate; `types/theme.ts` re-exports for the
+ * Sprint-01 theme engine consumers (decision recorded in the sprint report).
+ */
 export type ThemeMode =
   | "aurora-sage"
   | "twilight-slate"

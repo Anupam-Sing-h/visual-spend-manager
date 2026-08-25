@@ -1,0 +1,921 @@
+import * as v from "valibot";
+import type {
+  AppSettings,
+  AppSettingsRecord,
+  BackupSnapshotData,
+  CategoryNode,
+  CategoryTreeItem,
+  Cents,
+  MonthlyBudgetConfig,
+  ReceiptAttachment,
+  Transaction,
+  UUID,
+} from "@/types/models";
+import {
+  AppSettingsSchema,
+  BackupSnapshotSchema,
+  CategoryNodeSchema,
+  IsoDateSchema,
+  MonthYearSchema,
+  MonthlyBudgetInputSchema,
+  SchemaValidationError,
+  StoredCategoryNodeSchema,
+  StoredTransactionSchema,
+  TransactionInputSchema,
+  isAllowedReceiptMime,
+  summarizeIssues,
+  validateWith,
+} from "@/utils/validation";
+import type { IExpenseRepository } from "./IExpenseRepository";
+import type { AuraSpendDatabase } from "./DexieDatabase";
+import { getDatabase } from "./DexieDatabase";
+import { computeLeafShortcuts } from "@/utils/leafShortcuts";
+
+type EntityBase =
+  | "id"
+  | "createdAt"
+  | "updatedAt"
+  | "isDeleted"
+  | "syncStatus"
+  | "version";
+
+/** Receipt intake ceiling — PRD FR-LOG-04 (≤5 MB). */
+const MAX_RECEIPT_BYTES = 5 * 1024 * 1024;
+
+/** Fixed singleton row key (ADR-15). */
+const SETTINGS_ID = "app-settings" as const;
+
+/**
+ * Documented first-boot defaults (PRD FR-SET): aurora-sage theme, USD,
+ * haptics + auto-snapshot ON; reduce-transparency and privacy-shield OFF.
+ */
+const DEFAULT_APP_SETTINGS: AppSettings = {
+  theme: "aurora-sage",
+  accentColor: "emerald",
+  currencyCode: "USD",
+  autoSnapshotEnabled: true,
+  reduceTransparency: false,
+  hapticFeedbackEnabled: true,
+  privacyShieldEnabled: false,
+};
+
+/** Blob → base64 in 32 KiB chunks (transient — I13 exception only). */
+async function blobToBase64(blob: Blob): Promise<string> {
+  const bytes = new Uint8Array(await blob.arrayBuffer());
+  let binary = "";
+  const CHUNK = 0x8000;
+  for (let i = 0; i < bytes.length; i += CHUNK) {
+    binary += String.fromCharCode(...bytes.subarray(i, i + CHUNK));
+  }
+  return btoa(binary);
+}
+
+function base64ToBytes(base64: string): Uint8Array {
+  const binary = atob(base64);
+  const bytes = new Uint8Array(binary.length);
+  for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+  return bytes;
+}
+
+// ---------------------------------------------------------------------------
+// Typed repository errors
+// ---------------------------------------------------------------------------
+
+export class RepositoryError extends Error {
+  override name: string = "RepositoryError";
+}
+
+/** Record missing from its table. (Not named NotFoundError: Dexie reserves it.) */
+export class RecordNotFoundError extends RepositoryError {
+  override name: string = "RecordNotFoundError";
+
+  constructor(entity: string, id: string) {
+    super(`${entity} ${id} not found`);
+  }
+}
+
+/** A reparent was attempted into the node's own subtree (PRD FR-CAT-02). */
+export class CategoryCycleError extends RepositoryError {
+  override name: string = "CategoryCycleError";
+}
+
+/** Name collision within the same parent scope (PRD FR-CAT-01). */
+export class DuplicateCategoryError extends RepositoryError {
+  override name: string = "DuplicateCategoryError";
+}
+
+/**
+ * Delete blocked while referencing records exist (PRD FR-CAT-04).
+ * `blockers` carries the count so guided-reassignment UX can render it.
+ */
+export class CategoryInUseError extends RepositoryError {
+  override name: string = "CategoryInUseError";
+  readonly blockers: number;
+
+  constructor(categoryId: UUID, blockers: number, kind: "transactions" | "child categories") {
+    super(
+      `category ${categoryId} is referenced by ${blockers} ${kind}; resolve them before deleting`
+    );
+    this.blockers = blockers;
+  }
+}
+
+/** Receipt media exceeds the 5 MB intake ceiling (PRD FR-LOG-04). */
+export class ReceiptTooLargeError extends RepositoryError {
+  override name: string = "ReceiptTooLargeError";
+
+  constructor(actualBytes: number) {
+    super(
+      `receipt is ${actualBytes} bytes; the intake ceiling is ${MAX_RECEIPT_BYTES} bytes (5 MB)`
+    );
+  }
+}
+
+/** Receipt media outside the jpeg/png/webp/heic whitelist (PRD FR-LOG-04). */
+export class UnsupportedReceiptMediaError extends RepositoryError {
+  override name: string = "UnsupportedReceiptMediaError";
+
+  constructor(mimeType: string) {
+    super(
+      `media type '${mimeType}' is not accepted; allowed: image/jpeg, image/png, image/webp, image/heic`
+    );
+  }
+}
+
+export function nowIso(): string {
+  return new Date().toISOString();
+}
+
+function byChronological(a: Transaction, b: Transaction): number {
+  return (
+    a.date.localeCompare(b.date) ||
+    (a.time ?? "").localeCompare(b.time ?? "") ||
+    a.createdAt.localeCompare(b.createdAt)
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Shared read models — consumed by DexieRepository methods AND the live-query
+// seam (live.ts), so filters/sorting/rollups exist in exactly one place.
+// ---------------------------------------------------------------------------
+
+/** Live (non-tombstoned) transactions for one YYYY-MM-DD slice, chronological. */
+export async function fetchTransactionsByDate(
+  db: AuraSpendDatabase,
+  dateStr: string
+): Promise<Transaction[]> {
+  validateWith("date", IsoDateSchema, dateStr);
+  const rows = await db.transactions.where("date").equals(dateStr).toArray();
+  return rows.filter((t) => !t.isDeleted).sort(byChronological);
+}
+
+/** Live transactions across one YYYY-MM month via an O(index) date range. */
+export async function fetchTransactionsByMonth(
+  db: AuraSpendDatabase,
+  yearMonth: string
+): Promise<Transaction[]> {
+  validateWith("monthYear", MonthYearSchema, yearMonth);
+  const rows = await db.transactions
+    .where("date")
+    .between(`${yearMonth}-00`, `${yearMonth}-99`, true, true)
+    .toArray();
+  return rows.filter((t) => !t.isDeleted).sort(byChronological);
+}
+
+/** Non-deleted category nodes (archived included — pickers filter later). */
+export async function fetchActiveCategories(
+  db: AuraSpendDatabase
+): Promise<CategoryNode[]> {
+  const rows = await db.categories.toArray();
+  return rows.filter((c) => !c.isDeleted);
+}
+
+/**
+ * Bottom-up rollup tree (TECH §8.3) shared by repository + live seam.
+ */
+export async function buildCategoryTree(
+  db: AuraSpendDatabase,
+  monthYear?: string
+): Promise<CategoryTreeItem[]> {
+  const nodes = await fetchActiveCategories(db);
+
+  const directSpend = new Map<UUID, number>();
+  if (monthYear) {
+    const txs = await fetchTransactionsByMonth(db, monthYear);
+    for (const t of txs) {
+      if (t.type !== "expense") continue;
+      directSpend.set(
+        t.categoryId,
+        (directSpend.get(t.categoryId) ?? 0) + t.amountCents
+      );
+    }
+  }
+
+  interface Draft {
+    node: CategoryNode;
+    children: Draft[];
+  }
+  const drafts = new Map<UUID, Draft>();
+  for (const node of nodes) drafts.set(node.id, { node, children: [] });
+
+  const roots: Draft[] = [];
+  for (const draft of drafts.values()) {
+    const parent = draft.node.parentId
+      ? drafts.get(draft.node.parentId)
+      : null;
+    if (parent) parent.children.push(draft);
+    else roots.push(draft);
+  }
+
+  const siblingOrder = (a: Draft, b: Draft): number =>
+    a.node.orderIndex - b.node.orderIndex ||
+    a.node.createdAt.localeCompare(b.node.createdAt);
+
+  for (const draft of drafts.values()) draft.children.sort(siblingOrder);
+  roots.sort(siblingOrder);
+
+  const buildItem = (
+    draft: Draft,
+    depth: number,
+    parentPath: string
+  ): CategoryTreeItem => {
+    const itemPath = parentPath
+      ? `${parentPath} > ${draft.node.name}`
+      : draft.node.name;
+    const builtChildren = draft.children.map((child) =>
+      buildItem(child, depth + 1, itemPath)
+    );
+    return {
+      ...draft.node,
+      depth,
+      path: itemPath,
+      children: builtChildren,
+      totalMonthlySpentCents:
+        (directSpend.get(draft.node.id) ?? 0) +
+        builtChildren.reduce((sum, c) => sum + c.totalMonthlySpentCents, 0),
+      totalBudgetCapCents:
+        (draft.node.monthlyBudgetCapCents ?? 0) +
+        builtChildren.reduce((sum, c) => sum + c.totalBudgetCapCents, 0),
+    };
+  };
+
+  return roots.map((root) => buildItem(root, 0, ""));
+}
+
+/** O(index) per-day expense totals (heatmap/KPI source, PRD FR-CAL-03/05). */
+export async function summarizeDailySpend(
+  db: AuraSpendDatabase,
+  yearMonth: string
+): Promise<Record<string, Cents>> {
+  const txs = await fetchTransactionsByMonth(db, yearMonth);
+  const summary: Record<string, Cents> = {};
+  for (const t of txs) {
+    if (t.type !== "expense") continue;
+    summary[t.date] = (summary[t.date] ?? 0) + t.amountCents;
+  }
+  return summary;
+}
+
+/** Non-seeding singleton read — `getSettings()` layers seeding on top. */
+export async function readSettingsRow(
+  db: AuraSpendDatabase
+): Promise<AppSettingsRecord | null> {
+  return (await db.appSettings.get(SETTINGS_ID)) ?? null;
+}
+
+/**
+ * Active local storage engine (TECH_STACK.md §7, invariant I10).
+ *
+ * Every write stamps sync-ready base fields (I01/I02/I10): UUIDv4 id,
+ * UTC ISO timestamps, monotonic version counter. Deletes are reversible
+ * tombstones unless explicitly hard-purged (PRD FR-LOG-05).
+ *
+ * Ticket staging note (S02): method groups land with their tickets —
+ * transactions (T04), categories (T05), budgets/analytics (T06),
+ * receipts (T07), settings/vault (T08). Groups not yet landed throw.
+ */
+export class DexieRepository implements IExpenseRepository {
+  private readonly db: AuraSpendDatabase;
+
+  constructor(db?: AuraSpendDatabase) {
+    this.db = db ?? getDatabase();
+  }
+
+  // --- Transactions -------------------------------------------------------
+
+  async addTransaction(tx: Omit<Transaction, EntityBase>): Promise<Transaction> {
+    const input = validateWith("transaction", TransactionInputSchema, tx);
+    const record: Transaction = {
+      ...input,
+      id: crypto.randomUUID(),
+      createdAt: nowIso(),
+      updatedAt: nowIso(),
+      isDeleted: false,
+      syncStatus: "local_only",
+      version: 1,
+    };
+    await this.db.transactions.add(record);
+    return { ...record };
+  }
+
+  async updateTransaction(
+    id: UUID,
+    updates: Partial<Transaction>
+  ): Promise<Transaction> {
+    return await this.db.transaction("rw", this.db.transactions, async () => {
+      const current = await this.db.transactions.get(id);
+      if (!current) throw new RecordNotFoundError("transaction", id);
+
+      const merged: Transaction = { ...current, ...updates, id };
+
+      // Full-record revalidation keeps every write inside the model contract
+      // (floats/negative cents cannot sneak in through Partial updates).
+      const check = v.safeParse(StoredTransactionSchema, merged);
+      if (!check.success) {
+        throw new SchemaValidationError(
+          "transaction update",
+          summarizeIssues(check.issues)
+        );
+      }
+
+      const next: Transaction = {
+        ...check.output,
+        updatedAt: nowIso(),
+        version: current.version + 1,
+      };
+      await this.db.transactions.put(next);
+      return next;
+    });
+  }
+
+  /**
+   * Soft tombstone default (PRD FR-LOG-05): the row stays resident with
+   * `isDeleted=true` so an undo can resurrect it field-intact. Hard deletes
+   * purge irreversibly AND remove any attached receipt blob (orphan guard).
+   */
+  async deleteTransaction(id: UUID, hardDelete = false): Promise<void> {
+    await this.db.transaction(
+      "rw",
+      [this.db.transactions, this.db.receiptBlobs],
+      async () => {
+        const current = await this.db.transactions.get(id);
+        if (!current) return;
+        if (hardDelete) {
+          if (current.receiptId) {
+            await this.db.receiptBlobs.delete(current.receiptId);
+          }
+          await this.db.transactions.delete(id);
+          return;
+        }
+        await this.db.transactions.put({
+          ...current,
+          isDeleted: true,
+          updatedAt: nowIso(),
+          version: current.version + 1,
+        });
+      }
+    );
+  }
+
+  async getTransactionsByDate(dateStr: string): Promise<Transaction[]> {
+    return fetchTransactionsByDate(this.db, dateStr);
+  }
+
+  async getTransactionsByMonth(yearMonth: string): Promise<Transaction[]> {
+    return fetchTransactionsByMonth(this.db, yearMonth);
+  }
+
+  async getTransactionById(id: UUID): Promise<Transaction | null> {
+    return (await this.db.transactions.get(id)) ?? null;
+  }
+
+  // --- Category tree --------------------------------------------------------
+
+  async getAllCategoryNodes(): Promise<CategoryNode[]> {
+    return fetchActiveCategories(this.db);
+  }
+
+  /** Hydrated tree with bottom-up rollups (TECH §8.3). */
+  async getCategoryTree(monthYear?: string): Promise<CategoryTreeItem[]> {
+    if (monthYear) validateWith("monthYear", MonthYearSchema, monthYear);
+    return buildCategoryTree(this.db, monthYear);
+  }
+
+  /**
+   * §8.4 leaf shortcuts: leaves ranked by the trailing-50 scorer so the
+   * 2-tap chips (I15) reflect real usage the moment a write lands.
+   */
+  async getLeafCategoryShortcuts(limit = 6): Promise<CategoryNode[]> {
+    const [nodes, recentLogs] = await Promise.all([
+      fetchActiveCategories(this.db),
+      // headroom superset of the scorer's trailing-50 after tombstone filtering
+      this.db.transactions.orderBy("date").reverse().limit(200).toArray(),
+    ]);
+    return computeLeafShortcuts(recentLogs, nodes, limit);
+  }
+
+  async addCategoryNode(
+    node: Omit<CategoryNode, EntityBase>
+  ): Promise<CategoryNode> {
+    const input = validateWith("category", CategoryNodeSchema, node);
+    return await this.db.transaction("rw", this.db.categories, async () => {
+      if (input.parentId) await this.requireCategory(input.parentId);
+      await this.assertUniqueSiblingName(input.parentId, input.name);
+      const record: CategoryNode = {
+        ...input,
+        id: crypto.randomUUID(),
+        createdAt: nowIso(),
+        updatedAt: nowIso(),
+        isDeleted: false,
+        syncStatus: "local_only",
+        version: 1,
+      };
+      await this.db.categories.add(record);
+      return { ...record };
+    });
+  }
+
+  /**
+   * Generic field updates (rename, recolor, budget cap, archive toggle —
+   * PRD FR-CAT-03). Structural moves are refused here: reparenting MUST go
+   * through `reparentCategoryNode`, the only path that runs cycle detection
+   * and dense sibling reindexing.
+   */
+  async updateCategoryNode(
+    id: UUID,
+    updates: Partial<CategoryNode>
+  ): Promise<CategoryNode> {
+    return await this.db.transaction("rw", this.db.categories, async () => {
+      const current = await this.requireCategory(id);
+      if (
+        updates.parentId !== undefined &&
+        updates.parentId !== current.parentId
+      ) {
+        throw new RepositoryError(
+          "moving a category requires reparentCategoryNode (cycle-safe path)"
+        );
+      }
+      const merged: CategoryNode = { ...current, ...updates, id };
+      const check = v.safeParse(StoredCategoryNodeSchema, merged);
+      if (!check.success) {
+        throw new SchemaValidationError(
+          "category update",
+          summarizeIssues(check.issues)
+        );
+      }
+      await this.assertUniqueSiblingName(merged.parentId, merged.name, id);
+      const next: CategoryNode = {
+        ...check.output,
+        updatedAt: nowIso(),
+        version: current.version + 1,
+      };
+      await this.db.categories.put(next);
+      return next;
+    });
+  }
+
+  /**
+   * Cycle-free structural move with dense sibling reindexing on BOTH scopes
+   * (PRD FR-CAT-02): order indexes stay 0..n-1 with no gaps or duplicates.
+   * Same-parent calls are pure reorders; ancestor walks reject self-subtree
+   * targets with a typed cycle error before anything is written.
+   */
+  async reparentCategoryNode(
+    nodeId: UUID,
+    newParentId: UUID | null,
+    newOrderIndex: number
+  ): Promise<void> {
+    await this.db.transaction("rw", this.db.categories, async () => {
+      const node = await this.requireCategory(nodeId);
+
+      let cursor: UUID | null = newParentId;
+      while (cursor !== null) {
+        if (cursor === nodeId) {
+          throw new CategoryCycleError(
+            `cannot move category ${nodeId} into its own subtree`
+          );
+        }
+        cursor = (await this.requireCategory(cursor)).parentId;
+      }
+
+      const sourceScope = (await this.activeSiblingsOf(node.parentId)).filter(
+        (s) => s.id !== nodeId
+      );
+      const movingParent = newParentId !== node.parentId;
+      const targetScope = movingParent
+        ? [...(await this.activeSiblingsOf(newParentId))]
+        : [...sourceScope];
+
+      const insertAt = Math.max(
+        0,
+        Math.min(newOrderIndex, targetScope.length)
+      );
+      targetScope.splice(insertAt, 0, { ...node, parentId: newParentId });
+
+      for (const [index, sibling] of targetScope.entries()) {
+        if (sibling.id === nodeId || sibling.orderIndex !== index) {
+          await this.bumpAndPut({
+            ...sibling,
+            parentId: sibling.id === nodeId ? newParentId : sibling.parentId,
+            orderIndex: index,
+          });
+        }
+      }
+
+      if (movingParent) {
+        for (const [index, sibling] of sourceScope.entries()) {
+          if (sibling.orderIndex !== index) {
+            await this.bumpAndPut({ ...sibling, orderIndex: index });
+          }
+        }
+      }
+    });
+  }
+
+  /**
+   * Delete-guarded removal (PRD FR-CAT-04): blocked with a typed error
+   * naming the blocker count while live transactions reference the node —
+   * or while active child categories hang below it (tree-integrity guard);
+   * soft-tombstoned otherwise so sync history survives.
+   */
+  async deleteCategoryNode(id: UUID): Promise<void> {
+    await this.db.transaction(
+      "rw",
+      [this.db.categories, this.db.transactions],
+      async () => {
+        const node = await this.requireCategory(id);
+
+        const referencing =
+          await this.db.transactions.where("categoryId").equals(id).count();
+        if (referencing > 0) {
+          throw new CategoryInUseError(id, referencing, "transactions");
+        }
+
+        const children = await this.activeSiblingsOf(id);
+        if (children.length > 0) {
+          throw new CategoryInUseError(id, children.length, "child categories");
+        }
+
+        await this.bumpAndPut({ ...node, isDeleted: true });
+      }
+    );
+  }
+
+  /** Load a non-deleted category or throw RecordNotFoundError. */
+  private async requireCategory(id: UUID): Promise<CategoryNode>;
+  private async requireCategory(id: null): Promise<never>;
+  private async requireCategory(id: UUID | null): Promise<CategoryNode | never> {
+    if (!id) throw new RecordNotFoundError("category", "null");
+    const row = await this.db.categories.get(id);
+    if (!row || row.isDeleted) throw new RecordNotFoundError("category", id);
+    return row;
+  }
+
+  /**
+   * Siblings of a given parent scope. NOTE: IndexedDB does not index `null`
+   * keys, so root scoping filters a full table scan instead of an index
+   * range — category tables stay small (tens of rows), O(n) is fine here.
+   */
+  private async activeSiblingsOf(parentId: UUID | null): Promise<CategoryNode[]> {
+    const rows = await this.db.categories.toArray();
+    return rows
+      .filter((c) => !c.isDeleted && c.parentId === parentId)
+      .sort(
+        (a, b) =>
+          a.orderIndex - b.orderIndex ||
+          a.createdAt.localeCompare(b.createdAt)
+      );
+  }
+
+  /** Every mutation stamps sync-ready base fields (I01/I10). */
+  private async bumpAndPut(row: CategoryNode): Promise<void> {
+    await this.db.categories.put({
+      ...row,
+      updatedAt: nowIso(),
+      version: row.version + 1,
+    });
+  }
+
+  private async assertUniqueSiblingName(
+    parentId: UUID | null,
+    name: string,
+    excludeId?: UUID
+  ): Promise<void> {
+    const siblings = await this.activeSiblingsOf(parentId);
+    const clash = siblings.find(
+      (s) => s.id !== excludeId && s.name.toLowerCase() === name.toLowerCase()
+    );
+    if (clash) {
+      throw new DuplicateCategoryError(
+        `name '${name}' already exists in this parent scope (${clash.id})`
+      );
+    }
+  }
+
+  // --- Budgets & analytics --------------------------------------------------
+
+  async getBudgetForMonth(
+    yearMonth: string
+  ): Promise<MonthlyBudgetConfig | null> {
+    validateWith("monthYear", MonthYearSchema, yearMonth);
+    const rows = await this.db.budgets
+      .where("monthYear")
+      .equals(yearMonth)
+      .toArray();
+    return rows.find((b) => !b.isDeleted) ?? null;
+  }
+
+  /** Upsert semantics: at most ONE budget row per `monthYear`, ever. */
+  async setMonthlyBudget(
+    budget: Omit<MonthlyBudgetConfig, EntityBase>
+  ): Promise<MonthlyBudgetConfig> {
+    const input = validateWith("monthly budget", MonthlyBudgetInputSchema, budget);
+    return await this.db.transaction("rw", this.db.budgets, async () => {
+      const rows = await this.db.budgets
+        .where("monthYear")
+        .equals(input.monthYear)
+        .toArray();
+      const existing = rows[0];
+      if (existing) {
+        // resurrect-and-merge keeps the single-row-per-month invariant even
+        // if the previous row was a soft-deleted tombstone
+        const next: MonthlyBudgetConfig = {
+          ...existing,
+          ...input,
+          isDeleted: false,
+          updatedAt: nowIso(),
+          version: existing.version + 1,
+        };
+        await this.db.budgets.put(next);
+        return { ...next };
+      }
+      const record: MonthlyBudgetConfig = {
+        ...input,
+        id: crypto.randomUUID(),
+        createdAt: nowIso(),
+        updatedAt: nowIso(),
+        isDeleted: false,
+        syncStatus: "local_only",
+        version: 1,
+      };
+      await this.db.budgets.add(record);
+      return { ...record };
+    });
+  }
+
+  /**
+   * O(index) daily totals powering heatmap/KPI/gauges (PRD FR-CAL-03/05).
+   * Timezone-naive YYYY-MM-DD strings throughout — no Date parsing anywhere.
+   * Income rows and tombstones are excluded from spend sums.
+   */
+  async getDailySpendSummary(yearMonth: string): Promise<Record<string, Cents>> {
+    validateWith("monthYear", MonthYearSchema, yearMonth);
+    return summarizeDailySpend(this.db, yearMonth);
+  }
+
+  // --- Receipt attachments --------------------------------------------------
+
+  /**
+   * Binary-native attachment intake (I13, PRD FR-LOG-04): guards the
+   * 5 MB ceiling and the jpeg/png/webp/heic whitelist with friendly typed
+   * errors, links the blob row onto the owning transaction, and REPLACES
+   * any prior attachment so no orphan blobs linger.
+   */
+  async attachReceipt(
+    transactionId: UUID,
+    file: Blob,
+    mimeType: string
+  ): Promise<ReceiptAttachment> {
+    return await this.db.transaction(
+      "rw",
+      [this.db.receiptBlobs, this.db.transactions],
+      async () => {
+        const tx = await this.db.transactions.get(transactionId);
+        if (!tx || tx.isDeleted) {
+          throw new RecordNotFoundError("transaction", transactionId);
+        }
+        if (!isAllowedReceiptMime(mimeType)) {
+          throw new UnsupportedReceiptMediaError(mimeType);
+        }
+        if (file.size > MAX_RECEIPT_BYTES) {
+          throw new ReceiptTooLargeError(file.size);
+        }
+
+        if (tx.receiptId) {
+          await this.db.receiptBlobs.delete(tx.receiptId); // replace, not orphan
+        }
+
+        const receipt: ReceiptAttachment = {
+          id: crypto.randomUUID(),
+          transactionId,
+          mimeType,
+          byteSize: file.size,
+          createdAt: nowIso(),
+          blob: file,
+        };
+        await this.db.receiptBlobs.add(receipt);
+
+        await this.db.transactions.put({
+          ...tx,
+          receiptId: receipt.id,
+          updatedAt: nowIso(),
+          version: tx.version + 1,
+        });
+        return { ...receipt, blob: receipt.blob };
+      }
+    );
+  }
+
+  async getReceipt(receiptId: UUID): Promise<ReceiptAttachment | null> {
+    return (await this.db.receiptBlobs.get(receiptId)) ?? null;
+  }
+
+  /** Removes the blob row and unlinks it from the owning transaction. */
+  async deleteReceipt(receiptId: UUID): Promise<void> {
+    await this.db.transaction(
+      "rw",
+      [this.db.receiptBlobs, this.db.transactions],
+      async () => {
+        const receipt = await this.db.receiptBlobs.get(receiptId);
+        if (!receipt) return;
+        await this.db.receiptBlobs.delete(receiptId);
+
+        const owner = await this.db.transactions.get(receipt.transactionId);
+        if (owner?.receiptId === receiptId) {
+          const { receiptId: _unlink, ...rest } = owner;
+          void _unlink;
+          await this.db.transactions.put({
+            ...rest,
+            updatedAt: nowIso(),
+            version: owner.version + 1,
+          });
+        }
+      }
+    );
+  }
+
+  // --- Settings --------------------------------------------------------------
+
+  /**
+   * Fixed-row settings store (ADR-15/I04): first call seeds exactly one
+   * `'app-settings'` row with the documented defaults (PRD FR-SET);
+   * every later read merges nothing and never duplicates rows.
+   */
+  async getSettings(): Promise<AppSettingsRecord> {
+    return await this.db.transaction("rw", this.db.appSettings, async () => {
+      const existing = await readSettingsRow(this.db);
+      if (existing) return existing;
+
+      const seeded: AppSettingsRecord = {
+        ...DEFAULT_APP_SETTINGS,
+        id: SETTINGS_ID,
+      };
+      await this.db.appSettings.add(seeded);
+      return seeded;
+    });
+  }
+
+  /** Partial patch merge onto the singleton row; unknown values rejected. */
+  async updateSettings(patch: Partial<AppSettings>): Promise<AppSettingsRecord> {
+    return await this.db.transaction("rw", this.db.appSettings, async () => {
+      const current =
+        (await this.db.appSettings.get(SETTINGS_ID)) ??
+        (await this.getSettings());
+
+      const merged = { ...current, ...patch, id: SETTINGS_ID };
+      const check = v.safeParse(AppSettingsSchema, merged);
+      if (!check.success) {
+        throw new SchemaValidationError(
+          "settings update",
+          summarizeIssues(check.issues)
+        );
+      }
+
+      const next: AppSettingsRecord = { ...merged };
+      await this.db.appSettings.put(next);
+      return next;
+    });
+  }
+
+  // --- Vault (serialization layer — crypto envelope arrives Sprint 06) -------
+
+  /**
+   * Serializes the full dataset into the v4 snapshot plaintext payload
+   * (TECH §5). Receipt blobs are base64-encoded TRANSIENTLY here — the sole
+   * I13 exception, valid only inside the encrypted export artifact.
+   */
+  async createBackupSnapshot(): Promise<BackupSnapshotData> {
+    const [categories, transactions, budgets, settingsRow, receiptRows] =
+      await Promise.all([
+        this.getAllCategoryNodes(),
+        this.db.transactions.toArray(), // tombstones included: sync fidelity
+        this.db.budgets.toArray(),
+        this.getSettings(),
+        this.db.receiptBlobs.toArray(),
+      ]);
+
+    const { id: _settingsId, ...settings } = settingsRow;
+    void _settingsId;
+
+    const receipts = [];
+    for (const row of receiptRows) {
+      receipts.push({
+        receiptId: row.id,
+        transactionId: row.transactionId,
+        mimeType: row.mimeType,
+        base64Data: await blobToBase64(row.blob),
+      });
+    }
+
+    return {
+      format: "auraspend-vault",
+      version: "4.0",
+      exportedAt: nowIso(),
+      categories,
+      transactions,
+      budgets,
+      settings,
+      receipts,
+    };
+  }
+
+  /**
+   * Transactional replace-all restore: validates the payload FIRST, then
+   * wipes and rewrites every store inside a single IndexedDB transaction —
+   * a failed validation leaves current data untouched (FR-VLT-02).
+   */
+  async restoreFromSnapshot(data: BackupSnapshotData): Promise<boolean> {
+    const validated = v.safeParse(BackupSnapshotSchema, data);
+    if (!validated.success) {
+      throw new SchemaValidationError(
+        "backup snapshot",
+        summarizeIssues(validated.issues)
+      );
+    }
+    const snapshot = validated.output;
+
+    await this.db.transaction(
+      "rw",
+      [
+        this.db.transactions,
+        this.db.categories,
+        this.db.budgets,
+        this.db.appSettings,
+        this.db.receiptBlobs,
+      ],
+      async () => {
+        await Promise.all([
+          this.db.transactions.clear(),
+          this.db.categories.clear(),
+          this.db.budgets.clear(),
+          this.db.appSettings.clear(),
+          this.db.receiptBlobs.clear(),
+        ]);
+
+        await this.db.categories.bulkPut(snapshot.categories);
+        await this.db.transactions.bulkPut(snapshot.transactions);
+        await this.db.budgets.bulkPut(snapshot.budgets);
+        await this.db.appSettings.put({
+          ...snapshot.settings,
+          id: SETTINGS_ID,
+        });
+
+        for (const entry of snapshot.receipts) {
+          const bytes = base64ToBytes(entry.base64Data);
+          await this.db.receiptBlobs.put({
+            id: entry.receiptId,
+            transactionId: entry.transactionId,
+            mimeType: entry.mimeType,
+            byteSize: bytes.byteLength,
+            createdAt: nowIso(),
+            blob: new Blob([bytes.buffer as ArrayBuffer]),
+          });
+        }
+      }
+    );
+
+    return true;
+  }
+
+  /** Hard purge of every store — the FR-VLT-04 wipe primitive. */
+  async clearAllData(): Promise<void> {
+    await this.db.transaction(
+      "rw",
+      [
+        this.db.transactions,
+        this.db.categories,
+        this.db.budgets,
+        this.db.appSettings,
+        this.db.receiptBlobs,
+      ],
+      async () => {
+        await this.db.transactions.clear();
+        await this.db.categories.clear();
+        await this.db.budgets.clear();
+        await this.db.appSettings.clear();
+        await this.db.receiptBlobs.clear();
+      }
+    );
+  }
+}
+

@@ -12,6 +12,31 @@ const compat = new FlatCompat({
 const eslintConfig = [
   ...compat.extends("next/core-web-vitals", "next/typescript"),
   {
+    // I10/I11 architecture gate (S02-T09): presentation never touches Dexie.
+    // Components consume IExpenseRepository via StorageProvider context, or
+    // the reactive hooks from services/storage/live.ts — nothing else.
+    files: ["src/components/**", "src/app/**"],
+    rules: {
+      "no-restricted-imports": [
+        "error",
+        {
+          patterns: [
+            {
+              group: [
+                "dexie",
+                "dexie-react-hooks",
+                "@/services/storage/DexieDatabase",
+                "@/services/storage/DexieRepository",
+              ],
+              message:
+                "I10/I11: UI consumes the repository contract (StorageProvider) or services/storage/live.ts hooks — never Dexie internals.",
+            },
+          ],
+        },
+      ],
+    },
+  },
+  {
     ignores: [
       "node_modules/**",
       ".next/**",

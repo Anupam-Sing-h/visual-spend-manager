@@ -1,0 +1,385 @@
+import * as v from "valibot";
+import type { BackupSnapshotData } from "@/types/models";
+
+/**
+ * Runtime validation pack (S02-T02 · invariant I12 — valibot only).
+ *
+ * Boundaries come straight from PRD §7 (note ≤500 chars, ≤5 tags, receipt
+ * media whitelist) and TECH §5 (snapshot envelope + legacy '3.0' note).
+ * Integer-cents rejection (I01) lives here because TypeScript cannot express
+ * integer-only numbers — see the float-contract note in types/models.ts.
+ */
+
+// ---------------------------------------------------------------------------
+// Shared error types
+// ---------------------------------------------------------------------------
+
+export interface ValidationIssueSummary {
+  path: string;
+  message: string;
+}
+
+/** Raised when an input fails its schema (repository intake boundaries). */
+export class SchemaValidationError extends Error {
+  readonly name = "SchemaValidationError";
+  readonly issues: ValidationIssueSummary[];
+
+  constructor(context: string, issues: ValidationIssueSummary[]) {
+    super(
+      `${context}: ${issues.map((i) => `${i.path || "(root)"} ${i.message}`).join("; ")}`
+    );
+    this.issues = issues;
+  }
+}
+
+export type SnapshotVersionTag = "4.0" | "3.0" | "2.1" | "unknown";
+
+/**
+ * Raised when a snapshot payload cannot be admitted. `code` distinguishes
+ * the explicitly-rejected Vite-era '2.1' files from generic malformed input.
+ */
+export class SnapshotValidationError extends Error {
+  readonly name = "SnapshotValidationError";
+  readonly code: "unsupported_version_2_1" | "invalid_snapshot";
+  readonly detectedVersion: SnapshotVersionTag;
+
+  constructor(
+    code: "unsupported_version_2_1" | "invalid_snapshot",
+    detectedVersion: SnapshotVersionTag,
+    message: string
+  ) {
+    super(message);
+    this.code = code;
+    this.detectedVersion = detectedVersion;
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Primitive building blocks
+// ---------------------------------------------------------------------------
+
+/** Integer cents (I01) — floats and negatives never enter storage. */
+export const CentsSchema = v.pipe(
+  v.number(),
+  v.integer("amounts are stored as integer cents; floats are rejected"),
+  v.minValue(0, "amounts must not be negative")
+);
+
+/** UUIDv4-shaped identifier (I02). */
+export const UuidSchema = v.pipe(v.string(), v.uuid());
+
+/** Timezone-naive calendar date, YYYY-MM-DD (string ops only — no Date drift). */
+export const IsoDateSchema = v.pipe(
+  v.string(),
+  v.regex(/^\d{4}-\d{2}-\d{2}$/, "date must match YYYY-MM-DD"),
+  v.check(isRealCalendarDate, "date must be a real calendar day")
+);
+
+/** Timezone-naive month key, YYYY-MM. */
+export const MonthYearSchema = v.pipe(
+  v.string(),
+  v.regex(/^\d{4}-(0[1-9]|1[0-2])$/, "monthYear must match YYYY-MM")
+);
+
+/** HH:mm 24-hour clock stamp. */
+export const TimeOfDaySchema = v.pipe(
+  v.string(),
+  v.regex(/^([01]\d|2[0-3]):[0-5]\d$/, "time must match HH:mm (24h)")
+);
+
+/** Validates YYYY-MM-DD against the real calendar using UTC-only math. */
+export function isRealCalendarDate(value: string): boolean {
+  const year = Number(value.slice(0, 4));
+  const month = Number(value.slice(5, 7));
+  const day = Number(value.slice(8, 10));
+  if (!Number.isInteger(year) || !Number.isInteger(month) || !Number.isInteger(day)) {
+    return false;
+  }
+  const probe = new Date(Date.UTC(year, month - 1, day));
+  return (
+    probe.getUTCFullYear() === year &&
+    probe.getUTCMonth() === month - 1 &&
+    probe.getUTCDate() === day
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Entity input schemas (creation/update boundaries)
+// ---------------------------------------------------------------------------
+
+export const TransactionTypeSchema = v.picklist([
+  "expense",
+  "income",
+  "transfer",
+]);
+
+export const RecurringFrequencySchema = v.picklist([
+  "weekly",
+  "monthly",
+  "yearly",
+]);
+
+/** Transaction creation intake (PRD FR-LOG-01..04 boundaries). */
+export const TransactionInputSchema = v.object({
+  amountCents: CentsSchema,
+  type: TransactionTypeSchema,
+  date: IsoDateSchema,
+  time: v.optional(TimeOfDaySchema),
+  categoryId: UuidSchema,
+  note: v.optional(v.pipe(v.string(), v.maxLength(500, "note exceeds 500 chars"))),
+  tags: v.optional(
+    v.pipe(
+      v.array(v.pipe(v.string(), v.minLength(1), v.maxLength(32))),
+      v.maxLength(5, "at most 5 tags"),
+      v.check((tags) => new Set(tags).size === tags.length, "tags must be unique")
+    )
+  ),
+  isRecurring: v.boolean(),
+  recurringFrequency: v.optional(RecurringFrequencySchema),
+  receiptId: v.optional(UuidSchema),
+});
+
+export type TransactionInput = v.InferOutput<typeof TransactionInputSchema>;
+
+/** Category node intake (PRD FR-CAT-01 boundaries). */
+export const CategoryNodeSchema = v.object({
+  name: v.pipe(v.string(), v.minLength(1), v.maxLength(64)),
+  icon: v.pipe(v.string(), v.minLength(1), v.maxLength(64)),
+  colorHex: v.pipe(
+    v.string(),
+    v.regex(/^#[0-9a-fA-F]{6}$/, "colorHex must match #RRGGBB")
+  ),
+  parentId: v.nullable(UuidSchema),
+  orderIndex: v.pipe(v.number(), v.integer(), v.minValue(0)),
+  monthlyBudgetCapCents: v.optional(CentsSchema),
+  isArchived: v.optional(v.boolean()),
+});
+
+export type CategoryNodeInput = v.InferOutput<typeof CategoryNodeSchema>;
+
+/** Monthly budget intake (PRD FR-CAL-03 calibration source). */
+export const MonthlyBudgetInputSchema = v.object({
+  monthYear: MonthYearSchema,
+  totalBudgetCapCents: CentsSchema,
+  dailyBurnCapCents: v.optional(CentsSchema),
+  paydayStartDay: v.optional(
+    v.pipe(v.number(), v.integer(), v.minValue(1), v.maxValue(31))
+  ),
+});
+
+export type MonthlyBudgetInput = v.InferOutput<typeof MonthlyBudgetInputSchema>;
+
+/** Settings payload (unknown currency codes are rejected here — PRD FR-SET-03). */
+export const AppSettingsSchema = v.object({
+  theme: v.picklist(["aurora-sage", "twilight-slate", "frost-light", "oled-black"]),
+  accentColor: v.picklist(["emerald", "violet", "cyan", "amber"]),
+  currencyCode: v.picklist(["USD", "EUR", "GBP", "INR"]),
+  autoSnapshotEnabled: v.boolean(),
+  lastSnapshotAt: v.optional(v.pipe(v.string(), v.isoTimestamp())),
+  reduceTransparency: v.boolean(),
+  hapticFeedbackEnabled: v.boolean(),
+  privacyShieldEnabled: v.boolean(),
+});
+
+export type AppSettingsInput = v.InferOutput<typeof AppSettingsSchema>;
+
+// ---------------------------------------------------------------------------
+// Snapshot envelopes (vault plaintext payloads — TECH §5)
+// ---------------------------------------------------------------------------
+
+const BaseEntityShape = {
+  id: UuidSchema,
+  createdAt: v.pipe(v.string(), v.isoTimestamp()),
+  updatedAt: v.pipe(v.string(), v.isoTimestamp()),
+  isDeleted: v.boolean(),
+  syncStatus: v.picklist(["local_only", "pending_upload", "synced", "conflict"]),
+  version: v.pipe(v.number(), v.integer(), v.minValue(1)),
+};
+
+/** Full persisted transaction as found inside a snapshot. */
+export const StoredTransactionSchema = v.strictObject({
+  ...BaseEntityShape,
+  amountCents: CentsSchema,
+  type: TransactionTypeSchema,
+  date: IsoDateSchema,
+  time: v.optional(TimeOfDaySchema),
+  categoryId: UuidSchema,
+  note: v.optional(v.pipe(v.string(), v.maxLength(500))),
+  tags: v.optional(
+    v.pipe(
+      v.array(v.pipe(v.string(), v.minLength(1), v.maxLength(32))),
+      v.maxLength(5)
+    )
+  ),
+  isRecurring: v.boolean(),
+  recurringFrequency: v.optional(RecurringFrequencySchema),
+  receiptId: v.optional(UuidSchema),
+});
+
+/** Full persisted category node as found inside a snapshot. */
+export const StoredCategoryNodeSchema = v.strictObject({
+  ...BaseEntityShape,
+  name: v.pipe(v.string(), v.minLength(1), v.maxLength(64)),
+  icon: v.pipe(v.string(), v.minLength(1), v.maxLength(64)),
+  colorHex: v.pipe(v.string(), v.regex(/^#[0-9a-fA-F]{6}$/)),
+  parentId: v.nullable(UuidSchema),
+  orderIndex: v.pipe(v.number(), v.integer(), v.minValue(0)),
+  monthlyBudgetCapCents: v.optional(CentsSchema),
+  isArchived: v.optional(v.boolean()),
+});
+
+/** Full persisted monthly budget as found inside a snapshot. */
+export const StoredMonthlyBudgetSchema = v.strictObject({
+  ...BaseEntityShape,
+  monthYear: MonthYearSchema,
+  totalBudgetCapCents: CentsSchema,
+  dailyBurnCapCents: v.optional(CentsSchema),
+  paydayStartDay: v.optional(
+    v.pipe(v.number(), v.integer(), v.minValue(1), v.maxValue(31))
+  ),
+});
+
+/** Receipt entry serialized transiently to base64 — the ONLY I13 exception. */
+export const SnapshotReceiptEntrySchema = v.object({
+  receiptId: UuidSchema,
+  transactionId: UuidSchema,
+  mimeType: v.pipe(
+    v.string(),
+    v.check(isAllowedReceiptMime, "mimeType is not an allowed image type")
+  ),
+  base64Data: v.pipe(v.string(), v.minLength(1)),
+});
+
+const ALLOWED_RECEIPT_MIMES = new Set([
+  "image/jpeg",
+  "image/png",
+  "image/webp",
+  "image/heic",
+]);
+
+export function isAllowedReceiptMime(mime: string): boolean {
+  return ALLOWED_RECEIPT_MIMES.has(mime);
+}
+
+/** Canonical v4.0 vault envelope — discriminated by BOTH format and version. */
+export const BackupSnapshotSchema = v.strictObject({
+  format: v.literal("auraspend-vault"),
+  version: v.literal("4.0"),
+  exportedAt: v.pipe(v.string(), v.isoTimestamp()),
+  categories: v.array(StoredCategoryNodeSchema),
+  transactions: v.array(StoredTransactionSchema),
+  budgets: v.array(StoredMonthlyBudgetSchema),
+  settings: AppSettingsSchema,
+  receipts: v.array(SnapshotReceiptEntrySchema),
+});
+
+/**
+ * Legacy v3.0 snapshot shape (TECH §5 restore-compatibility note): no
+ * `format` discriminator, `receiptPhotoUri` base64 on transactions instead
+ * of Blob-backed receipt entries, unwrapped settings. Unknown extra fields
+ * are tolerated (loose objects) so old exports migrate losslessly.
+ */
+export const LegacySnapshotV30Schema = v.looseObject({
+  version: v.literal("3.0"),
+  exportedAt: v.string(),
+  categories: v.array(v.looseObject({ id: UuidSchema })),
+  transactions: v.array(
+    v.looseObject({
+      id: UuidSchema,
+      amountCents: CentsSchema,
+      date: IsoDateSchema,
+      categoryId: UuidSchema,
+      receiptPhotoUri: v.optional(v.pipe(v.string(), v.minLength(1))),
+    })
+  ),
+  budgets: v.array(v.looseObject({ monthYear: MonthYearSchema })),
+  settings: v.looseObject({
+    currencyCode: v.picklist(["USD", "EUR", "GBP", "INR"]),
+  }),
+});
+
+export type LegacySnapshotV30 = v.InferOutput<typeof LegacySnapshotV30Schema>;
+
+// ---------------------------------------------------------------------------
+// Snapshot admission pipeline
+// ---------------------------------------------------------------------------
+
+export type ParsedSnapshot =
+  | { kind: "v4"; data: BackupSnapshotData }
+  | { kind: "legacy-v3.0"; data: LegacySnapshotV30 };
+
+/** Best-effort version tag used to give callers a precise rejection reason. */
+export function detectSnapshotVersion(raw: unknown): SnapshotVersionTag {
+  if (typeof raw !== "object" || raw === null || !("version" in raw)) {
+    return "unknown";
+  }
+  const version = (raw as { version?: unknown }).version;
+  if (version === "4.0") return "4.0";
+  if (version === "3.0") return "3.0";
+  if (version === "2.1") return "2.1";
+  return "unknown";
+}
+
+/**
+ * Admit an untrusted snapshot payload.
+ * - v4.0 envelope  -> { kind: 'v4' }
+ * - legacy '3.0'   -> { kind: 'legacy-v3.0' } (caller migrates before import)
+ * - Vite-era '2.1' -> throws with code 'unsupported_version_2_1'
+ * - anything else  -> throws with code 'invalid_snapshot'
+ */
+export function parseSnapshot(raw: unknown): ParsedSnapshot {
+  const version = detectSnapshotVersion(raw);
+  if (version === "2.1") {
+    throw new SnapshotValidationError(
+      "unsupported_version_2_1",
+      version,
+      "Vite-era '2.1' snapshots are out of scope (TECH §5)"
+    );
+  }
+
+  const v4 = v.safeParse(BackupSnapshotSchema, raw);
+  if (v4.success) {
+    return { kind: "v4", data: v4.output };
+  }
+
+  const legacy = v.safeParse(LegacySnapshotV30Schema, raw);
+  if (legacy.success) {
+    return { kind: "legacy-v3.0", data: legacy.output };
+  }
+
+  const firstIssues = summarizeIssues(v4.issues)
+    .slice(0, 3)
+    .map((issue) => `${issue.path || "(root)"} ${issue.message}`)
+    .join("; ");
+  throw new SnapshotValidationError(
+    "invalid_snapshot",
+    version,
+    `snapshot failed v4.0 and legacy '3.0' validation (${firstIssues})`
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Generic helpers
+// ---------------------------------------------------------------------------
+
+export function summarizeIssues(
+  issues: ReadonlyArray<v.BaseIssue<unknown>>
+): ValidationIssueSummary[] {
+  return issues.map((issue) => ({
+    path: v.getDotPath(issue) ?? "",
+    message: issue.message,
+  }));
+}
+
+/** Parse-or-throw wrapper for repository intake boundaries. */
+export function validateWith<TSchema extends v.GenericSchema>(
+  context: string,
+  schema: TSchema,
+  input: unknown
+): v.InferOutput<TSchema> {
+  const result = v.safeParse(schema, input);
+  if (!result.success) {
+    throw new SchemaValidationError(context, summarizeIssues(result.issues));
+  }
+  return result.output;
+}

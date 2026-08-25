@@ -1,0 +1,177 @@
+import { readFileSync } from "node:fs";
+import path from "node:path";
+import { describe, expect, it, vi } from "vitest";
+import { formatCents, parseAmountToCents } from "@/utils/money";
+
+// deterministic PRNG for the fuzz corpus
+function mulberry32(seed: number): () => number {
+  let s = seed;
+  return () => {
+    s |= 0;
+    s = (s + 0x6d2b79f5) | 0;
+    let t = Math.imul(s ^ (s >>> 15), 1 | s);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+describe("parseAmountToCents (TECH §8.1 table)", () => {
+  it.each([
+    ["42", 4200],
+    ["42.5", 4250],
+    ["42.55", 4255],
+    ["42.05", 4205],
+    ["42.", 4200],
+    ["0.05", 5],
+    ["0", 0],
+    ["007", 700],
+    ["007.5", 750],
+    // comma decimals normalize to the same result
+    ["42,5", 4250],
+    ["42,55", 4255],
+    ["0,55", 55],
+    ["999999999", 99999999900],
+    ["999999999.99", 99999999999],
+  ])("parse(%j) -> %i", (input, expected) => {
+    expect(parseAmountToCents(input)).toBe(expected);
+  });
+
+  it.each([
+    "", // empty
+    "   ",
+    "abc",
+    "-42",
+    "+42",
+    ".5",
+    "1e3",
+    "12,34.56",
+    "12.34,56",
+    "1 2",
+    "1234567890", // >9 integer digits
+    "1.234", // third decimal
+    "42.555",
+    "1..2",
+    "٣٤", // non-ASCII digits
+  ])("rejects %j -> null", (input) => {
+    expect(parseAmountToCents(input)).toBeNull();
+  });
+
+  it("tolerates surrounding whitespace but nothing else", () => {
+    expect(parseAmountToCents("  42.5 ")).toBe(4250);
+    expect(parseAmountToCents(" 4 2")).toBeNull();
+  });
+
+  it("returns null for non-string input (hostile boundary)", () => {
+    expect(parseAmountToCents(undefined as unknown as string)).toBeNull();
+    expect(parseAmountToCents(null as unknown as string)).toBeNull();
+    expect(parseAmountToCents(42 as unknown as string)).toBeNull();
+  });
+
+  it("never applies float parsing to user input (source-level gate)", () => {
+    const sourcePath = path.resolve(process.cwd(), "src", "utils", "money.ts");
+    const source = readFileSync(sourcePath, "utf8");
+    expect(source).toMatch(/parseAmountToCents/);
+    expect(source).not.toMatch(/\bparseFloat\s*\(/);
+    expect(source).not.toMatch(/\bNumber\s*\(/);
+  });
+});
+
+describe("formatCents (Intl-only display)", () => {
+  it.each([
+    [125049, "USD", "en-US", "$1,250.49"],
+    [5, "USD", "en-US", "$0.05"],
+    [0, "USD", "en-US", "$0.00"],
+  ])(
+    "formatCents(%i, %s, %s) -> %s (tabular-ready)",
+    (cents, currency, locale, expected) => {
+      expect(formatCents(cents, currency as never, locale)).toBe(expected);
+    }
+  );
+
+  it("places the € symbol after the amount in de-DE", () => {
+    const formatted = formatCents(123456, "EUR", "de-DE");
+    expect(formatted.endsWith("€")).toBe(true);
+    expect(formatted.replace(/\u00A0|\s/g, "")).toContain("1.234,56");
+  });
+
+  it("renders £ with en-GB placement", () => {
+    expect(formatCents(999, "GBP", "en-GB")).toBe("£9.99");
+  });
+
+  it("renders ₹ natively with Indian digit grouping", () => {
+    const formatted = formatCents(10000000, "INR", "en-IN"); // ₹1,00,000.00
+    expect(formatted.startsWith("₹")).toBe(true);
+    expect(formatted).toContain("1,00,000.00");
+  });
+
+  it("handles negative cents deterministically", () => {
+    expect(formatCents(-250, "USD", "en-US")).toBe("-$2.50");
+  });
+
+  it("rounds defensively when handed a stray float instead of cents", () => {
+    expect(formatCents(2450.4, "USD", "en-US")).toBe("$24.50");
+    expect(formatCents(2450.6, "USD", "en-US")).toBe("$24.51");
+  });
+
+  it("falls back to en-US when navigator is unavailable (SSR guard)", () => {
+    vi.stubGlobal("navigator", undefined);
+    expect(formatCents(123456, "USD")).toBe("$1,234.56");
+    vi.unstubAllGlobals();
+  });
+
+  it("falls back to en-US when navigator.language is empty", () => {
+    vi.stubGlobal("navigator", { language: "" });
+    expect(formatCents(123456, "USD")).toBe("$1,234.56");
+    vi.unstubAllGlobals();
+  });
+});
+
+describe("round-trip property (1k fuzz)", () => {
+  it("formatCents(parse(x)) displays every keypad value without float artifacts", () => {
+    const random = mulberry32(0xa0a502);
+
+    const randomKeypadString = (): string => {
+      const intDigits = 1 + Math.floor(random() * 9); // 1..9
+      let intPart = "";
+      for (let i = 0; i < intDigits; i++) {
+        intPart += Math.floor(random() * 10);
+      }
+      if (random() < 0.25) {
+        intPart = String(Number(intPart)); // sprinkle leading-zero cases
+        if (intPart.length > 9) intPart = intPart.slice(0, 9);
+      }
+      const roll = random();
+      let out = intPart;
+      if (roll < 0.33) {
+        out += "." + Array.from({ length: 1 }, () => Math.floor(random() * 10));
+      } else if (roll < 0.66) {
+        out +=
+          "." +
+          Array.from({ length: 2 }, () => Math.floor(random() * 10)).join("");
+      } else if (roll < 0.78) {
+        out += "," + Math.floor(random() * 10);
+      }
+      return out;
+    };
+
+    for (let i = 0; i < 1000; i++) {
+      const raw = randomKeypadString();
+      const cents = parseAmountToCents(raw);
+      expect(cents).not.toBeNull();
+
+      const formatted = formatCents(cents!, "USD", "en-US");
+      const normalizedDisplay = formatted.replace(/[$,]/g, "");
+
+      // rebuild the exact expected display text via pure string logic
+      const normalizedInput = raw.replace(",", ".");
+      const dotAt = normalizedInput.indexOf(".");
+      const intText =
+        dotAt >= 0 ? normalizedInput.slice(0, dotAt) : normalizedInput;
+      const fracText =
+        dotAt >= 0 ? (normalizedInput.slice(dotAt + 1) + "00").slice(0, 2) : "00";
+      const major = String(Number(intText)); // parse strips leading zeros
+
+      expect(normalizedDisplay).toBe(`${major}.${fracText}`);
+    }
+  });
+});

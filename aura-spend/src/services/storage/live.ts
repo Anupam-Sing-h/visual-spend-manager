@@ -1,0 +1,79 @@
+import { useLiveQuery } from "dexie-react-hooks";
+import type {
+  AppSettingsRecord,
+  CategoryNode,
+  CategoryTreeItem,
+  Cents,
+  Transaction,
+} from "@/types/models";
+import { getDatabase } from "./DexieDatabase";
+import { buildCategoryTree, fetchActiveCategories, fetchTransactionsByDate, fetchTransactionsByMonth, readSettingsRow, summarizeDailySpend } from "./DexieRepository";
+import { computeLeafShortcuts } from "@/utils/leafShortcuts";
+
+/**
+ * Live-query seam (TECH §7, invariants I10/I11).
+ *
+ * This file is the ONLY reactive door between Dexie and React. Components
+ * consume these hooks and never import `dexie`, the database class, or the
+ * repository directly — enforced by an ESLint rule over `src/components/**`.
+ *
+ * Dexie's liveQuery re-runs the querier whenever an underlying table changes
+ * — including writes arriving from OTHER connections/tabs to the same DB —
+ * so no manual invalidation exists anywhere in the app.
+ */
+
+export function useLiveTransactionsByDate(
+  dateStr: string
+): Transaction[] | undefined {
+  return useLiveQuery(
+    () => fetchTransactionsByDate(getDatabase(), dateStr),
+    [dateStr]
+  );
+}
+
+export function useLiveTransactionsByMonth(
+  yearMonth: string
+): Transaction[] | undefined {
+  return useLiveQuery(
+    () => fetchTransactionsByMonth(getDatabase(), yearMonth),
+    [yearMonth]
+  );
+}
+
+export function useLiveCategoryTree(
+  monthYear?: string
+): CategoryTreeItem[] | undefined {
+  const month = monthYear ?? null;
+  return useLiveQuery(() => buildCategoryTree(getDatabase(), month ?? undefined), [
+    month,
+  ]);
+}
+
+export function useLiveLeafShortcuts(limit = 6): CategoryNode[] | undefined {
+  return useLiveQuery(async () => {
+    const db = getDatabase();
+    const [nodes, recentLogs] = await Promise.all([
+      fetchActiveCategories(db),
+      // headroom superset of the scorer's trailing-50 after tombstone filtering
+      db.transactions.orderBy("date").reverse().limit(200).toArray(),
+    ]);
+    return computeLeafShortcuts(recentLogs, nodes, limit);
+  }, [limit]);
+}
+
+export function useLiveDailySpend(
+  yearMonth: string
+): Record<string, Cents> | undefined {
+  return useLiveQuery(
+    () => summarizeDailySpend(getDatabase(), yearMonth),
+    [yearMonth]
+  );
+}
+
+/** `undefined` while loading OR before first seeding; never a bare null. */
+export function useLiveSettings(): AppSettingsRecord | undefined {
+  return useLiveQuery(async () => {
+    const row = await readSettingsRow(getDatabase());
+    return row === null ? undefined : row;
+  }, []);
+}

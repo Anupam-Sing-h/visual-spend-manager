@@ -17,8 +17,6 @@ export default defineConfig({
     coverage: {
       provider: "v8",
       reporter: ["text", "html", "lcov"],
-      // I23 hard gates (100% branches on money/allocation/leafShortcuts)
-      // activate with Sprint 02 when those modules land.
       include: [
         "src/utils/**",
         "src/lib/**",
@@ -27,6 +25,51 @@ export default defineConfig({
         "src/components/**",
         "src/services/storage/**",
       ],
+      thresholds: {
+        // I23 — Financial Math Test Mandate (activated S02-T01, first commit):
+        // 100% branches on money.ts / mathAllocation.ts / leafShortcuts.ts;
+        // ≥95% branches on validation.ts; ≥90% on the Dexie storage engine
+        // files. Legacy Sprint-01 scaffolding (StubRepository et al.) is
+        // intentionally outside these gates and retires with the Dexie swap.
+        // Glob keys that have not landed yet simply match no files.
+        "src/utils/money.ts": {
+          branches: 100,
+          functions: 100,
+          lines: 100,
+          statements: 100,
+        },
+        "src/utils/mathAllocation.ts": {
+          branches: 100,
+          functions: 100,
+          lines: 100,
+          statements: 100,
+        },
+        "src/utils/leafShortcuts.ts": {
+          branches: 100,
+          functions: 100,
+          lines: 100,
+          statements: 100,
+        },
+        "src/utils/validation.ts": { branches: 95 },
+        "src/services/storage/DexieDatabase.ts": {
+          branches: 90,
+          functions: 90,
+          lines: 90,
+          statements: 90,
+        },
+        "src/services/storage/DexieRepository.ts": {
+          branches: 90,
+          functions: 90,
+          lines: 90,
+          statements: 90,
+        },
+        "src/services/storage/live.ts": {
+          branches: 90,
+          functions: 90,
+          lines: 90,
+          statements: 90,
+        },
+      },
     },
   },
 });

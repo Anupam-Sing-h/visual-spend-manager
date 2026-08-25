@@ -2,6 +2,10 @@ import "@testing-library/jest-dom/vitest";
 import { cleanup } from "@testing-library/react";
 import { afterEach } from "vitest";
 
+// jsdom ships no IndexedDB — the storage engine tests run against
+// fake-indexeddb (S01-T01 toolchain, activated with the first DB consumer).
+import "fake-indexeddb/auto";
+
 afterEach(() => {
   cleanup();
 });

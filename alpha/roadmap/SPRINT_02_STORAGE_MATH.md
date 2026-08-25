@@ -1,6 +1,6 @@
 # Sprint 02 — Storage Engine, Dexie Database & Financial Math
 
-**Status:** ☐ not-started  
+**Status:** ✔ complete (see `reports/SPRINT_02_REPORT.md`)  
 **Phase:** 1 · **Depends on:** Sprint 01 complete · **Tickets:** 13 · **Screens touched:** none (domain layer)  
 **Advisory:** Can run in PARALLEL with Sprint 03's design exploration only after T01–T03 land; Sprints 03/04/06 hard-block on this sprint's contracts.
 
@@ -26,25 +26,25 @@ Tickets strictly S02-T01 … T13. End with the Sprint Report (per-ticket evidenc
 Deliver the entire typed data spine — models, validation, Dexie schema, repository implementation, reactive seam, and the three financial-math utilities — with such rigorous automated proof that every later sprint trusts it blindly.
 
 ## Prerequisites (must verify before starting)
-- [ ] S01 exit criteria met (providers, toolchain, CI green).
-- [ ] `fake-indexeddb` installed and wired into Vitest config (S01-T01 delivered config).
+- [x] S01 exit criteria met (providers, toolchain, CI green).
+- [x] `fake-indexeddb` installed and wired into Vitest config (S01-T01 delivered config). *(Verified during T03: the package was present but never imported — wired globally in `vitest.setup.ts`; see report deviation #1.)*
 
 ## Ticket Tracker
 | ID | Ticket | Status |
 | :--- | :--- | :--- |
-| S02-T01 | Domain models `types/models.ts` | ☐ |
-| S02-T02 | Valibot schema pack `utils/validation.ts` | ☐ |
-| S02-T03 | Dexie database v1 + client singleton | ☐ |
-| S02-T04 | Transaction CRUD with soft-delete tombstones | ☐ |
-| S02-T05 | Category CRUD, reparent integrity & delete-guard | ☐ |
-| S02-T06 | Budget configs + daily spend aggregation | ☐ |
-| S02-T07 | Receipt Blob attachments | ☐ |
-| S02-T08 | Settings singleton store | ☐ |
-| S02-T09 | Live-query seam `services/storage/live.ts` | ☐ |
-| S02-T10 | Money engine `utils/money.ts` | ☐ |
-| S02-T11 | Hare-Niemeyer allocator `utils/mathAllocation.ts` | ☐ |
-| S02-T12 | Leaf-shortcut scorer `utils/leafShortcuts.ts` | ☐ |
-| S02-T13 | Calendar matrix generator `useCalendarMatrix` | ☐ |
+| S02-T01 | Domain models `types/models.ts` | ✔ |
+| S02-T02 | Valibot schema pack `utils/validation.ts` | ✔ |
+| S02-T03 | Dexie database v1 + client singleton | ✔ |
+| S02-T04 | Transaction CRUD with soft-delete tombstones | ✔ |
+| S02-T05 | Category CRUD, reparent integrity & delete-guard | ✔ |
+| S02-T06 | Budget configs + daily spend aggregation | ✔ |
+| S02-T07 | Receipt Blob attachments | ✔ |
+| S02-T08 | Settings singleton store | ✔ |
+| S02-T09 | Live-query seam `services/storage/live.ts` | ✔ |
+| S02-T10 | Money engine `utils/money.ts` | ✔ |
+| S02-T11 | Hare-Niemeyer allocator `utils/mathAllocation.ts` | ✔ |
+| S02-T12 | Leaf-shortcut scorer `utils/leafShortcuts.ts` | ✔ |
+| S02-T13 | Calendar matrix generator `useCalendarMatrix` | ✔ |
 
 ---
 

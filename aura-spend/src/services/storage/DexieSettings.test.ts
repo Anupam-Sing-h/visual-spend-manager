@@ -1,0 +1,192 @@
+import { Blob as NodeBlob } from "node:buffer";
+import { beforeEach, describe, expect, it } from "vitest";
+import { DexieRepository } from "@/services/storage/DexieRepository";
+import {
+  getDatabase,
+  resetDatabaseForTests,
+} from "@/services/storage/DexieDatabase";
+import { parseSnapshot, SchemaValidationError } from "@/utils/validation";
+import type { AppSettings } from "@/types/models";
+
+let repo: DexieRepository;
+
+beforeEach(async () => {
+  await resetDatabaseForTests();
+  repo = new DexieRepository();
+});
+
+describe("settings singleton (ADR-15 / FR-SET)", () => {
+  it("first read seeds exactly one row with the documented defaults", async () => {
+    const settings = await repo.getSettings();
+
+    expect(settings.id).toBe("app-settings");
+    expect(settings.theme).toBe("aurora-sage");
+    expect(settings.accentColor).toBe("emerald");
+    expect(settings.currencyCode).toBe("USD");
+    expect(settings.autoSnapshotEnabled).toBe(true);
+    expect(settings.hapticFeedbackEnabled).toBe(true);
+    expect(settings.reduceTransparency).toBe(false);
+    expect(settings.privacyShieldEnabled).toBe(false);
+
+    const db = getDatabase();
+    expect(await db.appSettings.count()).toBe(1);
+
+    // second read returns the SAME row, no duplicate seeding
+    expect(await repo.getSettings()).toEqual(settings);
+    expect(await db.appSettings.count()).toBe(1);
+  });
+
+  it("patch merge preserves unspecified keys; sequential patches accumulate", async () => {
+    await repo.getSettings();
+
+    await repo.updateSettings({ currencyCode: "INR" });
+    const afterBoth = await repo.updateSettings({ theme: "oled-black" });
+
+    // second patch did NOT clobber the first
+    expect(afterBoth.currencyCode).toBe("INR");
+    expect(afterBoth.theme).toBe("oled-black");
+    expect(afterBoth.id).toBe("app-settings");
+    expect(afterBoth.hapticFeedbackEnabled).toBe(true); // untouched default
+
+    expect(await getDatabase().appSettings.count()).toBe(1);
+  });
+
+  it("rejects contract-breaking patches (unknown currency, bad theme)", async () => {
+    // hostile runtime payloads (cast past the compile-time union) must still
+    // be stopped by the schema guard at the storage boundary
+    await expect(
+      repo.updateSettings({ currencyCode: "JPY" } as unknown as Partial<AppSettings>)
+    ).rejects.toBeInstanceOf(SchemaValidationError);
+    await expect(
+      repo.updateSettings({ theme: "solar-flare" } as unknown as Partial<AppSettings>)
+    ).rejects.toBeInstanceOf(SchemaValidationError);
+
+    // rejected patch left the row untouched
+    const settings = await repo.getSettings();
+    expect(settings.currencyCode).toBe("USD");
+  });
+});
+
+describe("vault serialization layer (TECH §5 envelope / §16 flow)", () => {
+  it("createBackupSnapshot emits a parseable v4 envelope incl. base64 receipts", async () => {
+    const cat = await repo.addCategoryNode({
+      name: "Food",
+      icon: "utensils",
+      colorHex: "#00AA88",
+      parentId: null,
+      orderIndex: 0,
+    });
+    const tx = await repo.addTransaction({
+      amountCents: 2500,
+      type: "expense",
+      date: "2026-08-25",
+      categoryId: cat.id,
+      isRecurring: false,
+    });
+    const bytes = new Uint8Array([42, 7, 13, 200]);
+    await repo.attachReceipt(
+      tx.id,
+      new NodeBlob([bytes]) as unknown as Blob,
+      "image/png"
+    );
+    await repo.setMonthlyBudget({
+      monthYear: "2026-08",
+      totalBudgetCapCents: 300000,
+    });
+    await repo.updateSettings({ currencyCode: "EUR" });
+
+    const snapshot = await repo.createBackupSnapshot();
+
+    // passes the admission pipeline as a canonical v4 payload
+    const parsed = parseSnapshot(snapshot);
+    expect(parsed.kind).toBe("v4");
+
+    expect(snapshot.transactions).toHaveLength(1);
+    expect(snapshot.categories).toHaveLength(1);
+    expect(snapshot.budgets).toHaveLength(1);
+    expect(snapshot.settings.currencyCode).toBe("EUR");
+    expect(snapshot.receipts).toHaveLength(1);
+
+    // base64 decodes to EXACT fixture bytes (I13 transient exception works)
+    const b64 = snapshot.receipts[0]!.base64Data;
+    expect(Buffer.from(b64, "base64").equals(Buffer.from(bytes))).toBe(true);
+    expect(snapshot.receipts[0]!.mimeType).toBe("image/png");
+  });
+
+  it("restore round-trip: create → wipe → restore rebuilds every store", async () => {
+    const cat = await repo.addCategoryNode({
+      name: "Transport",
+      icon: "bus",
+      colorHex: "#3355FF",
+      parentId: null,
+      orderIndex: 0,
+    });
+    const tx = await repo.addTransaction({
+      amountCents: 1250,
+      type: "expense",
+      date: "2026-08-20",
+      categoryId: cat.id,
+      isRecurring: false,
+      note: "metro card",
+    });
+    await repo.attachReceipt(
+      tx.id,
+      new NodeBlob([new Uint8Array([1, 2, 3, 4, 5])]) as unknown as Blob,
+      "image/jpeg"
+    );
+    await repo.setMonthlyBudget({
+      monthYear: "2026-08",
+      totalBudgetCapCents: 150000,
+      dailyBurnCapCents: 5000,
+    });
+    await repo.updateSettings({ accentColor: "violet" });
+
+    const snapshot = await repo.createBackupSnapshot();
+
+    await repo.clearAllData();
+    const db = getDatabase();
+    expect(await db.transactions.count()).toBe(0);
+    expect(await db.categories.count()).toBe(0);
+    expect(await db.budgets.count()).toBe(0);
+    expect(await db.receiptBlobs.count()).toBe(0);
+
+    await expect(repo.restoreFromSnapshot(snapshot)).resolves.toBe(true);
+
+    expect(await db.transactions.count()).toBe(1);
+    expect(await db.categories.count()).toBe(1);
+    expect(await db.budgets.count()).toBe(1);
+    expect(await db.receiptBlobs.count()).toBe(1);
+
+    const restoredTx = await repo.getTransactionById(tx.id);
+    expect(restoredTx!.note).toBe("metro card");
+
+    const restoredReceipt = await db.receiptBlobs.toArray();
+    expect(restoredReceipt[0]!.mimeType).toBe("image/jpeg");
+    expect(restoredReceipt[0]!.byteSize).toBe(5);
+
+    // settings singleton restored under its literal id
+    const settings = await repo.getSettings();
+    expect(settings.accentColor).toBe("violet");
+    expect(settings.id).toBe("app-settings");
+  });
+
+  it("failed validation leaves current data untouched", async () => {
+    const cat = await repo.addCategoryNode({
+      name: "Keep Me",
+      icon: "x",
+      colorHex: "#FFFFFF",
+      parentId: null,
+      orderIndex: 0,
+    });
+
+    const garbage = { format: "nope" } as unknown as Parameters<
+      typeof repo.restoreFromSnapshot
+    >[0];
+    await expect(repo.restoreFromSnapshot(garbage)).rejects.toBeInstanceOf(
+      SchemaValidationError
+    );
+
+    // data survived the aborted restore
+    expect(await repo.getAllCategoryNodes().then((n) => n[0]!.id)).toBe(cat.id);
+  });
+});

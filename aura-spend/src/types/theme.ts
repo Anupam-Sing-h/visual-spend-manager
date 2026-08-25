@@ -1,6 +1,7 @@
 /**
- * Sprint-scoped theme primitives (S01-T02).
- * S01-T06 folds the full domain model set into `src/types/models.ts`
- * per TECH §5; `ThemeMode` stays the canonical import from here.
+ * Sprint-01 theme primitive — consolidated in S02-T01.
+ * `src/types/models.ts` is the canonical home of `ThemeMode` (TECH §5
+ * single-file mandate); this module re-exports it so the Sprint-01 theme
+ * engine keeps its import site stable.
  */
-export type ThemeMode = "aurora-sage" | "twilight-slate" | "frost-light" | "oled-black";
+export type { AccentColor, ThemeMode } from "./models";
