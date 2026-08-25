@@ -2,11 +2,16 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { format, parseISO } from "date-fns";
-import { CalendarDays, LayoutGrid } from "lucide-react";
+import { CalendarDays, ChevronDown, LayoutGrid } from "lucide-react";
 import { SheetShell } from "./SheetShell";
 import { SmartLeafChips } from "./SmartLeafChips";
 import { NumpadKeypad } from "./NumpadKeypad";
 import { CategoryBrowser } from "./CategoryBrowser";
+import {
+  TransactionDetailsFields,
+  type DetailsState,
+  type RecurrenceChoice,
+} from "./TransactionDetailsFields";
 import {
   useLiveCategoryTree,
   useLiveLeafShortcuts,
@@ -66,23 +71,46 @@ export function QuickLogDrawer() {
   const activeDate = useAppStore((s) => s.activeDate);
   const closeDrawer = useAppStore((s) => s.closeDrawer);
 
+  const targetDate = prefillDate ?? activeDate ?? currentIsoDate();
+  const symbol = useMemo(
+    () => currencySymbol(settings?.currencyCode ?? "USD"),
+    [settings?.currencyCode]
+  );
+
   // Browse-picker navigation state (S03-T09): null = root level. Reset on
   // close; the AMOUNT deliberately survives breadcrumb back-tracking.
   const [browseOpen, setBrowseOpen] = useState(false);
   const [openParentId, setOpenParentId] = useState<string | null>(null);
+  // Details expander (S03-T10) — collapsed by default: the fast path never
+  // requires a single extra tap.
+  const [detailsOpen, setDetailsOpen] = useState(false);
+  const [receiptFile, setReceiptFile] = useState<File | null>(null);
+
+  function initialDetails(dateIso: string): DetailsState {
+    return { date: dateIso, note: "", tags: [], recurrence: "none" };
+  }
+  const [details, setDetails] = useState<DetailsState>(() =>
+    initialDetails(targetDate)
+  );
+
   useEffect(() => {
-    if (!open && browseOpen) {
+    if (open) {
+      setDetails(initialDetails(targetDate));
+      setReceiptFile(null);
+      setDetailsOpen(false);
       setBrowseOpen(false);
       setOpenParentId(null);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open]);
 
-  const targetDate = prefillDate ?? activeDate ?? currentIsoDate();
-  const symbol = useMemo(
-    () => currencySymbol(settings?.currencyCode ?? "USD"),
-    [settings?.currencyCode]
-  );
+  /** Boundary guard mirroring FR-LOG-04 — save stays blocked while red. */
+  const detailsInvalid =
+    details.note.length > 500 || details.tags.length > 5;
+
+  function patchDetails(next: Partial<DetailsState>): void {
+    setDetails((current) => ({ ...current, ...next }));
+  }
 
   async function saveWithCategory(categoryId: string): Promise<void> {
     const cents = parseAmountToCents(display);
@@ -90,18 +118,35 @@ export function QuickLogDrawer() {
       haptics.error();
       return;
     }
+    if (detailsInvalid) {
+      haptics.error();
+      return;
+    }
+
+    const writeDate = detailsOpen ? details.date : targetDate;
 
     // Optimistic close + feedback NOW; write continues in the background.
     closeDrawer();
     haptics.commit();
-    await repository.addTransaction({
+    const saved = await repository.addTransaction({
       amountCents: cents,
       type: "expense",
-      date: targetDate,
+      date: writeDate,
       time: currentClock(),
       categoryId,
-      isRecurring: false,
+      note: details.note.length > 0 ? details.note : undefined,
+      tags: details.tags.length > 0 ? details.tags : undefined,
+      isRecurring: details.recurrence !== "none",
+      recurringFrequency:
+        details.recurrence === "none"
+          ? undefined
+          : (details.recurrence as Exclude<RecurrenceChoice, "none">),
     });
+    // Receipt attaches AFTER the owning row exists; intake guards already
+    // ran client-side on selection (FR-LOG-04).
+    if (receiptFile !== null) {
+      await repository.attachReceipt(saved.id, receiptFile, receiptFile.type);
+    }
   }
 
   return (
@@ -167,6 +212,36 @@ export function QuickLogDrawer() {
           <LayoutGrid size={13} strokeWidth={1.5} aria-hidden="true" />
           {browseOpen ? "Back to quick categories" : "Browse all categories"}
         </button>
+
+        {/* Details expander — optional metadata, zero fast-path cost. */}
+        <button
+          type="button"
+          data-testid="details-toggle"
+          aria-expanded={detailsOpen}
+          onClick={() => {
+            haptics.tap();
+            setDetailsOpen((value) => !value);
+          }}
+          className="mx-auto flex min-h-9 items-center gap-1 text-[12px] font-semibold text-text-secondary transition-colors hover:text-text-primary"
+        >
+          <ChevronDown
+            size={14}
+            strokeWidth={1.5}
+            aria-hidden="true"
+            className={detailsOpen ? "rotate-180 transition-transform" : "transition-transform"}
+          />
+          {detailsOpen ? "Hide details" : "Add details (optional)"}
+        </button>
+
+        {detailsOpen && (
+          <TransactionDetailsFields
+            state={details}
+            onChange={patchDetails}
+            receiptFile={receiptFile}
+            onReceiptFileChange={setReceiptFile}
+            onError={haptics.error}
+          />
+        )}
 
         <NumpadKeypad display={display} onDisplayChange={setDisplay} />
       </div>
