@@ -35,6 +35,8 @@ interface CategoryEditDrawerProps {
   nodes: readonly CategoryTreeItem[];
   /** Flat lookup including subs — derive siblings without re-walking. */
   flatNodes: readonly CategoryTreeItem[];
+  /** S04-T04: hands deletion to the guided blocker flow (parent-hosted). */
+  onRequestDelete?: (node: CategoryTreeItem) => void;
 }
 
 /**
@@ -52,6 +54,7 @@ export function CategoryEditDrawer({
   target,
   nodes,
   flatNodes,
+  onRequestDelete,
 }: CategoryEditDrawerProps) {
   const repo = useRepository();
 
@@ -107,6 +110,17 @@ export function CategoryEditDrawer({
 
   const canSave =
     name.trim().length > 0 && !duplicateName && !capInvalid && !saving;
+
+  /** Fire-and-close helper for lifecycle buttons (archive/restore). */
+  const runLifecycle = (fn: () => Promise<unknown>): void => {
+    setSaving(true);
+    fn()
+      .then(() => onClose())
+      .catch((err: unknown) =>
+        setError(err instanceof Error ? err.message : "Operation failed")
+      )
+      .finally(() => setSaving(false));
+  };
 
   async function handleSave(): Promise<void> {
     if (!canSave) return;
@@ -363,6 +377,37 @@ export function CategoryEditDrawer({
                 </p>
               </div>
             </section>
+
+            {/* lifecycle / danger zone (S04-T04) */}
+            {isEdit && editing && (
+              <section aria-label="Lifecycle" className="flex flex-col gap-2">
+                <button
+                  type="button"
+                  data-testid="archive-toggle"
+                  disabled={saving}
+                  onClick={() =>
+                    runLifecycle(async () => {
+                      await repo.updateCategoryNode(editing.id, {
+                        isArchived: !editing.isArchived,
+                      });
+                    })
+                  }
+                  className="min-h-11 rounded-xl border border-hairline bg-card px-4 py-2 text-body font-medium text-text-primary"
+                >
+                  {editing.isArchived
+                    ? "Restore from archive"
+                    : "Archive category (hides from pickers, keeps history)"}
+                </button>
+                <button
+                  type="button"
+                  data-testid="request-delete"
+                  onClick={() => onRequestDelete?.(editing)}
+                  className="min-h-11 rounded-xl bg-[var(--tint-coral-bg)] px-4 py-2 text-body font-semibold text-[var(--tint-coral-fg)]"
+                >
+                  Delete sub-category…
+                </button>
+              </section>
+            )}
 
             <p className="pb-2 text-center text-label text-text-secondary">
               Live preview updates with your color and icon choice.

@@ -77,3 +77,21 @@ export function useLiveSettings(): AppSettingsRecord | undefined {
     return row === null ? undefined : row;
   }, []);
 }
+
+/**
+ * S04-T04 — live referencing-row count for the guided delete flow. Includes
+ * tombstones BY DESIGN so the blocker sheet's number always matches what
+ * `deleteCategoryNode` will enforce (guard parity).
+ */
+export function useLiveCategoryReferenceCount(
+  categoryId: string | null
+): number | undefined {
+  return useLiveQuery(
+    async () => {
+      if (categoryId === null) return 0;
+      const db = getDatabase();
+      return await db.transactions.where("categoryId").equals(categoryId).count();
+    },
+    [categoryId]
+  );
+}

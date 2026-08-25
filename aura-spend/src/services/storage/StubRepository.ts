@@ -177,6 +177,34 @@ export class StubRepository implements IExpenseRepository {
     await this.updateCategoryNode(id, { isDeleted: true });
   }
 
+  // --- Taxonomy lifecycle helpers (S04-T04 additive amendment) ------------
+  async countCategoryTransactions(categoryId: UUID): Promise<number> {
+    return [...this.transactions.values()].filter(
+      (t) => t.categoryId === categoryId
+    ).length;
+  }
+
+  async reassignCategoryTransactions(
+    fromCategoryId: UUID,
+    toCategoryId: UUID
+  ): Promise<number> {
+    if (!this.categories.has(toCategoryId)) {
+      throw new Error(`category ${toCategoryId} not found`);
+    }
+    let moved = 0;
+    for (const [id, t] of [...this.transactions]) {
+      if (t.categoryId !== fromCategoryId) continue;
+      this.transactions.set(id, {
+        ...t,
+        categoryId: toCategoryId,
+        updatedAt: now(),
+        version: t.version + 1,
+      });
+      moved += 1;
+    }
+    return moved;
+  }
+
   // --- Budgets & analytics ---
   async getBudgetForMonth(yearMonth: string): Promise<MonthlyBudgetConfig | null> {
     return this.budgets.get(yearMonth) ?? null;

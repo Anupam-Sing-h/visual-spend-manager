@@ -5,6 +5,7 @@ import { Pencil, Plus, Search, Tags, X } from "lucide-react";
 import { cn } from "@/lib/cn";
 import { useCategoryForest } from "@/hooks/useCategoryTree";
 import { useLiveSettings } from "@/services/storage/live";
+import { useRepository } from "@/components/providers/StorageProvider";
 import type { CategoryTreeItem, UUID } from "@/types/models";
 import { budgetProgress, type BudgetBand } from "@/utils/budgetProgress";
 import { formatCents, type SupportedCurrency } from "@/utils/money";
@@ -12,6 +13,7 @@ import {
   CategoryEditDrawer,
   type CategoryEditorTarget,
 } from "@/components/drawers/CategoryEditDrawer";
+import { DeleteGuardSheet } from "./DeleteGuardSheet";
 import { BudgetBar } from "./BudgetBar";
 import { CategoryIconBadge } from "./CategoryIconBadge";
 
@@ -57,12 +59,14 @@ function filterRoots(
  * ONE mounted component (no route unmount, I14 spirit).
  */
 export function CategoryManagerView() {
+  const repo = useRepository();
   const [monthKey] = useState(currentMonthKey);
   const [segment, setSegment] = useState<ManagerSegment>("list");
   const [searchQuery, setSearchQuery] = useState("");
   const [expandedIds, setExpandedIds] = useState<ReadonlySet<string>>(new Set());
   const [editorTarget, setEditorTarget] =
     useState<CategoryEditorTarget | null>(null);
+  const [deleteFlowId, setDeleteFlowId] = useState<UUID | null>(null);
 
   const forest = useCategoryForest(monthKey);
   const settings = useLiveSettings();
@@ -72,9 +76,22 @@ export function CategoryManagerView() {
   const query = searchQuery.trim().toLowerCase();
   const searching = query.length > 0;
 
-  const activeRoots = useMemo(
-    () => (forest ? filterRoots(forest.roots, query) : []),
-    [forest, query]
+  // FR-CAT-03: archived nodes vanish from the working list but stay in the
+  // forest (historical reporting intact) and reappear under "Archived".
+  const activeRoots = useMemo(() => {
+    if (!forest) return [];
+    const live = forest.roots
+      .filter((r) => !r.isArchived)
+      .map((r) => ({
+        ...r,
+        children: r.children.filter((c) => !c.isArchived),
+      }));
+    return filterRoots(live, query);
+  }, [forest, query]);
+
+  const archivedNodes = useMemo(
+    () => (forest ? forest.flat.filter((n) => n.isArchived) : []),
+    [forest]
   );
 
   function toggleExpanded(id: string): void {
@@ -178,18 +195,26 @@ export function CategoryManagerView() {
       {segment === "tree" ? (
         <TreeSegmentPlaceholder />
       ) : (
-        <ListSegment
-          forest={forest}
-          roots={activeRoots}
-          searching={searching}
-          query={searchQuery.trim()}
-          expandedIds={expandedIds}
-          onToggle={toggleExpanded}
-          money={money}
-          onEditNode={(id: UUID) =>
-            setEditorTarget({ editingId: id, initialParentId: null })
-          }
-        />
+        <>
+          <ListSegment
+            forest={forest}
+            roots={activeRoots}
+            searching={searching}
+            query={searchQuery.trim()}
+            expandedIds={expandedIds}
+            onToggle={toggleExpanded}
+            money={money}
+            onEditNode={(id: UUID) =>
+              setEditorTarget({ editingId: id, initialParentId: null })
+            }
+          />
+          {archivedNodes.length > 0 && !searching && (
+            <ArchivedSection
+              nodes={archivedNodes}
+              onRestore={(id) => void repo.updateCategoryNode(id, { isArchived: false })}
+            />
+          )}
+        </>
       )}
 
       {editorTarget && forest && (
@@ -200,6 +225,27 @@ export function CategoryManagerView() {
           target={editorTarget}
           nodes={forest.roots}
           flatNodes={forest.flat}
+          onRequestDelete={(n) => {
+            setEditorTarget(null);
+            setDeleteFlowId(n.id);
+          }}
+        />
+      )}
+
+      {deleteFlowId !== null && forest && forest.byId.has(deleteFlowId) && (
+        <DeleteGuardSheet
+          key={deleteFlowId}
+          node={forest.byId.get(deleteFlowId)!}
+          flatNodes={forest.flat}
+          onClose={() => setDeleteFlowId(null)}
+          onDeleted={() => {
+            setDeleteFlowId(null);
+            setExpandedIds((prev) => {
+              const next = new Set(prev);
+              next.delete(deleteFlowId);
+              return next;
+            });
+          }}
         />
       )}
     </div>
@@ -228,6 +274,48 @@ function TreeSegmentPlaceholder() {
     >
       Spatial tree graph lands with S04-T05.
     </div>
+  );
+}
+
+function ArchivedSection({
+  nodes,
+  onRestore,
+}: {
+  nodes: readonly CategoryTreeItem[];
+  onRestore: (id: UUID) => void;
+}) {
+  return (
+    <section
+      aria-label="Archived categories"
+      data-testid="archived-section"
+      className="flex flex-col gap-1 rounded-card border border-hairline bg-card p-card-padding opacity-80"
+    >
+      <h2 className="text-label uppercase text-text-secondary">
+        Archived ({nodes.length})
+      </h2>
+      {nodes.map((n) => (
+        <div
+          key={n.id}
+          data-testid={`archived-row-${n.name}`}
+          className="flex min-h-11 items-center justify-between gap-3"
+        >
+          <span className="flex min-w-0 items-center gap-3">
+            <CategoryIconBadge icon={n.icon} colorHex={n.colorHex} size={26} />
+            <span className="truncate text-body text-text-secondary">
+              {n.name}
+            </span>
+          </span>
+          <button
+            type="button"
+            data-testid={`restore-${n.name}`}
+            onClick={() => onRestore(n.id)}
+            className="min-h-11 px-2 text-body font-medium text-accent"
+          >
+            Restore
+          </button>
+        </div>
+      ))}
+    </section>
   );
 }
 

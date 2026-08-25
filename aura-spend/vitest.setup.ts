@@ -38,3 +38,14 @@ if (typeof window !== "undefined" && typeof window.ResizeObserver !== "function"
   }
   window.ResizeObserver = ResizeObserverStub;
 }
+
+// jsdom lacks pointer-capture APIs; vaul sheet drag handles need them (Sprint 04+).
+if (
+  typeof window !== "undefined" &&
+  typeof Element !== "undefined" &&
+  typeof Element.prototype.setPointerCapture !== "function"
+) {
+  Element.prototype.setPointerCapture = () => undefined;
+  Element.prototype.releasePointerCapture = () => undefined;
+  Element.prototype.hasPointerCapture = () => false;
+}

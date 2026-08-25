@@ -488,6 +488,47 @@ export class DexieRepository implements IExpenseRepository {
   }
 
   /**
+   * Guard-matching reference count (S04-T04): includes tombstones so the
+   * guided blocker sheet always agrees with what `deleteCategoryNode` will
+   * enforce a moment later.
+   */
+  async countCategoryTransactions(categoryId: UUID): Promise<number> {
+    return await this.db.transactions.where("categoryId").equals(categoryId).count();
+  }
+
+  /**
+   * Single-transaction bulk reassignment (PRD FR-CAT-04 guided flow):
+   * every referencing row — tombstones included, so history stays coherent —
+   * moves atomically; a mid-flight failure leaves the graph untouched.
+   */
+  async reassignCategoryTransactions(
+    fromCategoryId: UUID,
+    toCategoryId: UUID
+  ): Promise<number> {
+    return await this.db.transaction(
+      "rw",
+      // categories must be in scope: target existence is verified inside
+      [this.db.transactions, this.db.categories],
+      async () => {
+        await this.requireCategory(toCategoryId);
+        const rows = await this.db.transactions
+          .where("categoryId")
+          .equals(fromCategoryId)
+          .toArray();
+        for (const row of rows) {
+          await this.db.transactions.put({
+            ...row,
+            categoryId: toCategoryId,
+            updatedAt: nowIso(),
+            version: row.version + 1,
+          });
+        }
+        return rows.length;
+      }
+    );
+  }
+
+  /**
    * Delete-guarded removal (PRD FR-CAT-04): blocked with a typed error
    * naming the blocker count while live transactions reference the node —
    * or while active child categories hang below it (tree-integrity guard);

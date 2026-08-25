@@ -42,6 +42,23 @@ export interface IExpenseRepository {
   /** Blocked while transactions reference the node. */
   deleteCategoryNode(id: UUID): Promise<void>;
 
+  // --- Taxonomy lifecycle helpers (S04-T04 · additive amendment) ----------
+  /**
+   * Count of transaction rows referencing the node — INCLUDING soft-deleted
+   * tombstones, deliberately matching `deleteCategoryNode`'s guard so the
+   * guided flow's numbers can never disagree with the enforcement.
+   */
+  countCategoryTransactions(categoryId: UUID): Promise<number>;
+  /**
+   * Atomically move EVERY referencing row (tombstones included) from one
+   * category to another — the guided delete flow's bulk-reassignment
+   * primitive. Returns the number of rows moved.
+   */
+  reassignCategoryTransactions(
+    fromCategoryId: UUID,
+    toCategoryId: UUID
+  ): Promise<number>;
+
   // --- Budgets & analytics ---
   getBudgetForMonth(yearMonth: string): Promise<MonthlyBudgetConfig | null>;
   setMonthlyBudget(
