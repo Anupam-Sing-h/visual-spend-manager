@@ -27,6 +27,10 @@
   --color-text-primary: var(--text-primary);
   --color-text-secondary: var(--text-secondary);
   --color-accent: var(--accent-primary);
+  /* Budget-health scale (heatmap/budget/deltas ONLY — UI_DESIGN_SPEC §3.1) */
+  --color-mint: var(--tint-mint-fg);
+  --color-amber: var(--tint-amber-fg);
+  --color-coral: var(--tint-coral-fg);
 
   --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI",
     Roboto, sans-serif;
