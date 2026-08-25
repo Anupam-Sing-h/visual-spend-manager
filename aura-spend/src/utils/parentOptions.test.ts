@@ -83,6 +83,31 @@ describe("parentOptionsFor (S04-T03/T07)", () => {
     ]);
   });
 
+  it("roots tied on orderIndex fall back to name ordering", () => {
+    const zeta = node({ name: "Zeta", orderIndex: 0 });
+    const alpha = node({ name: "Alpha", orderIndex: 0 });
+    const options = parentOptionsFor([zeta, alpha]);
+    expect(options.map((o) => o.label)).toEqual([
+      "Top level (new group)",
+      "Alpha",
+      "Zeta",
+    ]);
+  });
+
+  it("corrupted ancestry (missing parent id) does not crash the exclusion walk", () => {
+    const root = node({ name: "Root" });
+    const orphan = node({ name: "Orphan", parentId: "ffffffff-0000-4000-8000-000000000000" });
+    const child = node({ name: "Child", parentId: orphan.id });
+
+    // editing the orphan: walk hits the missing link and terminates safely
+    const options = parentOptionsFor([root, orphan, child], orphan.id);
+    expect(options.map((o) => o.label)).toEqual([
+      "Top level (new group)",
+      "Root",
+    ]);
+    expect(canAttachTo([root, orphan, child], orphan.id, root.id)).toBe(true);
+  });
+
   it("canAttachTo mirrors the repository cycle guard", () => {
     const a = node({ name: "A" });
     const b = node({ name: "B", parentId: a.id });
