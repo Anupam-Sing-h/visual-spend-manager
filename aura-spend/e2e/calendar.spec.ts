@@ -1,5 +1,11 @@
 import { expect, test, type Page } from "@playwright/test";
 
+declare global {
+  interface Window {
+    __longTasks: number[];
+  }
+}
+
 /**
  * Sprint 03 E2E evidence — Calendar Hub & 2-Tap Quick-Log.
  * Runs against the built static export served by playwright.config's
