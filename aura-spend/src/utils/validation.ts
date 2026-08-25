@@ -137,6 +137,8 @@ export const TransactionInputSchema = v.object({
   isRecurring: v.boolean(),
   recurringFrequency: v.optional(RecurringFrequencySchema),
   receiptId: v.optional(UuidSchema),
+  /** Owning bill for materialized occurrences (S03-T13). */
+  billId: v.optional(UuidSchema),
 });
 
 export type TransactionInput = v.InferOutput<typeof TransactionInputSchema>;
@@ -234,6 +236,7 @@ export const StoredTransactionSchema = v.strictObject({
   isRecurring: v.boolean(),
   recurringFrequency: v.optional(RecurringFrequencySchema),
   receiptId: v.optional(UuidSchema),
+  billId: v.optional(UuidSchema),
 });
 
 /** Full persisted category node as found inside a snapshot. */

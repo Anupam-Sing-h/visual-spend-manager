@@ -63,6 +63,8 @@ export interface Transaction extends BaseEntity {
   recurringFrequency?: "weekly" | "monthly" | "yearly";
   /** FK -> receiptBlobs (Blob row). NEVER inline base64 (I13). */
   receiptId?: UUID;
+  /** Set when the row was materialized from a recurring bill (S03-T13). */
+  billId?: UUID;
 }
 
 /** Binary attachment stored natively in IndexedDB (I13). */

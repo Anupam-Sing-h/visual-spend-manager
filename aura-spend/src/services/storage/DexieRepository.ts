@@ -33,6 +33,7 @@ import type { IExpenseRepository } from "./IExpenseRepository";
 import type { AuraSpendDatabase } from "./DexieDatabase";
 import { getDatabase } from "./DexieDatabase";
 import { computeLeafShortcuts } from "@/utils/leafShortcuts";
+import { advanceOccurrence } from "@/utils/billProjection";
 
 type EntityBase =
   | "id"
@@ -744,6 +745,111 @@ export class DexieRepository implements IExpenseRepository {
         version: current.version + 1,
       });
     });
+  }
+
+  /**
+   * Mark Paid (FR-BILL-02): one atomic step — dated expense transaction ON
+   * the due date + nextDueDate advanced with month-end clamping. The
+   * generated transaction links back via `billId`.
+   */
+  async markBillPaid(
+    billId: UUID
+  ): Promise<{ bill: BillDefinition; transaction: Transaction }> {
+    return await this.db.transaction(
+      "rw",
+      [this.db.bills, this.db.transactions],
+      async (): Promise<{ bill: BillDefinition; transaction: Transaction }> => {
+        const bill = await this.db.bills.get(billId);
+        if (!bill || bill.isDeleted) {
+          throw new RecordNotFoundError("bill", billId);
+        }
+
+        const dueDate = bill.nextDueDate;
+        const record: Transaction = {
+          id: crypto.randomUUID(),
+          createdAt: nowIso(),
+          updatedAt: nowIso(),
+          isDeleted: false,
+          syncStatus: "local_only",
+          version: 1,
+          amountCents: bill.amountCents,
+          type: "expense",
+          date: dueDate,
+          time: undefined,
+          categoryId: bill.categoryId,
+          note: bill.title,
+          isRecurring: true,
+          recurringFrequency: bill.frequency,
+          billId,
+        };
+        await this.db.transactions.add(record);
+
+        const advanced = advanceOccurrence(
+          bill.nextDueDate,
+          bill.frequency,
+          Number(bill.nextDueDate.slice(8, 10))
+        );
+        const nextBill: BillDefinition = {
+          ...bill,
+          nextDueDate: advanced,
+          updatedAt: nowIso(),
+          version: bill.version + 1,
+        };
+        await this.db.bills.put(nextBill);
+
+        return { bill: nextBill, transaction: { ...record } };
+      }
+    );
+  }
+
+  /** Skip (FR-BILL-03): dismissal recorded by advancing — no transaction. */
+  async skipBillOccurrence(billId: UUID): Promise<BillDefinition> {
+    return await this.db.transaction("rw", this.db.bills, async () => {
+      const bill = await this.db.bills.get(billId);
+      if (!bill || bill.isDeleted) {
+        throw new RecordNotFoundError("bill", billId);
+      }
+      const next: BillDefinition = {
+        ...bill,
+        nextDueDate: advanceOccurrence(
+          bill.nextDueDate,
+          bill.frequency,
+          Number(bill.nextDueDate.slice(8, 10))
+        ),
+        updatedAt: nowIso(),
+        version: bill.version + 1,
+      };
+      await this.db.bills.put(next);
+      return next;
+    });
+  }
+
+  /**
+   * Auto-log catch-up (FR-BILL-02 opt-in): materializes EVERY past-due
+   * cycle for autoLog bills up to today, advancing as it goes. Iteration
+   * cap keeps a corrupted definition from writing unbounded rows.
+   */
+  async materializeAutoLogBills(todayIso: string): Promise<Transaction[]> {
+    validateWith("today", IsoDateSchema, todayIso);
+    const created: Transaction[] = [];
+    const bills = await this.getAllBills();
+
+    for (const bill of bills) {
+      if (!bill.autoLog) continue;
+      let guard = 0;
+      let cursor: BillDefinition | null =
+        bill.nextDueDate <= todayIso ? bill : null;
+
+      while (cursor !== null && guard < 60) {
+        const { transaction, bill: advanced } = await this.markBillPaid(
+          cursor.id
+        );
+        created.push(transaction);
+        cursor = advanced.nextDueDate <= todayIso ? advanced : null;
+        guard++;
+      }
+    }
+    return created;
   }
 
   // --- Receipt attachments --------------------------------------------------

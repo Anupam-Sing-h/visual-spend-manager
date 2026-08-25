@@ -21,6 +21,9 @@ const QuickLogDrawer = dynamic(() =>
 const TransactionEditSheet = dynamic(() =>
   import("./TransactionEditSheet").then((m) => m.TransactionEditSheet)
 );
+const BillDetailDrawer = dynamic(() =>
+  import("./BillDetailDrawer").then((m) => m.BillDetailDrawer)
+);
 
 export function CalendarDrawers() {
   const activeDrawer = useAppStore((s) => s.activeDrawer);
@@ -56,6 +59,7 @@ export function CalendarDrawers() {
       <DayDetailDrawer />
       <QuickLogDrawer />
       <TransactionEditSheet />
+      <BillDetailDrawer />
     </>
   );
 }

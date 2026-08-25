@@ -9,6 +9,7 @@ import { KpiCard } from "@/components/calendar/KpiCard";
 import { MonthHeader } from "@/components/calendar/MonthHeader";
 import { DayTimeline } from "@/components/calendar/DayTimeline";
 import { WeekStrip } from "@/components/calendar/WeekStrip";
+import { useRepository } from "@/components/providers/StorageProvider";
 import {
   hydrateViewPrefs,
   useAppStore,
@@ -27,13 +28,17 @@ export default function CalendarHome() {
   const activeMonth = useAppStore((s) => s.activeMonth);
   const activeDate = useAppStore((s) => s.activeDate);
   const viewMode = useAppStore((s) => s.viewMode);
+  const repository = useRepository();
   const [today, setToday] = useState<string | null>(null);
 
   useEffect(() => {
     const now = format(new Date(), "yyyy-MM-dd");
     hydrateViewPrefs(now);
     setToday(now);
-  }, []);
+    // Auto-log catch-up (FR-BILL-02 opt-in): materialize past-due cycles of
+    // autoLog bills. Fire-and-forget — never blocks first paint (I20).
+    void repository.materializeAutoLogBills(now).catch(() => undefined);
+  }, [repository]);
 
   if (today === null || activeMonth === null || activeDate === null) {
     return (

@@ -4,6 +4,7 @@ import { useCallback, useMemo } from "react";
 import { getDaysInMonth } from "date-fns";
 import { buildCalendarMatrix, currentIsoDate } from "@/hooks/useCalendarMatrix";
 import {
+  useLiveActiveBills,
   useLiveBudgetForMonth,
   useLiveDailySpend,
   useLiveSettings,
@@ -14,6 +15,7 @@ import {
   effectiveDailyCapCents,
   HEAT_BAND_CLASS,
 } from "@/utils/heatBands";
+import { projectBillDots, shiftDays } from "@/utils/billProjection";
 import { useAppStore } from "@/stores/useAppStore";
 import { DayCell } from "./DayCell";
 
@@ -66,8 +68,22 @@ export function CalendarGrid({ yearMonth, todayIso }: CalendarGridProps) {
     [dailySpend, dailyCap]
   );
 
+  // Bill commitment dots (FR-CAL-04 · S03-T13): memoized per (bills, month).
+  const activeBills = useLiveActiveBills();
+  const billDotCells = useMemo(() => {
+    if (activeBills === undefined) return undefined;
+    return projectBillDots(
+      activeBills,
+      `${yearMonth}-01`,
+      shiftDays(`${yearMonth}-01`, 40), // covers any 31-day month window
+      todayIso ?? currentIsoDate()
+    );
+  }, [activeBills, yearMonth, todayIso]);
+
   const handleSelect = useCallback(
-    (isoDate: string) => openDayDetail(isoDate),
+    (isoDate: string) => {
+      openDayDetail(isoDate);
+    },
     [openDayDetail]
   );
 
@@ -109,6 +125,7 @@ export function CalendarGrid({ yearMonth, todayIso }: CalendarGridProps) {
                     ? HEAT_BAND_CLASS[heatBands[cell.isoDate] ?? "neutral"]
                     : "heat-neutral"
                 }
+                billDots={billDotCells?.get(cell.isoDate)}
                 onSelect={handleSelect}
               />
             );
