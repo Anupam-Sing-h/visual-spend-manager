@@ -142,9 +142,9 @@ describe("CategoryManagerView (S04-T02)", () => {
     });
     expect(screen.getByTestId("sub-row-Cafes & Coffee")).toBeInTheDocument();
 
-    // switch to tree placeholder and back → expansion context preserved
+    // switch to the spatial canvas and back → expansion context preserved
     await user.click(screen.getByTestId("segment-tree"));
-    expect(screen.getByTestId("tree-segment")).toBeInTheDocument();
+    expect(screen.getByTestId("tree-canvas")).toBeInTheDocument();
     await user.click(screen.getByTestId("segment-list"));
     expect(screen.getByTestId("sub-row-Cafes & Coffee")).toBeInTheDocument();
 

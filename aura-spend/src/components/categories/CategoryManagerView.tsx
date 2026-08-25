@@ -14,6 +14,7 @@ import {
   type CategoryEditorTarget,
 } from "@/components/drawers/CategoryEditDrawer";
 import { DeleteGuardSheet } from "./DeleteGuardSheet";
+import { LinearTreeGraph } from "@/components/tree/LinearTreeGraph";
 import { BudgetBar } from "./BudgetBar";
 import { CategoryIconBadge } from "./CategoryIconBadge";
 
@@ -193,7 +194,19 @@ export function CategoryManagerView() {
       </div>
 
       {segment === "tree" ? (
-        <TreeSegmentPlaceholder />
+        forest ? (
+          <LinearTreeGraph
+            roots={activeRoots}
+            currency={currency}
+            grandSpentCents={forest.grandSpentCents}
+            onEditRequest={(id) =>
+              setEditorTarget({ editingId: id, initialParentId: null })
+            }
+            onDeleteRequest={(id) => setDeleteFlowId(id)}
+          />
+        ) : (
+          <div aria-busy="true" className="h-[380px] animate-pulse rounded-card border border-hairline bg-card opacity-60" />
+        )
       ) : (
         <>
           <ListSegment
@@ -263,17 +276,6 @@ function AddCategoryButton({ onAdd }: { onAdd: () => void }) {
     >
       <Plus size={20} strokeWidth={1.5} />
     </button>
-  );
-}
-
-function TreeSegmentPlaceholder() {
-  return (
-    <div
-      data-testid="tree-segment"
-      className="flex min-h-48 items-center justify-center rounded-card border border-dashed border-hairline p-6 text-center text-body text-text-secondary"
-    >
-      Spatial tree graph lands with S04-T05.
-    </div>
   );
 }
 
