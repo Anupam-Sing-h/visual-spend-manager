@@ -1,0 +1,185 @@
+"use client";
+
+import { useState } from "react";
+import dynamic from "next/dynamic";
+import { ChevronLeft, ChevronRight, Download } from "lucide-react";
+import { toast } from "sonner";
+import { useAppStore, type ReportsTab } from "@/stores/useAppStore";
+import { shiftYearMonth } from "@/utils/projection";
+import { cn } from "@/lib/cn";
+
+/**
+ * Reports shell (S05-T01 · PRD §5 journey J3 · Screen 10 layout).
+ *
+ * Sub-tab switching contract (invariants I14/I21):
+ *  - Each section module is a SEPARATE lazy chunk loaded on first activation.
+ *  - Once loaded a section STAYS MOUNTED — switching sub-tabs only toggles
+ *    the `hidden` attribute, so the shell never remounts, live queries never
+ *    refetch unchanged month data, and per-tab UI state survives round-trips.
+ *  - Charts are mounted exclusively inside these sections (I21).
+ */
+const OverviewSection = dynamic(
+  () => import("./OverviewSection").then((m) => m.OverviewSection),
+  { ssr: false, loading: () => <SectionSkeleton label="Overview" /> }
+);
+const CategoriesSection = dynamic(
+  () => import("./CategoriesSection").then((m) => m.CategoriesSection),
+  { ssr: false, loading: () => <SectionSkeleton label="Categories" /> }
+);
+const TrendsSection = dynamic(
+  () => import("./TrendsSection").then((m) => m.TrendsSection),
+  { ssr: false, loading: () => <SectionSkeleton label="Trends" /> }
+);
+
+const TABS: ReadonlyArray<{ id: ReportsTab; label: string }> = [
+  { id: "overview", label: "Overview" },
+  { id: "categories", label: "Categories" },
+  { id: "trends", label: "Trends" },
+];
+
+/** "2026-08" -> "August 2026" (client-only render — I07). */
+export function formatMonthLabel(yearMonth: string, locale = "en-US"): string {
+  const year = Number(yearMonth.slice(0, 4));
+  const month = Number(yearMonth.slice(5, 7));
+  return new Date(year, month - 1, 1).toLocaleString(locale, {
+    month: "long",
+    year: "numeric",
+  });
+}
+
+function SectionSkeleton({ label }: { label: string }) {
+  return (
+    <div
+      role="status"
+      aria-label={`Loading ${label}`}
+      aria-busy="true"
+      className="mt-stack-gap h-64 animate-pulse rounded-card border border-hairline bg-card"
+    />
+  );
+}
+
+export function ReportsHome() {
+  const activeMonth = useAppStore((s) => s.activeMonth);
+  const setActiveMonth = useAppStore((s) => s.setActiveMonth);
+  const activeTab = useAppStore((s) => s.reportsTab);
+  const setReportsTab = useAppStore((s) => s.setReportsTab);
+
+  // Lazy section mounting: a section renders on FIRST activation, then stays
+  // alive for the rest of the session (mount-once, keep-alive switching).
+  const [openedTabs, setOpenedTabs] = useState<ReadonlySet<ReportsTab>>(() => {
+    return new Set<ReportsTab>([useAppStore.getState().reportsTab]);
+  });
+
+  const openTab = (tab: ReportsTab): void => {
+    setReportsTab(tab);
+    setOpenedTabs((prev) => (prev.has(tab) ? prev : new Set(prev).add(tab)));
+  };
+
+  const onTablistKeyDown = (event: React.KeyboardEvent<HTMLDivElement>): void => {
+    const currentIndex = TABS.findIndex((t) => t.id === activeTab);
+    let nextIndex: number | null = null;
+    if (event.key === "ArrowRight") nextIndex = (currentIndex + 1) % TABS.length;
+    else if (event.key === "ArrowLeft")
+      nextIndex = (currentIndex - 1 + TABS.length) % TABS.length;
+    else if (event.key === "Home") nextIndex = 0;
+    else if (event.key === "End") nextIndex = TABS.length - 1;
+    if (nextIndex === null) return;
+    event.preventDefault();
+    openTab(TABS[nextIndex]!.id);
+    document.getElementById(`reports-tab-${TABS[nextIndex]!.id}`)?.focus();
+  };
+
+  const stepMonth = (delta: number): void => {
+    if (activeMonth === null) return;
+    setActiveMonth(shiftYearMonth(activeMonth, delta));
+  };
+
+  return (
+    <div className="p-container-margin">
+      <header className="flex items-center justify-between gap-2">
+        <h1 className="text-headline text-text-primary">Reports</h1>
+        <div className="flex items-center gap-2">
+          <div className="flex items-center rounded-full border border-hairline bg-card">
+            <button
+              type="button"
+              onClick={() => stepMonth(-1)}
+              aria-label="Previous month"
+              className="flex min-h-11 min-w-11 items-center justify-center rounded-full text-text-secondary hover:text-text-primary"
+            >
+              <ChevronLeft size={18} strokeWidth={1.5} aria-hidden="true" />
+            </button>
+            <span
+              data-testid="reports-month-label"
+              className="min-w-28 text-center text-body text-text-primary tabular"
+            >
+              {activeMonth === null ? "…" : formatMonthLabel(activeMonth)}
+            </span>
+            <button
+              type="button"
+              onClick={() => stepMonth(1)}
+              aria-label="Next month"
+              className="flex min-h-11 min-w-11 items-center justify-center rounded-full text-text-secondary hover:text-text-primary"
+            >
+              <ChevronRight size={18} strokeWidth={1.5} aria-hidden="true" />
+            </button>
+          </div>
+          <button
+            type="button"
+            onClick={() =>
+              toast("PDF / CSV export arrives with Sprint 06 (vault & exports).")
+            }
+            className="flex min-h-11 items-center gap-1.5 rounded-full border border-hairline bg-card px-3 text-body text-accent"
+          >
+            <Download size={16} strokeWidth={1.5} aria-hidden="true" />
+            Export
+          </button>
+        </div>
+      </header>
+
+      <div
+        role="tablist"
+        aria-label="Report sections"
+        onKeyDown={onTablistKeyDown}
+        className="mt-stack-gap flex rounded-full border border-hairline bg-card p-1"
+      >
+        {TABS.map((tab) => (
+          <button
+            key={tab.id}
+            id={`reports-tab-${tab.id}`}
+            type="button"
+            role="tab"
+            aria-selected={activeTab === tab.id}
+            aria-controls={`reports-panel-${tab.id}`}
+            tabIndex={activeTab === tab.id ? 0 : -1}
+            onClick={() => openTab(tab.id)}
+            className={cn(
+              "min-h-9 flex-1 rounded-full px-3 text-body transition-colors",
+              activeTab === tab.id
+                ? "bg-accent text-white"
+                : "text-text-secondary hover:text-text-primary"
+            )}
+          >
+            {tab.label}
+          </button>
+        ))}
+      </div>
+
+      {TABS.map((tab) =>
+        openedTabs.has(tab.id) ? (
+          <section
+            key={tab.id}
+            id={`reports-panel-${tab.id}`}
+            role="tabpanel"
+            aria-labelledby={`reports-tab-${tab.id}`}
+            hidden={activeTab !== tab.id}
+            className="mt-stack-gap"
+          >
+            {tab.id === "overview" ? <OverviewSection /> : null}
+            {tab.id === "categories" ? <CategoriesSection /> : null}
+            {tab.id === "trends" ? <TrendsSection /> : null}
+          </section>
+        ) : null
+      )}
+    </div>
+  );
+}

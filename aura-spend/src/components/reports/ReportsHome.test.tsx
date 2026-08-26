@@ -1,0 +1,153 @@
+import { render, screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { beforeEach, describe, expect, it } from "vitest";
+import { ReportsHome, formatMonthLabel } from "./ReportsHome";
+import { hydrateViewPrefs, useAppStore } from "@/stores/useAppStore";
+
+/**
+ * S05-T01 — shell contract tests. The three section modules are real
+ * dynamic imports; jsdom resolves them after a microtask, so assertions
+ * that need section DOM use the async findBy / waitFor helpers.
+ */
+
+async function renderShell() {
+  const view = render(<ReportsHome />);
+  // Wait for the initially-active section chunk to resolve.
+  await screen.findByTestId("overview-section");
+  return view;
+}
+
+describe("ReportsHome (S05-T01)", () => {
+  beforeEach(() => {
+    localStorage.clear();
+    useAppStore.setState({
+      activeMonth: null,
+      activeDate: null,
+      viewMode: "month",
+      activeDrawer: null,
+      subtreeFilterId: null,
+      reportsTab: "overview",
+    });
+    hydrateViewPrefs("2026-08-14");
+  });
+
+  it("renders header, segmented control and the active section", async () => {
+    await renderShell();
+    expect(screen.getByRole("heading", { name: "Reports" })).toBeVisible();
+    expect(screen.getByRole("tablist", { name: "Report sections" })).toBeVisible();
+    expect(screen.getByRole("tab", { name: "Overview" })).toHaveAttribute(
+      "aria-selected",
+      "true"
+    );
+    expect(screen.getByTestId("overview-section")).toBeVisible();
+  });
+
+  it("switching sub-tabs never remounts the shell nor the opened sections", async () => {
+    const user = userEvent.setup();
+    await renderShell();
+
+    const header = screen.getByRole("heading", { name: "Reports" });
+    const overviewPanel = screen.getByTestId("overview-section").parentElement!;
+    const overviewSectionNode = screen.getByTestId("overview-section");
+
+    await user.click(screen.getByRole("tab", { name: "Categories" }));
+    await screen.findByTestId("categories-section");
+
+    // Shell identity survives the switch (I14 — no remount, no flicker).
+    expect(screen.getByRole("heading", { name: "Reports" })).toBe(header);
+
+    await user.click(screen.getByRole("tab", { name: "Overview" }));
+    await waitFor(() =>
+      expect(screen.getByTestId("overview-section")).toBeVisible()
+    );
+
+    // The overview section is the SAME DOM node — it was kept alive, never
+    // unmounted, so its live queries never refetched unchanged month data.
+    expect(screen.getByTestId("overview-section")).toBe(overviewSectionNode);
+    expect(screen.getByTestId("overview-section").parentElement).toBe(
+      overviewPanel
+    );
+  });
+
+  it("inactive opened panels are hidden but stay mounted; unopened tabs stay lazy", async () => {
+    const user = userEvent.setup();
+    await renderShell();
+
+    await user.click(screen.getByRole("tab", { name: "Categories" }));
+    await screen.findByTestId("categories-section");
+
+    const overviewPanel = screen
+      .getByTestId("overview-section")
+      .parentElement as HTMLElement;
+    expect(overviewPanel).toHaveAttribute("hidden");
+
+    // Trends was never opened — its module must NOT have been fetched/mounted.
+    expect(screen.queryByTestId("trends-section")).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole("tab", { name: "Trends" }));
+    await screen.findByTestId("trends-section");
+    expect(screen.getByTestId("trends-section")).toBeVisible();
+  });
+
+  it("month selector is the single shared source across all three sections", async () => {
+    const user = userEvent.setup();
+    await renderShell();
+
+    expect(screen.getByTestId("reports-month-label")).toHaveTextContent(
+      "August 2026"
+    );
+
+    await user.click(screen.getByRole("button", { name: "Next month" }));
+    expect(useAppStore.getState().activeMonth).toBe("2026-09");
+    expect(screen.getByTestId("reports-month-label")).toHaveTextContent(
+      "September 2026"
+    );
+
+    // The shared month survives a sub-tab round-trip (one source, no copies).
+    await user.click(screen.getByRole("tab", { name: "Trends" }));
+    await screen.findByTestId("trends-section");
+    expect(useAppStore.getState().activeMonth).toBe("2026-09");
+    expect(screen.getByTestId("reports-month-label")).toHaveTextContent(
+      "September 2026"
+    );
+
+    await user.click(screen.getByRole("button", { name: "Previous month" }));
+    expect(useAppStore.getState().activeMonth).toBe("2026-08");
+  });
+
+  it("tablist supports roving-tabindex arrow/Home/End keyboard navigation", async () => {
+    const user = userEvent.setup();
+    await renderShell();
+
+    const overview = screen.getByRole("tab", { name: "Overview" });
+    const categories = screen.getByRole("tab", { name: "Categories" });
+    const trends = screen.getByRole("tab", { name: "Trends" });
+
+    expect(overview).toHaveAttribute("tabindex", "0");
+    expect(categories).toHaveAttribute("tabindex", "-1");
+
+    overview.focus();
+    await user.keyboard("{ArrowRight}");
+    expect(useAppStore.getState().reportsTab).toBe("categories");
+    expect(categories).toHaveFocus();
+    expect(categories).toHaveAttribute("tabindex", "0");
+    expect(overview).toHaveAttribute("tabindex", "-1");
+
+    await user.keyboard("{End}");
+    expect(useAppStore.getState().reportsTab).toBe("trends");
+    expect(trends).toHaveFocus();
+
+    await user.keyboard("{Home}");
+    expect(useAppStore.getState().reportsTab).toBe("overview");
+
+    // ArrowLeft wraps backwards from the first tab to the last.
+    await user.keyboard("{ArrowLeft}");
+    expect(useAppStore.getState().reportsTab).toBe("trends");
+  });
+
+  it("formatMonthLabel renders long-form month + year", () => {
+    expect(formatMonthLabel("2026-08")).toBe("August 2026");
+    expect(formatMonthLabel("2026-01")).toBe("January 2026");
+    expect(formatMonthLabel("2025-12")).toBe("December 2025");
+  });
+});
