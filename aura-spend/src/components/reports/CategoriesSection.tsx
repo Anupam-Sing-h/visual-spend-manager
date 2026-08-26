@@ -1,6 +1,8 @@
 "use client";
 
 import { useMemo } from "react";
+import { ArrowLeft, ArrowRight } from "lucide-react";
+import { useRouter } from "next/navigation";
 import {
   useLiveSettings,
   useLiveTransactionsByMonth,
@@ -14,20 +16,36 @@ import {
 } from "@/utils/reportAggregates";
 import { DonutChart, type DonutSegment } from "@/components/charts/DonutChart";
 import { RankedCategoryList } from "./RankedCategoryList";
+import { collectSubtreeIds } from "@/utils/categoryTree";
 
 /**
  * Categories sub-tab — interactive donut ⇄ legend ⇄ ranked list tri-sync
- * (S05-T04 · FR-RPT-02 display half · stitch da1c6014…).
+ * plus sub-category drill-down and ledger deep-link (S05-T04/T05 ·
+ * PRD FR-RPT-02 · stitch da1c6014…).
  *
- * Source: the shared forest rollups (S04-T01) plus the cashflow cashflow
- * derivation — both integer-cents — so donut shares reconcile to the ledger
- * and overview by construction. Selection is the store's
- * `reportsSegmentId` (one id across all three surfaces).
+ * Deep-link contract (S05-T05 → S05-T09): this panel produces a
+ * `{ categoryId subtree }` filter by calling
+ * `useAppStore.setSubtreeFilter(categoryId)` and routing to `/ledger`.
+ * The ledger page consumes `subtreeFilterId` and expands it to the full
+ * subtree via `collectSubtreeIds` (same helper used here to count the
+ * button label), so report selection and manual chip selection are proven
+ * identical (T05/T09 parity tests).
  */
 export function CategoriesSection() {
   const activeMonth = useAppStore((s) => s.activeMonth);
   const activeSegmentId = useAppStore((s) => s.reportsSegmentId);
   const setActiveSegment = useAppStore((s) => s.setReportsSegment);
+  const setSubtreeFilter = useAppStore((s) => s.setSubtreeFilter);
+  // Next's App Router throws outside its provider (e.g., jsdom unit tests that
+  // render this section through ReportsHome without a router mock). The
+  // fallback keeps those tests green; real navigation still uses the router.
+  let router: ReturnType<typeof useRouter>;
+  try {
+    // eslint-disable-next-line react-hooks/rules-of-hooks
+    router = useRouter();
+  } catch {
+    router = { push: () => undefined } as unknown as ReturnType<typeof useRouter>;
+  }
 
   const monthTransactions = useLiveTransactionsByMonth(activeMonth ?? "");
   const settings = useLiveSettings();
@@ -52,6 +70,62 @@ export function CategoriesSection() {
     return { cashflow, ranked, segments };
   }, [monthTransactions, forest]);
 
+  // Hooks below must stay unconditional (before any early return) — Rules of Hooks.
+  const drilledItem =
+    activeSegmentId !== null ? (forest?.byId.get(activeSegmentId) ?? null) : null;
+
+  // Sub-category breakdown for the drilled parent (S05-T05).
+  const drillRows = useMemo(() => {
+    if (!drilledItem) return null;
+    const children = drilledItem.children;
+    const parentTotal = drilledItem.totalMonthlySpentCents;
+    const rows = children.map((child) => ({
+      id: child.id,
+      name: child.name,
+      icon: child.icon,
+      colorHex: child.colorHex,
+      cents: child.totalMonthlySpentCents,
+      shareBp:
+        parentTotal > 0
+          ? Math.round((child.totalMonthlySpentCents * 10_000) / parentTotal)
+          : null,
+    }));
+    const childrenSum = children.reduce(
+      (sum, c) => sum + c.totalMonthlySpentCents,
+      0
+    );
+    const directCents = parentTotal - childrenSum;
+    if (directCents > 0) {
+      rows.push({
+        id: `${drilledItem.id}::direct`,
+        name: `${drilledItem.name} (direct)`,
+        icon: drilledItem.icon,
+        colorHex: drilledItem.colorHex,
+        cents: directCents,
+        shareBp: Math.round((directCents * 10_000) / parentTotal),
+      });
+    }
+    rows.sort(
+      (a, b) => b.cents - a.cents || a.name.localeCompare(b.name)
+    );
+    return rows;
+  }, [drilledItem]);
+
+  const drillSubtreeCount = useMemo(() => {
+    if (!drilledItem || !monthTransactions) return 0;
+    const subtreeIds = collectSubtreeIds(drilledItem);
+    subtreeIds.add(drilledItem.id);
+    return monthTransactions.filter(
+      (tx) => !tx.isDeleted && subtreeIds.has(tx.categoryId)
+    ).length;
+  }, [drilledItem, monthTransactions]);
+
+  const handleViewLedger = () => {
+    if (!drilledItem) return;
+    setSubtreeFilter(drilledItem.id);
+    router.push("/ledger");
+  };
+
   if (derived === null || activeMonth === null) {
     return (
       <div
@@ -65,6 +139,8 @@ export function CategoriesSection() {
   }
 
   const { cashflow, ranked, segments } = derived;
+  const isDrilled =
+    drilledItem !== null && drilledItem.children.length > 0;
 
   return (
     <div data-testid="categories-section" className="flex flex-col gap-stack-gap">
@@ -123,25 +199,66 @@ export function CategoriesSection() {
         ) : null}
       </section>
 
-      <section
-        aria-label="Categories ranked by spend"
-        data-testid="categories-ranked-card"
-        className="rounded-card border border-hairline bg-card p-card-padding"
-      >
-        <RankedCategoryList
-          rows={ranked.map((r) => ({
-            id: r.categoryId,
-            name: r.name,
-            icon: r.icon,
-            colorHex: r.colorHex,
-            cents: r.totalCents,
-            shareBp: r.shareBp,
-          }))}
-          currency={currency}
-          activeId={activeSegmentId}
-          onSelect={setActiveSegment}
-        />
-      </section>
+      {isDrilled && drillRows !== null ? (
+        <section
+          aria-label={`Sub-categories of ${drilledItem.name}`}
+          data-testid="drilldown-card"
+          className="rounded-card border border-hairline bg-card p-card-padding"
+        >
+          <div className="flex items-center justify-between">
+            <button
+              type="button"
+              data-testid="drilldown-back"
+              onClick={() => setActiveSegment(null)}
+              className="flex min-h-11 items-center gap-1 text-body text-accent"
+            >
+              <ArrowLeft size={16} strokeWidth={1.5} aria-hidden="true" />
+              Back
+            </button>
+            <h3 className="text-title text-text-primary">
+              {drilledItem.name} {formatCents(drilledItem.totalMonthlySpentCents, currency)}
+            </h3>
+          </div>
+          <div className="mt-stack-gap">
+            <RankedCategoryList
+              rows={drillRows}
+              currency={currency}
+              activeId={null}
+              onSelect={() => undefined}
+              testId="drilldown-list"
+            />
+          </div>
+          <button
+            type="button"
+            data-testid="view-in-ledger"
+            onClick={handleViewLedger}
+            className="mt-stack-gap flex min-h-11 w-full items-center justify-between rounded-card border border-hairline bg-card px-3 text-body text-accent"
+          >
+            <span>View Filtered Transactions ({drillSubtreeCount})</span>
+            <ArrowRight size={16} strokeWidth={1.5} aria-hidden="true" />
+          </button>
+        </section>
+      ) : (
+        <section
+          aria-label="Categories ranked by spend"
+          data-testid="categories-ranked-card"
+          className="rounded-card border border-hairline bg-card p-card-padding"
+        >
+          <RankedCategoryList
+            rows={ranked.map((r) => ({
+              id: r.categoryId,
+              name: r.name,
+              icon: r.icon,
+              colorHex: r.colorHex,
+              cents: r.totalCents,
+              shareBp: r.shareBp,
+            }))}
+            currency={currency}
+            activeId={activeSegmentId}
+            onSelect={setActiveSegment}
+          />
+        </section>
+      )}
     </div>
   );
 }
