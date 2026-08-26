@@ -5,6 +5,8 @@ import { OverviewSection } from "./OverviewSection";
 import { resetDatabaseForTests } from "@/services/storage/DexieDatabase";
 import { DexieRepository } from "@/services/storage/DexieRepository";
 import { hydrateViewPrefs, useAppStore } from "@/stores/useAppStore";
+import { currentIsoDate } from "@/hooks/useCalendarMatrix";
+import { daysElapsedFor, projectEom } from "@/utils/projection";
 import { formatCents } from "@/utils/money";
 
 /**
@@ -108,8 +110,31 @@ describe("OverviewSection (S05-T02)", () => {
     );
   });
 
-  it("negative-net month renders coral with explicit negative figures", async () => {
-    const cat = await repo.addCategoryNode({
+  it("burn gauge projects EOM vs cap via the shared projection helper (S05-T03)", async () => {
+    await seedAugust(); // income 5200.00, expenses 2500.00, cap 5000.00
+    await renderOverview();
+
+    // Mirror the component's clock seam exactly: elapsed days from the REAL
+    // today against the seeded August fixture.
+    const elapsed = daysElapsedFor("2026-08", currentIsoDate(), 31);
+    const projected = projectEom(250_000, elapsed, 31);
+    const gauge = screen.getByTestId("overview-gauge");
+    expect(gauge.textContent).toContain(formatCents(projected, "USD"));
+    expect(gauge.textContent).toContain(`${Math.round((projected / 500_000) * 100)}%`);
+    expect(screen.getByTestId("gauge-arc")).toHaveAttribute("role", "img");
+  });
+
+  it("gauge degrades to guidance copy when no budget exists", async () => {
+    const cat = await repo.addCategoryNode({ name: "Fun", icon: "ticket", colorHex: "#AF52DE", parentId: null, orderIndex: 0 });
+    await repo.addTransaction({ amountCents: 5000, type: "expense", date: "2026-08-05", categoryId: cat.id, isRecurring: false });
+    await renderOverview();
+    expect(screen.getByTestId("overview-gauge")).toHaveTextContent(
+      "Set a monthly budget to see your burn-rate projection."
+    );
+    expect(screen.queryByTestId("gauge-arc")).not.toBeInTheDocument();
+  });
+
+  it("negative-net month renders coral with explicit negative figures", async () => {    const cat = await repo.addCategoryNode({
       name: "Fun",
       icon: "ticket",
       colorHex: "#AF52DE",

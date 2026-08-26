@@ -1,0 +1,168 @@
+"use client";
+
+import { arcPath, clamp01, polarToCartesian, tickLine, type Point } from "./chartMath";
+import {
+  KPI_STATUS_CLASS,
+  kpiUsageStatus,
+  type KpiStatus,
+} from "@/utils/projection";
+import { cn } from "@/lib/cn";
+
+/**
+ * GaugeArc — 270° burn-rate projection gauge (S05-T03 · PRD FR-RPT-01 ·
+ * TECH §15). Pure SVG, data-driven props, zero animation primitives — the
+ * gauge is a static paint, so `prefers-reduced-motion` is respected
+ * vacuously and asserted by test (no transition/animation attributes ever
+ * rendered). Ratio > 1 clamps the ARC at 100% while the numeric label
+ * keeps showing the TRUE value (over-budget honesty).
+ *
+ * Threshold semantics reuse the shared S03-T04 ladder (`kpiUsageStatus`) —
+ * no duplicate math: <75% ok · 75–99% warn (amber) · ≥100% over (coral).
+ */
+
+const SIZE = 180;
+const CX = 90;
+const CY = 90;
+const RADIUS = 70;
+const STROKE = 12;
+const START_DEG = 135;
+const SWEEP_DEG = 270;
+const TICK_INNER = RADIUS - 6;
+const TICK_OUTER = RADIUS + 6;
+
+export interface GaugeGeometry {
+  clampedRatio: number;
+  trackPath: string;
+  valuePath: string;
+  tick75: { from: Point; to: Point };
+  tick100: { from: Point; to: Point };
+}
+
+/**
+ * Pure geometry — exported for golden tests. `ratio` is a display-domain
+ * float (used ÷ cap); the value arc clamps at the full 270° sweep.
+ */
+export function gaugeGeometry(ratio: number): GaugeGeometry {
+  const clampedRatio = clamp01(ratio);
+  const endAngle = START_DEG + clampedRatio * SWEEP_DEG;
+  return {
+    clampedRatio,
+    trackPath: arcPath(CX, CY, RADIUS, START_DEG, START_DEG + SWEEP_DEG),
+    valuePath: arcPath(CX, CY, RADIUS, START_DEG, endAngle),
+    tick75: tickLine(CX, CY, TICK_INNER, TICK_OUTER, START_DEG + 0.75 * SWEEP_DEG),
+    tick100: tickLine(CX, CY, TICK_INNER, TICK_OUTER, START_DEG + SWEEP_DEG),
+  };
+}
+
+export function gaugeStatus(ratio: number): KpiStatus {
+  // Integer-scaled reuse of the shared ladder (used·100 vs cap·100 with
+  // cap = 100) — identical boundaries, zero duplicated threshold math.
+  return kpiUsageStatus(Math.round(ratio * 100), 100);
+}
+
+interface GaugeArcProps {
+  /** used ÷ cap as a display-domain ratio (≥ 0; > 1 clamps the arc). */
+  ratio: number;
+  /** TRUE formatted percent for the center label, e.g. "128%". */
+  label: string;
+  sublabel?: string;
+  ariaLabel: string;
+  testId?: string;
+}
+
+export function GaugeArc({
+  ratio,
+  label,
+  sublabel,
+  ariaLabel,
+  testId = "gauge-arc",
+}: GaugeArcProps) {
+  const geo = gaugeGeometry(ratio);
+  const status = gaugeStatus(ratio);
+
+  return (
+    <svg
+      role="img"
+      aria-label={ariaLabel}
+      data-testid={testId}
+      viewBox={`0 0 ${SIZE} ${SIZE - 30}`}
+      className="mx-auto block max-w-56 text-text-secondary"
+    >
+      <path
+        d={geo.trackPath}
+        fill="none"
+        stroke="var(--hairline)"
+        strokeWidth={STROKE}
+        strokeLinecap="round"
+        data-testid={`${testId}-track`}
+      />
+      {geo.valuePath !== "" ? (
+        <path
+          d={geo.valuePath}
+          fill="none"
+          className={cn(KPI_STATUS_CLASS[status], "transition-colors")}
+          stroke="currentColor"
+          strokeWidth={STROKE}
+          strokeLinecap="round"
+          data-testid={`${testId}-value`}
+        />
+      ) : null}
+      <line
+        x1={geo.tick75.from.x}
+        y1={geo.tick75.from.y}
+        x2={geo.tick75.to.x}
+        y2={geo.tick75.to.y}
+        stroke="var(--tint-amber-fg)"
+        strokeWidth={2}
+        strokeLinecap="round"
+        data-testid={`${testId}-tick-75`}
+      />
+      <line
+        x1={geo.tick100.from.x}
+        y1={geo.tick100.from.y}
+        x2={geo.tick100.to.x}
+        y2={geo.tick100.to.y}
+        stroke="var(--tint-coral-fg)"
+        strokeWidth={2}
+        strokeLinecap="round"
+        data-testid={`${testId}-tick-100`}
+      />
+      <text
+        x={CX}
+        y={CY - 6}
+        textAnchor="middle"
+        className={cn("fill-current text-currency tabular", KPI_STATUS_CLASS[status])}
+        data-testid={`${testId}-label`}
+      >
+        {label}
+      </text>
+      {sublabel !== undefined ? (
+        <text
+          x={CX}
+          y={CY + 16}
+          textAnchor="middle"
+          className="fill-current text-body"
+          data-testid={`${testId}-sublabel`}
+        >
+          {sublabel}
+        </text>
+      ) : null}
+    </svg>
+  );
+}
+
+/** Exposed for tests asserting tick geometry without re-deriving angles. */
+export const GAUGE_CONSTANTS = {
+  CX,
+  CY,
+  RADIUS,
+  STROKE,
+  START_DEG,
+  SWEEP_DEG,
+  TICK_INNER,
+  TICK_OUTER,
+} as const;
+
+export function gaugePoint(angleDeg: number, radius: number): Point {
+  return polarToCartesian(CX, CY, radius, angleDeg);
+}

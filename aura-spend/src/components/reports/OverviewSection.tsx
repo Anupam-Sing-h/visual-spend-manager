@@ -11,6 +11,7 @@ import {
 import { useCategoryForest } from "@/hooks/useCategoryTree";
 import { CategoryIconBadge } from "@/components/categories/CategoryIconBadge";
 import { MetricCard } from "./MetricCard";
+import { GaugeArc } from "@/components/charts/GaugeArc";
 import { useAppStore } from "@/stores/useAppStore";
 import { currentIsoDate } from "@/hooks/useCalendarMatrix";
 import { cn } from "@/lib/cn";
@@ -20,6 +21,7 @@ import {
   daysInYearMonth,
   KPI_STATUS_CLASS,
   kpiUsageStatus,
+  projectEom,
 } from "@/utils/projection";
 import {
   computeDailyBurnCents,
@@ -96,12 +98,18 @@ export function OverviewSection() {
     netCents > 0 ? "text-mint" : netCents < 0 ? "text-coral" : "text-text-primary";
 
   const daysInMonth = daysInYearMonth(activeMonth);
+  const elapsed = daysElapsedFor(activeMonth, currentIsoDate(), daysInMonth);
   const effectiveDailyCapCents =
     budget?.dailyBurnCapCents ??
     (budget && budget.totalBudgetCapCents > 0
       ? Math.round(budget.totalBudgetCapCents / daysInMonth)
       : null);
   const burnStatus = kpiUsageStatus(dailyBurn, effectiveDailyCapCents);
+
+  // Shared S03-T04 projection semantics — same helper the calendar KPI uses.
+  const capCents = budget && budget.totalBudgetCapCents > 0 ? budget.totalBudgetCapCents : null;
+  const projectedEom = projectEom(expenseTotalCents, elapsed, daysInMonth);
+  const gaugeRatio = capCents === null ? 0 : projectedEom / capCents;
 
   const peakTxCount =
     peakDay === null
@@ -200,6 +208,38 @@ export function OverviewSection() {
           }
         />
       </div>
+
+      {/* Burn-rate projection gauge (FR-RPT-01 · S05-T03) */}
+      <section
+        aria-label="Burn rate projection"
+        data-testid="overview-gauge"
+        className="rounded-card border border-hairline bg-card p-card-padding"
+      >
+        <h3 className="text-label uppercase text-text-secondary">
+          Projected End of Month
+        </h3>
+        {capCents === null ? (
+          <p className="mt-stack-gap text-body text-text-secondary">
+            Set a monthly budget to see your burn-rate projection.
+          </p>
+        ) : (
+          <>
+            <GaugeArc
+              ratio={gaugeRatio}
+              label={`${Math.round(gaugeRatio * 100)}%`}
+              sublabel={`${formatCents(projectedEom, currency)} projected`}
+              ariaLabel={`Projected end-of-month burn ${formatCents(
+                projectedEom,
+                currency
+              )} vs ${formatCents(capCents, currency)} cap`}
+            />
+            <p className="mt-1 text-center text-body text-text-secondary">
+              Ticks mark 75% (amber) and 100% (coral) of the{" "}
+              {formatCents(capCents, currency)} cap
+            </p>
+          </>
+        )}
+      </section>
 
       {/* Top-3 category preview */}
       <section
