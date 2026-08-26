@@ -122,7 +122,7 @@ Make AuraSpend a true installable offline PWA: Serwist precache + RSC payload ca
 - **Deliverables:** measurement report: size-limit CI outputs, Lighthouse mobile (throttled) LCP/TTI/INP, Playwright long-task traces during month scroll + drawer drags + tree expand, heatmap frame-budget check on emulated 4× CPU throttle.
 - **Verification:**
   - [ ] Every budget row has a measured number ≤ limit (table filled; failures block release, not waive).
-  - [ ] 60fps sustained through: month swipe, sheet drag, ledger virtualized scroll (trace evidence attached).
+  - [ ] 60fps sustained through: month swipe, sheet drag, ledger virtualized scroll, **tree graph pointer-pan + zoom + collapse** (S04 deferred its E2E fps evidence here; constraints already in place: transform/opacity-only animation, GPU-isolated pan layer, reduced-motion switch) (trace evidence attached).
   - [ ] INP <200 ms on representative interactions (keypad taps, chip save).
   - [ ] Findings list: any near-miss (>80% of budget) gets an optimization note for post-RC hardening.
 

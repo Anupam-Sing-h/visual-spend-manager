@@ -448,7 +448,9 @@ export interface IExpenseRepository {
   addCategoryNode(node: Omit<CategoryNode, EntityBase>): Promise<CategoryNode>;
   updateCategoryNode(id: UUID, updates: Partial<CategoryNode>): Promise<CategoryNode>;
   reparentCategoryNode(nodeId: UUID, newParentId: UUID | null, newOrderIndex: number): Promise<void>;
-  deleteCategoryNode(id: UUID): Promise<void>; // blocked while transactions reference node
+  deleteCategoryNode(id: UUID): Promise<void>; // blocked while transactions OR active children reference node
+  countCategoryTransactions(id: UUID): Promise<number>;        // guard-parity count for the delete sheet (S04/A12)
+  reassignCategoryTransactions(from: UUID, to: UUID): Promise<void>; // atomic bulk reassignment (S04/A12)
 
   // --- Budgets & analytics ---
   getBudgetForMonth(yearMonth: string): Promise<MonthlyBudgetConfig | null>;
@@ -915,4 +917,5 @@ npm run dev
   2. **§21 scaffold command pinned to `create-next-app@15`** — `@latest` resolves Next 16, violating §3.1 (deviation #1).
   3. **§11 tree aligned to built reality** — `cn.ts` lives at `src/lib/cn.ts`, not `utils/` (deviation #3).
   4. **ThemeMode/AccentColor canonical home** documented as `src/types/theme.ts`, with consolidation guidance added to Sprint-02 T01 (deviation #4).
+- **2026-08-26 (S04 interface extension):** §7 `IExpenseRepository` gained `countCategoryTransactions(id)` and `reassignCategoryTransactions(from, to)` — the guard-parity delete flow completing PRD FR-CAT-04/A12. Implemented in Dexie and the (since-retired) S01 stub so no consumer could compile against a partial engine. No dependency change — no ADR required per DEVOPS §8.1. Also: the curated icon registry (`lib/categoryIcons.ts`) is the documented UNION of the S03 badge vocabulary (15 keys, `categoryIcon()`) and S04 editor-grid vocabulary (12 keys, `resolveCategoryIcon()`/`CATEGORY_ICON_IDS`) — both APIs exported from one tree-shaken source.
 - **2026-08-25 (schema evolution v2 — S03-T12):** §6 Dexie schema gained an additive `this.version(2)` block introducing the `bills` store (`id, nextDueDate, isActive, syncStatus`) backing the new `BillDefinition` model (§5) for recurring definitions (PRD FR-BILL-01..03). The shipped v1 block is byte-identical to the Sprint-02 release; existing installs upgrade in place and fresh installs open at v2 directly (upgrade-path tests in `DexieBills.test.ts`). Rationale: bill projections and Mark-Paid materialization require a durable definition source; a Phase-2 outbox remains reserved for a future version per I04's forward-only protocol. Also adds the additive optional `Transaction.billId?: UUID` (§5) linking materialized occurrences back to their definition — old snapshots validate unchanged (absence tolerated by the strict schema).
