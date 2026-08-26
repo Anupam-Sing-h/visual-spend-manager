@@ -15,7 +15,7 @@
 | Lint | `npm run lint` | clean incl. existing I10/I11 import gate (new UI code imports only live-seam hooks / repository contract) |
 | Tests | `npm test` | **37 files · 325 passed**, exit 0 |
 | Coverage | `npm run test:coverage` | thresholds enforced, exit 0 (incl. three NEW 100 %-branch gates added this sprint) |
-| Bundle | `npm run build` + `npm run size` | `/categories` first load 184 kB total; size-limit: calendar **159.7 KB ≤ 180 KB** · reports 133 B ≤ 40 KB · export 133 B ≤ 20 KB → **exit 0** |
+| Bundle | `npm run build` + `npm run size` | `/categories` first load 184 kB total; size-limit: calendar **159.7 KB ≤ 180 KB** *(measured on the pre-merge branch — see post-merge note)* · reports 133 B ≤ 40 KB · export 133 B ≤ 20 KB → **exit 0** |
 
 **I23 coverage proof** (gates touched/added this sprint):
 
@@ -118,3 +118,19 @@ Commit `feat(categories): explicit move/reorder mode over cycle-safe reparent AP
 ## Sprint Exit Criteria
 
 All tickets ✔ · taxonomy rules proven by automated suite (rollups, uniqueness, cycle-guard, dense reindex, guard-parity counts, preview-persist parity) · tree visuals built to stitch screens 7–9 · Hare-Niemeyer UI demo reproducible via `/categories → edit parent → set cap → AllocationPanel` · full suite green · this report.
+
+---
+
+## Post-Merge Integration Note (2026-08-26, maintainer-verified)
+
+Measured on merged `main` @ `e5394a2` (`v0.4.0`, S03 squash `46892a2` + S04 squash `14d30de`) — supersedes the branch-local figures above:
+
+| Metric | Merged main | Note |
+| :--- | ---: | :--- |
+| Calendar route initial JS (gzip) | **170.38 KB ≤ 180 KB** | S03's lazy-engine architecture survived the merge intact; the 159.7 KB figure above was measured against the pre-S03-integration branch baseline |
+| `/categories` first load | 190 kB total (77.5 kB route) | heaviest route; storage engine + tree graph + sheets ride statically — ungated by §18 today, async-chunk split recommended when convenient |
+| Tests (uninstrumented) | **499/499** across 55 files | both suites combined cleanly |
+| E2E | 20/20 | incl. calendar specs from S03 |
+| size-limit / typecheck / lint / build | all exit 0 | |
+
+**Known open item:** under coverage instrumentation (`npm run test:coverage`), `CategoryEditDrawer.test.tsx`'s 120-iteration DOM fuzz exceeds vitest's 5 s default timeout (passes uninstrumented). CI-affecting fix deliberately deferred by product decision; tracked here so it is not lost before the next pipeline-sensitive change. Also noted: the claimed third coverage gate for `utils/budgetProgress.ts` is present in suites but absent from `vitest.config.ts` thresholds — add alongside the fuzz fix.
