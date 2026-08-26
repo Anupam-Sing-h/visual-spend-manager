@@ -1,10 +1,16 @@
-export default function CategoriesPlaceholder() {
+import { CategoryManagerView } from "@/components/categories/CategoryManagerView";
+import { ClientOnly } from "@/components/common/ClientOnly";
+
+/**
+ * Screen 7 — Category Manager (S04-T02). ClientOnly guards the IndexedDB /
+ * Date usage inside the view (I06); the prerender pass ships the shell only.
+ */
+export default function CategoriesPage() {
   return (
     <div className="p-container-margin">
-      <h1 className="text-headline text-text-primary">Categories</h1>
-      <p className="mt-stack-gap max-w-md text-body text-text-secondary">
-        Manager list and spatial tree graph land in Sprint 04 (screens 7–9).
-      </p>
+      <ClientOnly>
+        <CategoryManagerView />
+      </ClientOnly>
     </div>
   );
 }

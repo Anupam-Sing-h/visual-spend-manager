@@ -50,6 +50,20 @@ export default defineConfig({
           lines: 100,
           statements: 100,
         },
+        // S04-T01 — tree rollups are financial math (TECH §8.3)
+        "src/utils/categoryTree.ts": {
+          branches: 100,
+          functions: 100,
+          lines: 100,
+          statements: 100,
+        },
+        // S04-T03/T07 — depth/cycle legality of every parent pick
+        "src/utils/parentOptions.ts": {
+          branches: 100,
+          functions: 100,
+          lines: 100,
+          statements: 100,
+        },
         "src/utils/validation.ts": { branches: 95 },
         "src/services/storage/DexieDatabase.ts": {
           branches: 90,

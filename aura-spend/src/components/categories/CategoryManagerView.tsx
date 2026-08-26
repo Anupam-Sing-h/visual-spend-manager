@@ -1,0 +1,589 @@
+"use client";
+
+import { useMemo, useState } from "react";
+import { Pencil, Plus, Search, Tags, X } from "lucide-react";
+import { cn } from "@/lib/cn";
+import { useCategoryForest } from "@/hooks/useCategoryTree";
+import { useLiveSettings } from "@/services/storage/live";
+import { useRepository } from "@/components/providers/StorageProvider";
+import type { CategoryTreeItem, UUID } from "@/types/models";
+import { budgetProgress, type BudgetBand } from "@/utils/budgetProgress";
+import { formatCents, type SupportedCurrency } from "@/utils/money";
+import {
+  CategoryEditDrawer,
+  type CategoryEditorTarget,
+} from "@/components/drawers/CategoryEditDrawer";
+import { DeleteGuardSheet } from "./DeleteGuardSheet";
+import { MoveCategorySheet } from "./MoveCategorySheet";
+import { LinearTreeGraph } from "@/components/tree/LinearTreeGraph";
+import { BudgetBar } from "./BudgetBar";
+import { CategoryIconBadge } from "./CategoryIconBadge";
+
+export type ManagerSegment = "list" | "tree";
+
+const BAND_TEXT_CLASS: Record<BudgetBand, string> = {
+  under: "text-[var(--tint-mint-fg)]",
+  near: "text-[var(--tint-amber-fg)]",
+  over: "text-[var(--tint-coral-fg)]",
+};
+
+function currentMonthKey(): string {
+  // Post-mount only (ClientOnly boundary above this component) so Date use
+  // never reaches prerender/hydration (I06/I07).
+  return new Date().toISOString().slice(0, 7);
+}
+
+function matches(node: CategoryTreeItem, query: string): boolean {
+  return node.name.toLowerCase().includes(query);
+}
+
+/** Parents survive filtering when they or any child match; matches stay expanded. */
+function filterRoots(
+  roots: CategoryTreeItem[],
+  query: string
+): CategoryTreeItem[] {
+  const kept: CategoryTreeItem[] = [];
+  for (const root of roots) {
+    if (matches(root, query)) {
+      kept.push(root);
+      continue;
+    }
+    const children = root.children.filter((c) => matches(c, query));
+    if (children.length > 0) kept.push({ ...root, children });
+  }
+  return kept;
+}
+
+/**
+ * Screen 7 — Category Manager (S04-T02): flat grouped parent cards with live
+ * bottom-up rollup bars, collapsible sub rows, and a List ⇄ Tree segment
+ * switch that preserves expansion/search context by keeping both segments in
+ * ONE mounted component (no route unmount, I14 spirit).
+ */
+export function CategoryManagerView() {
+  const getRepository = useRepository();
+  const [monthKey] = useState(currentMonthKey);
+  const [segment, setSegment] = useState<ManagerSegment>("list");
+  const [searchQuery, setSearchQuery] = useState("");
+  const [expandedIds, setExpandedIds] = useState<ReadonlySet<string>>(new Set());
+  const [editorTarget, setEditorTarget] =
+    useState<CategoryEditorTarget | null>(null);
+  const [deleteFlowId, setDeleteFlowId] = useState<UUID | null>(null);
+  const [moveFlowId, setMoveFlowId] = useState<UUID | null>(null);
+
+  const forest = useCategoryForest(monthKey);
+  const settings = useLiveSettings();
+  const currency: SupportedCurrency = settings?.currencyCode ?? "USD";
+  const money = (cents: number) => formatCents(cents, currency);
+
+  const query = searchQuery.trim().toLowerCase();
+  const searching = query.length > 0;
+
+  // FR-CAT-03: archived nodes vanish from the working list but stay in the
+  // forest (historical reporting intact) and reappear under "Archived".
+  const activeRoots = useMemo(() => {
+    if (!forest) return [];
+    const live = forest.roots
+      .filter((r) => !r.isArchived)
+      .map((r) => ({
+        ...r,
+        children: r.children.filter((c) => !c.isArchived),
+      }));
+    return filterRoots(live, query);
+  }, [forest, query]);
+
+  const archivedNodes = useMemo(
+    () => (forest ? forest.flat.filter((n) => n.isArchived) : []),
+    [forest]
+  );
+
+  function toggleExpanded(id: string): void {
+    setExpandedIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  }
+
+  const countsLabel = forest
+    ? `${forest.roots.length} parents · ${
+        forest.flat.length - forest.roots.length
+      } subs`
+    : "…";
+
+  return (
+    <div data-testid="manager-root" className="flex flex-col gap-stack-gap">
+      {/* Header */}
+      <section className="flex items-start justify-between gap-3">
+        <div>
+          <h1 className="text-headline text-text-primary">Categories</h1>
+          <p
+            data-testid="counts-badge"
+            className="mt-1 text-label uppercase text-text-secondary"
+          >
+            {countsLabel}
+          </p>
+        </div>
+        <div className="flex items-center gap-2 pt-1">
+          <div
+            role="tablist"
+            aria-label="Categories view"
+            className="flex overflow-hidden rounded-full border border-hairline"
+          >
+            <button
+              type="button"
+              role="tab"
+              aria-selected={segment === "list"}
+              data-testid="segment-list"
+              onClick={() => setSegment("list")}
+              className={cn(
+                "min-h-11 px-4 text-body font-medium transition-colors",
+                segment === "list"
+                  ? "bg-accent/10 text-accent"
+                  : "text-text-secondary"
+              )}
+            >
+              List
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={segment === "tree"}
+              data-testid="segment-tree"
+              onClick={() => setSegment("tree")}
+              className={cn(
+                "min-h-11 px-4 text-body font-medium transition-colors",
+                segment === "tree"
+                  ? "bg-accent/10 text-accent"
+                  : "text-text-secondary"
+              )}
+            >
+              Tree
+            </button>
+          </div>
+          <AddCategoryButton onAdd={() => setEditorTarget({ editingId: null, initialParentId: null })} />
+        </div>
+      </section>
+
+      {/* Search */}
+      <div className="relative">
+        <Search
+          size={18}
+          strokeWidth={1.5}
+          aria-hidden="true"
+          className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-text-secondary"
+        />
+        <input
+          type="search"
+          value={searchQuery}
+          onChange={(e) => setSearchQuery(e.target.value)}
+          placeholder="Search categories…"
+          aria-label="Search categories"
+          data-testid="search-categories"
+          className="h-11 w-full rounded-xl border border-hairline bg-card pl-10 pr-10 text-body text-text-primary placeholder:text-text-secondary focus:border-accent focus:outline-none"
+        />
+        {searching && (
+          <button
+            type="button"
+            aria-label="Clear search"
+            onClick={() => setSearchQuery("")}
+            className="absolute right-1 top-1/2 flex h-11 w-11 -translate-y-1/2 items-center justify-center text-text-secondary"
+          >
+            <X size={16} strokeWidth={1.5} />
+          </button>
+        )}
+      </div>
+
+      {segment === "tree" ? (
+        forest ? (
+          <LinearTreeGraph
+            roots={activeRoots}
+            currency={currency}
+            grandSpentCents={forest.grandSpentCents}
+            onEditRequest={(id) =>
+              setEditorTarget({ editingId: id, initialParentId: null })
+            }
+            onDeleteRequest={(id) => setDeleteFlowId(id)}
+          />
+        ) : (
+          <div aria-busy="true" className="h-[380px] animate-pulse rounded-card border border-hairline bg-card opacity-60" />
+        )
+      ) : (
+        <>
+          <ListSegment
+            forest={forest}
+            roots={activeRoots}
+            searching={searching}
+            query={searchQuery.trim()}
+            expandedIds={expandedIds}
+            onToggle={toggleExpanded}
+            money={money}
+            onEditNode={(id: UUID) =>
+              setEditorTarget({ editingId: id, initialParentId: null })
+            }
+          />
+          {archivedNodes.length > 0 && !searching && (
+            <ArchivedSection
+              nodes={archivedNodes}
+              onRestore={(id) =>
+                void (async () => {
+                  const repo = await getRepository();
+                  await repo.updateCategoryNode(id, { isArchived: false });
+                })()
+              }
+            />
+          )}
+        </>
+      )}
+
+      {editorTarget && forest && (
+        <CategoryEditDrawer
+          key={`${editorTarget.editingId ?? "new"}-${editorTarget.initialParentId ?? ""}`}
+          open
+          onClose={() => setEditorTarget(null)}
+          target={editorTarget}
+          nodes={forest.roots}
+          flatNodes={forest.flat}
+          onRequestDelete={(n) => {
+            setEditorTarget(null);
+            setDeleteFlowId(n.id);
+          }}
+          onRequestMove={(n) => setMoveFlowId(n.id)}
+        />
+      )}
+
+      {moveFlowId !== null && forest && forest.byId.has(moveFlowId) && (
+        <MoveCategorySheet
+          key={moveFlowId}
+          item={forest.byId.get(moveFlowId)!}
+          flatNodes={forest.flat}
+          onClose={() => setMoveFlowId(null)}
+        />
+      )}
+
+      {deleteFlowId !== null && forest && forest.byId.has(deleteFlowId) && (
+        <DeleteGuardSheet
+          key={deleteFlowId}
+          node={forest.byId.get(deleteFlowId)!}
+          flatNodes={forest.flat}
+          onClose={() => setDeleteFlowId(null)}
+          onDeleted={() => {
+            setDeleteFlowId(null);
+            setExpandedIds((prev) => {
+              const next = new Set(prev);
+              next.delete(deleteFlowId);
+              return next;
+            });
+          }}
+        />
+      )}
+    </div>
+  );
+}
+
+function AddCategoryButton({ onAdd }: { onAdd: () => void }) {
+  return (
+    <button
+      type="button"
+      aria-label="Add category"
+      data-testid="add-category"
+      onClick={onAdd}
+      className="flex h-11 w-11 items-center justify-center rounded-full bg-accent text-white"
+    >
+      <Plus size={20} strokeWidth={1.5} />
+    </button>
+  );
+}
+
+function ArchivedSection({
+  nodes,
+  onRestore,
+}: {
+  nodes: readonly CategoryTreeItem[];
+  onRestore: (id: UUID) => void;
+}) {
+  return (
+    <section
+      aria-label="Archived categories"
+      data-testid="archived-section"
+      className="flex flex-col gap-1 rounded-card border border-hairline bg-card p-card-padding opacity-80"
+    >
+      <h2 className="text-label uppercase text-text-secondary">
+        Archived ({nodes.length})
+      </h2>
+      {nodes.map((n) => (
+        <div
+          key={n.id}
+          data-testid={`archived-row-${n.name}`}
+          className="flex min-h-11 items-center justify-between gap-3"
+        >
+          <span className="flex min-w-0 items-center gap-3">
+            <CategoryIconBadge icon={n.icon} colorHex={n.colorHex} size={26} />
+            <span className="truncate text-body text-text-secondary">
+              {n.name}
+            </span>
+          </span>
+          <button
+            type="button"
+            data-testid={`restore-${n.name}`}
+            onClick={() => onRestore(n.id)}
+            className="min-h-11 px-2 text-body font-medium text-accent"
+          >
+            Restore
+          </button>
+        </div>
+      ))}
+    </section>
+  );
+}
+
+interface ListSegmentProps {
+  forest: ReturnType<typeof useCategoryForest>;
+  roots: CategoryTreeItem[];
+  searching: boolean;
+  query: string;
+  expandedIds: ReadonlySet<string>;
+  onToggle: (id: string) => void;
+  money: (cents: number) => string;
+  onEditNode: (id: UUID) => void;
+}
+
+function ListSegment({
+  forest,
+  roots,
+  searching,
+  query,
+  expandedIds,
+  onToggle,
+  money,
+  onEditNode,
+}: ListSegmentProps) {
+  if (!forest) {
+    return (
+      <div aria-busy="true" className="flex flex-col gap-stack-gap">
+        {[0, 1, 2].map((i) => (
+          <div
+            key={i}
+            className="h-28 animate-pulse rounded-card border border-hairline bg-card opacity-60"
+          />
+        ))}
+      </div>
+    );
+  }
+
+  if (roots.length === 0) {
+    return searching ? (
+      <EmptyBlock
+        testId="search-empty"
+        title="No matches"
+        body={`Nothing matches “${query}” — try a different name.`}
+      />
+    ) : (
+      <EmptyBlock
+        testId="empty-state"
+        icon
+        title="No categories yet"
+        body="Create your first parent category to start organizing spending."
+      />
+    );
+  }
+
+  return (
+    <section className="flex flex-col gap-stack-gap">
+      {roots.map((root) => (
+        <ParentCard
+          key={root.id}
+          node={root}
+          forceExpanded={searching}
+          expandedIds={expandedIds}
+          onToggle={onToggle}
+          money={money}
+          onEditNode={onEditNode}
+        />
+      ))}
+    </section>
+  );
+}
+
+function EmptyBlock({
+  testId,
+  title,
+  body,
+  icon = false,
+}: {
+  testId: string;
+  title: string;
+  body: string;
+  icon?: boolean;
+}) {
+  return (
+    <div
+      data-testid={testId}
+      className="flex flex-col items-center gap-2 rounded-card border border-hairline bg-card px-6 py-12 text-center"
+    >
+      {icon && (
+        <Tags size={40} strokeWidth={1} aria-hidden="true" className="text-text-secondary" />
+      )}
+      <p className="text-title text-text-primary">{title}</p>
+      <p className="max-w-xs text-body text-text-secondary">{body}</p>
+    </div>
+  );
+}
+
+interface ParentCardProps {
+  node: CategoryTreeItem;
+  forceExpanded: boolean;
+  expandedIds: ReadonlySet<string>;
+  onToggle: (id: string) => void;
+  money: (cents: number) => string;
+  onEditNode: (id: UUID) => void;
+}
+
+function ParentCard({
+  node,
+  forceExpanded,
+  expandedIds,
+  onToggle,
+  money,
+  onEditNode,
+}: ParentCardProps) {
+  const expanded = forceExpanded || expandedIds.has(node.id);
+  const progress = budgetProgress(
+    node.totalMonthlySpentCents,
+    node.totalBudgetCapCents
+  );
+  const caption =
+    progress.band !== null && progress.percent !== null
+      ? `${progress.percent}% of budget`
+      : "No budget set";
+
+  return (
+    <article
+      data-testid={`parent-card-${node.name}`}
+      className="flex flex-col gap-3 rounded-card border border-hairline bg-card p-card-padding"
+    >
+      <div className="flex items-start justify-between gap-3">
+        <button
+          type="button"
+          onClick={() => onToggle(node.id)}
+          aria-expanded={expanded}
+          aria-controls={`subtree-${node.id}`}
+          data-testid={`toggle-${node.name}`}
+          className="-m-2 flex min-h-11 min-w-0 flex-1 items-center gap-3 rounded-xl p-2 text-left"
+        >
+          <CategoryIconBadge icon={node.icon} colorHex={node.colorHex} />
+          <span className="min-w-0">
+            <span className="block truncate text-title text-text-primary">
+              {node.name}
+            </span>
+            <span
+              className={cn(
+                "block text-label uppercase",
+                progress.band
+                  ? BAND_TEXT_CLASS[progress.band]
+                  : "text-text-secondary"
+              )}
+            >
+              {caption}
+            </span>
+          </span>
+        </button>
+        <div className="shrink-0 text-right">
+          <div className="flex items-center justify-end gap-1">
+            <button
+              type="button"
+              aria-label={`Edit ${node.name}`}
+              data-testid={`edit-${node.name}`}
+              onClick={() => onEditNode(node.id)}
+              className="flex h-11 w-11 items-center justify-center rounded-full text-text-secondary"
+            >
+              <Pencil size={16} strokeWidth={1.5} />
+            </button>
+          </div>
+          <div className="text-currency tabular text-text-primary">
+            {money(node.totalMonthlySpentCents)}
+          </div>
+          {node.totalBudgetCapCents > 0 && (
+            <div className="text-body tabular text-text-secondary">
+              / {money(node.totalBudgetCapCents)}
+            </div>
+          )}
+        </div>
+      </div>
+
+      <BudgetBar
+        spentCents={node.totalMonthlySpentCents}
+        capCents={node.totalBudgetCapCents}
+        label={node.name}
+      />
+
+      {expanded && node.children.length > 0 && (
+        <ul id={`subtree-${node.id}`} className="ml-6 flex flex-col">
+          {node.children.map((child) => (
+            <SubRow
+              key={child.id}
+              node={child}
+              money={money}
+              onEditNode={onEditNode}
+            />
+          ))}
+        </ul>
+      )}
+    </article>
+  );
+}
+
+function SubRow({
+  node,
+  money,
+  onEditNode,
+}: {
+  node: CategoryTreeItem;
+  money: (cents: number) => string;
+  onEditNode: (id: UUID) => void;
+}) {
+  const own = budgetProgress(
+    node.totalMonthlySpentCents,
+    node.monthlyBudgetCapCents ?? 0
+  );
+  const over = own.band === "over";
+  return (
+    <li>
+      <button
+        type="button"
+        data-testid={`sub-row-${node.name}`}
+        onClick={() => onEditNode(node.id)}
+        className="flex min-h-11 w-full items-center justify-between gap-3 border-b border-hairline py-2 text-left last:border-b-0"
+      >
+        <span className="flex min-w-0 items-center gap-3">
+          <CategoryIconBadge
+            icon={node.icon}
+            colorHex={node.colorHex}
+            size={26}
+          />
+          <span className="truncate text-body text-text-primary">
+            {node.name}
+          </span>
+        </span>
+        <span className="flex shrink-0 items-center gap-2">
+          {over && (
+            <span className="rounded-full bg-[var(--tint-coral-bg)] px-2 py-0.5 text-label uppercase text-[var(--tint-coral-fg)]">
+              Over
+            </span>
+          )}
+          <span
+            className={cn(
+              "text-body font-medium tabular",
+              over
+                ? "text-[var(--tint-coral-fg)]"
+                : "text-text-primary"
+            )}
+          >
+            {money(node.totalMonthlySpentCents)}
+          </span>
+        </span>
+      </button>
+    </li>
+  );
+}

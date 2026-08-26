@@ -12,6 +12,7 @@ import {
   type RepositoryError,
 } from "@/services/storage/DexieRepository";
 import {
+  useLiveCategoryReferenceCount,
   useLiveCategoryTree,
   useLiveDailySpend,
   useLiveLeafShortcuts,
@@ -217,6 +218,14 @@ describe("live-query seam (I10/I11)", () => {
     const month = renderHook(() => useLiveTransactionsByMonth("2026-08"));
     await waitFor(() => expect(month.result.current).toHaveLength(1));
     expect(month.result.current![0]!.amountCents).toBe(100);
+  });
+
+  it("useLiveCategoryReferenceCount: null id short-circuits to zero", async () => {
+    const { renderHook: rh } = await import("@testing-library/react");
+    const count = rh(() =>
+      useLiveCategoryReferenceCount(null)
+    );
+    await waitFor(() => expect(count.result.current).toBe(0));
   });
 
   it("typed error classes remain exported for UI error handling", () => {

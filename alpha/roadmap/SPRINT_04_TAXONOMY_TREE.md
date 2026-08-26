@@ -1,6 +1,6 @@
 # Sprint 04 — Category Taxonomy & Spatial Tree Graph
 
-**Status:** ☐ not-started  
+**Status:** ✔ complete (see `reports/SPRINT_04_REPORT.md`)  
 **Phase:** 1 · **Depends on:** Sprint 02 (can run parallel to Sprint 03 after S02) · **Tickets:** 7 · **Screens:** 7–9
 
 **Session context to load:** master protocol · `@alpha/PRD.md` (§6.2, §7.6) · `@alpha/TECH_STACK.md` (§8.2/§8.3 algorithms, §15 SVG conventions) · `@design/UI_DESIGN_SPEC.md`  
@@ -26,19 +26,19 @@ Tickets strictly S04-T01 … T07. End with the Sprint Report (per-ticket evidenc
 Deliver the strict two-tier taxonomy system: managed lists with live rollups, an animated spatial tree visualization with bezier connectors, bulletproof CRUD semantics (archive/reparent/delete-guard), and the Hare-Niemeyer allocation UI that makes budget splitting provably lossless.
 
 ## Prerequisites
-- [ ] Categories repository + rollup-capable tree hydration available (S02-T05).
-- [ ] Drawer/modal primitives from S01/S03 patterns established.
+- [x] Categories repository + rollup-capable tree hydration available (S02-T05).
+- [x] Drawer/modal primitives from S01/S03 patterns established. *(vaul sheet pattern established in-sprint by T03; S03 drawer host remains independent.)*
 
 ## Ticket Tracker
 | ID | Ticket | Status |
 | :--- | :--- | :--- |
-| S04-T01 | Tree hydration & bottom-up rollups (`useCategoryTree`) | ☐ |
-| S04-T02 | Category Manager list view | ☐ |
-| S04-T03 | Add/Edit Category modal & validation | ☐ |
-| S04-T04 | Archive & delete-guard guided flows | ☐ |
-| S04-T05 | Spatial Tree Graph & node inspector | ☐ |
-| S04-T06 | Hare-Niemeyer budget distribution UI | ☐ |
-| S04-T07 | Reparent & reorder interactions | ☐ |
+| S04-T01 | Tree hydration & bottom-up rollups (`useCategoryTree`) | ✔ |
+| S04-T02 | Category Manager list view | ✔ |
+| S04-T03 | Add/Edit Category modal & validation | ✔ |
+| S04-T04 | Archive & delete-guard guided flows | ✔ |
+| S04-T05 | Spatial Tree Graph & node inspector | ✔ |
+| S04-T06 | Hare-Niemeyer budget distribution UI | ✔ |
+| S04-T07 | Reparent & reorder interactions | ✔ |
 
 ---
 

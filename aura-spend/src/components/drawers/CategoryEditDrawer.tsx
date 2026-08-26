@@ -1,0 +1,458 @@
+"use client";
+
+import { useMemo, useState } from "react";
+import { Drawer } from "vaul";
+import { Check } from "lucide-react";
+import { cn } from "@/lib/cn";
+import {
+  CATEGORY_ICON_IDS,
+  resolveCategoryIcon,
+} from "@/lib/categoryIcons";
+import { CATEGORY_PALETTE } from "@/lib/categoryPalette";
+import type {
+  CategoryNode,
+  CategoryTreeItem,
+  Cents,
+  UUID,
+} from "@/types/models";
+import { parentOptionsFor } from "@/utils/parentOptions";
+import { parseAmountToCents, type SupportedCurrency } from "@/utils/money";
+import { useLiveSettings } from "@/services/storage/live";
+import { useRepository } from "@/components/providers/StorageProvider";
+import { CategoryIconBadge } from "@/components/categories/CategoryIconBadge";
+import { AllocationPanel } from "@/components/categories/AllocationPanel";
+
+export interface CategoryEditorTarget {
+  /** null ⇒ creating a new node. */
+  editingId: UUID | null;
+  /** Preselected parent for creates (e.g. "+" inside a parent card). */
+  initialParentId: UUID | null;
+}
+
+interface CategoryEditDrawerProps {
+  open: boolean;
+  onClose: () => void;
+  target: CategoryEditorTarget;
+  /** Full live forest for sibling lookups + parent options (T01 seam). */
+  nodes: readonly CategoryTreeItem[];
+  /** Flat lookup including subs — derive siblings without re-walking. */
+  flatNodes: readonly CategoryTreeItem[];
+  /** S04-T04: hands deletion to the guided blocker flow (parent-hosted). */
+  onRequestDelete?: (node: CategoryTreeItem) => void;
+  /** S04-T07: hands relocation to the move sheet (parent-hosted). */
+  onRequestMove?: (node: CategoryTreeItem) => void;
+}
+
+/**
+ * Screen 9 — Add/Edit Category sheet (S04-T03 · PRD FR-CAT-01).
+ * Liquid Glass control-layer container (I18); every taxonomy rule is
+ * enforced at this form boundary BEFORE the repository adds its backstops:
+ * name required + unique per parent scope (case-insensitive), curated
+ * six-hue palette, curated lucide icon grid, cap input parsed through
+ * parseAmountToCents so floats are structurally impossible (I01), and
+ * parent choices limited to depth-legal targets (FR-CAT-02).
+ */
+export function CategoryEditDrawer({
+  open,
+  onClose,
+  target,
+  nodes,
+  flatNodes,
+  onRequestDelete,
+  onRequestMove,
+}: CategoryEditDrawerProps) {
+  const getRepository = useRepository();
+  const settings = useLiveSettings();
+  const currency: SupportedCurrency = settings?.currencyCode ?? "USD";
+
+  const isEdit = target.editingId !== null;
+  const editing = useMemo(
+    () => flatNodes.find((n) => n.id === target.editingId) ?? null,
+    [flatNodes, target.editingId]
+  );
+
+  // ---- form state -------------------------------------------------------
+  const [name, setName] = useState(() => editing?.name ?? "");
+  const [parentId, setParentId] = useState<UUID | null>(
+    () =>
+      editing?.parentId ??
+      target.initialParentId ??
+      null
+  );
+  const [colorHex, setColorHex] = useState(
+    () => editing?.colorHex ?? CATEGORY_PALETTE[0]!.hex
+  );
+  const [icon, setIcon] = useState(() => editing?.icon ?? CATEGORY_ICON_IDS[0]!);
+  const [capInput, setCapInput] = useState(() =>
+    editing?.monthlyBudgetCapCents != null
+      ? (editing.monthlyBudgetCapCents / 100).toFixed(2)
+      : ""
+  );
+  const [error, setError] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
+
+  const parsedCap: Cents | null = useMemo(
+    () => (capInput.trim() === "" ? null : parseAmountToCents(capInput)),
+    [capInput]
+  );
+  const capInvalid = capInput.trim() !== "" && parsedCap === null;
+
+  // ---- sibling uniqueness context --------------------------------------
+  const siblingNames = useMemo(() => {
+    const scope = parentId;
+    return new Set(
+      flatNodes
+        .filter((n) => n.parentId === scope && n.id !== target.editingId)
+        .map((n) => n.name.trim().toLowerCase())
+    );
+  }, [flatNodes, parentId, target.editingId]);
+
+  const duplicateName =
+    name.trim() !== "" && siblingNames.has(name.trim().toLowerCase());
+
+  const parentOptions = useMemo(
+    () => (isEdit ? [] : parentOptionsFor(nodes, null)),
+    [isEdit, nodes]
+  );
+
+  const canSave =
+    name.trim().length > 0 && !duplicateName && !capInvalid && !saving;
+
+  /** Fire-and-close helper for lifecycle buttons (archive/restore). */
+  const runLifecycle = (fn: () => Promise<unknown>): void => {
+    setSaving(true);
+    fn()
+      .then(() => onClose())
+      .catch((err: unknown) =>
+        setError(err instanceof Error ? err.message : "Operation failed")
+      )
+      .finally(() => setSaving(false));
+  };
+
+  async function handleSave(): Promise<void> {
+    if (!canSave) return;
+    setSaving(true);
+    setError(null);
+    const repo = await getRepository();
+    const trimmed = name.trim();
+    const capPatch =
+      parsedCap === null
+        ? { monthlyBudgetCapCents: undefined as Cents | undefined }
+        : { monthlyBudgetCapCents: parsedCap };
+
+    try {
+      if (isEdit && editing) {
+        await repo.updateCategoryNode(editing.id, {
+          name: trimmed,
+          colorHex,
+          icon,
+          ...capPatch,
+        });
+      } else {
+        const siblingsUnderScope = flatNodes.filter(
+          (n) => n.parentId === parentId
+        ).length;
+        const input: Omit<CategoryNode, "id" | "createdAt" | "updatedAt" | "isDeleted" | "syncStatus" | "version"> = {
+          name: trimmed,
+          icon,
+          colorHex,
+          parentId,
+          orderIndex: siblingsUnderScope,
+          isArchived: false,
+          ...capPatch,
+        };
+        await repo.addCategoryNode(input);
+      }
+      onClose();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not save category");
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  // Conditional mount AFTER all hooks (Rules of Hooks): closing fully
+  // unmounts the form so the next open never inherits stale keystrokes.
+  if (!open) return null;
+
+  return (
+    <Drawer.Root open={open} onOpenChange={(next) => !next && onClose()}>
+      <Drawer.Portal>
+        <Drawer.Overlay className="fixed inset-0 z-40 bg-[var(--scrim)]" />
+        <Drawer.Content
+          data-testid="category-edit-drawer"
+          className="glass-material specular-top fixed inset-x-0 bottom-0 z-50 mx-auto flex max-h-[92dvh] w-full max-w-md flex-col rounded-t-[28px]"
+          style={{ transform: "translateZ(0)", contain: "paint" }}
+        >
+          {/* drag handle */}
+          <div className="flex justify-center pt-3">
+            <div className="h-1.5 w-12 rounded-full bg-hairline" aria-hidden="true" />
+          </div>
+
+          {/* header */}
+          <div className="flex items-center justify-between border-b border-hairline px-container-margin py-3">
+            <button
+              type="button"
+              onClick={onClose}
+              className="min-h-11 px-1 text-body font-medium text-accent"
+            >
+              Cancel
+            </button>
+            <Drawer.Title className="text-title text-text-primary">
+              {isEdit ? "Edit Category" : "New Category"}
+            </Drawer.Title>
+            <button
+              type="button"
+              onClick={handleSave}
+              disabled={!canSave}
+              data-testid="drawer-save"
+              className="min-h-11 px-1 text-body font-semibold text-accent disabled:opacity-40"
+            >
+              Save
+            </button>
+          </div>
+
+          <div className="flex flex-col gap-section-margin overflow-y-auto px-container-margin py-section-margin">
+            {/* live preview */}
+            <div className="flex justify-center">
+              <CategoryIconBadge
+                icon={icon}
+                colorHex={colorHex}
+                size={64}
+              />
+            </div>
+
+            {/* details group */}
+            <section aria-label="Category details" className="overflow-hidden rounded-card border border-hairline bg-card">
+              <div className="flex items-center border-b border-hairline px-card-padding py-2">
+                <label htmlFor="cat-name" className="w-1/3 text-body text-text-secondary">
+                  Name
+                </label>
+                <input
+                  id="cat-name"
+                  value={name}
+                  onChange={(e) => setName(e.target.value)}
+                  placeholder="Category name"
+                  data-testid="drawer-name"
+                  aria-invalid={duplicateName || undefined}
+                  className="h-11 w-2/3 border-none bg-transparent text-right text-body text-text-primary focus:outline-none"
+                />
+              </div>
+              <div className="flex items-center px-card-padding py-2">
+                <span id="branch-label" className="w-1/3 text-body text-text-secondary">
+                  Branch
+                </span>
+                {isEdit ? (
+                  <span
+                    data-testid="branch-current"
+                    className="w-2/3 text-right text-body text-text-primary"
+                  >
+                    {editing?.path ?? ""}
+                  </span>
+                ) : (
+                  <select
+                    aria-labelledby="branch-label"
+                    value={parentId ?? ""}
+                    onChange={(e) =>
+                      setParentId(e.target.value === "" ? null : e.target.value)
+                    }
+                    data-testid="drawer-parent"
+                    className="h-11 w-2/3 border-none bg-transparent text-right text-body text-text-primary focus:outline-none"
+                  >
+                    {parentOptions.map((opt) => (
+                      <option key={opt.id ?? "__root"} value={opt.id ?? ""}>
+                        {opt.label}
+                      </option>
+                    ))}
+                  </select>
+                )}
+              </div>
+              {(duplicateName || error || capInvalid) && (
+                <p
+                  role="alert"
+                  data-testid="drawer-error"
+                  className="border-t border-hairline bg-[var(--tint-coral-bg)] px-card-padding py-2 text-body text-[var(--tint-coral-fg)]"
+                >
+                  {duplicateName
+                    ? "A category with this name already exists in this branch."
+                    : capInvalid
+                      ? "Amount must look like 12, 12.5 or 12.55 (max 9 digits)."
+                      : error}
+                </p>
+              )}
+            </section>
+
+            {/* accent color */}
+            <section aria-label="Accent color">
+              <h3 className="mb-2 ml-1 text-label uppercase text-text-secondary">
+                Accent Color
+              </h3>
+              <div
+                role="radiogroup"
+                aria-label="Accent color"
+                data-testid="palette-group"
+                className="flex items-center gap-2 rounded-card border border-hairline bg-card p-card-padding"
+              >
+                {CATEGORY_PALETTE.map((swatch) => {
+                  const selected = swatch.hex === colorHex;
+                  return (
+                    <button
+                      key={swatch.id}
+                      type="button"
+                      role="radio"
+                      aria-checked={selected}
+                      aria-label={`Color ${swatch.id}`}
+                      onClick={() => setColorHex(swatch.hex)}
+                      data-testid={`swatch-${swatch.id}`}
+                      className={cn(
+                        "relative m-1 flex h-10 w-10 items-center justify-center rounded-full p-2 transition-transform",
+                        selected && "scale-110 ring-2 ring-accent ring-offset-2 ring-offset-transparent"
+                      )}
+                      style={{ backgroundColor: swatch.hex }}
+                    >
+                      {selected && (
+                        <Check size={14} strokeWidth={2} className="text-white" />
+                      )}
+                    </button>
+                  );
+                })}
+              </div>
+            </section>
+
+            {/* icon grid */}
+            <section aria-label="Icon">
+              <h3 className="mb-2 ml-1 text-label uppercase text-text-secondary">
+                Icon
+              </h3>
+              <div
+                role="radiogroup"
+                aria-label="Icon"
+                className="grid grid-cols-5 gap-3 rounded-card border border-hairline bg-card p-4"
+              >
+                {CATEGORY_ICON_IDS.map((id) => {
+                  const Icon = resolveCategoryIcon(id);
+                  const selected = id === icon;
+                  return (
+                    <button
+                      key={id}
+                      type="button"
+                      role="radio"
+                      aria-checked={selected}
+                      aria-label={`Icon ${id}`}
+                      onClick={() => setIcon(id)}
+                      data-testid={`icon-${id}`}
+                      className={cn(
+                        "flex aspect-square min-h-11 w-full items-center justify-center rounded-lg border",
+                        selected
+                          ? "border-accent bg-accent/10 text-accent"
+                          : "border-hairline text-text-primary"
+                      )}
+                    >
+                      <Icon size={22} strokeWidth={1.5} />
+                    </button>
+                  );
+                })}
+              </div>
+            </section>
+
+            {/* budget cap */}
+            <section aria-label="Monthly budget allocation">
+              <h3 className="mb-2 ml-1 text-label uppercase text-text-secondary">
+                Budget Cap
+              </h3>
+              <div className="flex flex-col gap-2 rounded-card border border-hairline bg-card px-card-padding py-4">
+                <div className="flex items-center justify-between">
+                  <label htmlFor="cat-cap" className="text-body text-text-primary">
+                    Monthly Cap
+                  </label>
+                  <div className="flex items-baseline">
+                    <input
+                      id="cat-cap"
+                      inputMode="decimal"
+                      value={capInput}
+                      onChange={(e) => setCapInput(e.target.value)}
+                      placeholder="No limit"
+                      data-testid="drawer-cap"
+                      aria-invalid={capInvalid || undefined}
+                      className="h-11 w-28 border-none bg-transparent text-right text-currency tabular text-text-primary focus:outline-none"
+                    />
+                  </div>
+                </div>
+                <p className="text-label normal-case text-text-secondary">
+                  {parsedCap !== null
+                    ? `Stored exactly as ${parsedCap.toLocaleString("en-US")}¢`
+                    : "Leave empty for no specific limit on this category."}
+                </p>
+              </div>
+            </section>
+
+            {/* S04-T06 — Hare-Niemeyer distribution for parent caps */}
+            {isEdit && editing && editing.children.length > 0 && parsedCap !== null && (
+              <AllocationPanel
+                key={parsedCap}
+                parentCapCents={parsedCap}
+                childNodes={editing.children}
+                currency={currency}
+                onApply={async (allocations) => {
+                  const repo = await getRepository();
+                  for (let i = 0; i < editing.children.length; i++) {
+                    await repo.updateCategoryNode(editing.children[i]!.id, {
+                      monthlyBudgetCapCents: allocations[i],
+                    });
+                  }
+                }}
+              />
+            )}
+
+            {/* lifecycle / danger zone (S04-T04/T07) */}
+            {isEdit && editing && (
+              <section aria-label="Lifecycle" className="flex flex-col gap-2">
+                <button
+                  type="button"
+                  data-testid="archive-toggle"
+                  disabled={saving}
+                  onClick={() =>
+                    runLifecycle(async () => {
+                      const repo = await getRepository();
+                      await repo.updateCategoryNode(editing.id, {
+                        isArchived: !editing.isArchived,
+                      });
+                    })
+                  }
+                  className="min-h-11 rounded-xl border border-hairline bg-card px-4 py-2 text-body font-medium text-text-primary"
+                >
+                  {editing.isArchived
+                    ? "Restore from archive"
+                    : "Archive category (hides from pickers, keeps history)"}
+                </button>
+                <button
+                  type="button"
+                  data-testid="request-move"
+                  onClick={() => {
+                    onClose();
+                    onRequestMove?.(editing);
+                  }}
+                  className="min-h-11 rounded-xl border border-hairline bg-card px-4 py-2 text-body font-medium text-text-primary"
+                >
+                  Move to another branch / reorder…
+                </button>
+                <button
+                  type="button"
+                  data-testid="request-delete"
+                  onClick={() => onRequestDelete?.(editing)}
+                  className="min-h-11 rounded-xl bg-[var(--tint-coral-bg)] px-4 py-2 text-body font-semibold text-[var(--tint-coral-fg)]"
+                >
+                  Delete sub-category…
+                </button>
+              </section>
+            )}
+
+            <p className="pb-2 text-center text-label text-text-secondary">
+              Live preview updates with your color and icon choice.
+            </p>
+          </div>
+        </Drawer.Content>
+      </Drawer.Portal>
+    </Drawer.Root>
+  );
+}

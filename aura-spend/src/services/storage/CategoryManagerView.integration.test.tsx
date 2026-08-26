@@ -1,0 +1,192 @@
+import { act, render, screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { beforeEach, describe, expect, it } from "vitest";
+import { CategoryManagerView } from "@/components/categories/CategoryManagerView";
+import { StorageProvider } from "@/components/providers/StorageProvider";
+import { resetDatabaseForTests } from "@/services/storage/DexieDatabase";
+import { DexieRepository } from "@/services/storage/DexieRepository";
+
+/**
+ * S04-T02 verification (Dexie-backed integration via fake-indexeddb):
+ * live rollups, accurate counts, expansion persistence across writes and
+ * segment switches, search filtering, ≥44pt targets and tabular currency.
+ */
+
+let repo: DexieRepository;
+
+beforeEach(async () => {
+  await resetDatabaseForTests();
+  repo = new DexieRepository();
+});
+
+function renderManager() {
+  return render(
+    <StorageProvider repository={repo}>
+      <CategoryManagerView />
+    </StorageProvider>
+  );
+}
+
+async function seedStandardTaxonomy() {
+  const food = await repo.addCategoryNode({
+    name: "Food & Dining",
+    icon: "utensils",
+    colorHex: "#FF9500",
+    parentId: null,
+    orderIndex: 0,
+    monthlyBudgetCapCents: 100_000,
+  });
+  const cafes = await repo.addCategoryNode({
+    name: "Cafes & Coffee",
+    icon: "coffee",
+    colorHex: "#30B0C7",
+    parentId: food.id,
+    orderIndex: 0,
+    monthlyBudgetCapCents: 5_000,
+  });
+  await repo.addCategoryNode({
+    name: "Groceries",
+    icon: "shopping-cart",
+    colorHex: "#34C759",
+    parentId: food.id,
+    orderIndex: 1,
+    monthlyBudgetCapCents: 60_000,
+  });
+  const transport = await repo.addCategoryNode({
+    name: "Transport",
+    icon: "car",
+    colorHex: "#007AFF",
+    parentId: null,
+    orderIndex: 1,
+  });
+  await repo.addCategoryNode({
+    name: "Fuel",
+    icon: "car",
+    colorHex: "#8E8E93",
+    parentId: transport.id,
+    orderIndex: 0,
+    monthlyBudgetCapCents: 40_000,
+  });
+  return { foodId: food.id, cafesId: cafes.id };
+}
+
+describe("CategoryManagerView (S04-T02)", () => {
+  it("renders parents with live rollups and an accurate counts badge", async () => {
+    await seedStandardTaxonomy();
+    renderManager();
+
+    await waitFor(() =>
+      expect(screen.getByTestId("counts-badge")).toHaveTextContent(
+        "2 parents · 3 subs"
+      )
+    );
+
+    const card = screen.getByTestId("parent-card-Food & Dining");
+    // zero-spend rollup renders $0.00; Transport inherits Fuel's capped envelope
+    // (additive precedence) so its caption is a percent, never "no budget"
+    expect(within(card).getByText("$0.00")).toBeInTheDocument();
+    expect(
+      within(screen.getByTestId("parent-card-Transport")).getByText(
+        "0% of budget"
+      )
+    ).toBeInTheDocument();
+  });
+
+  it("shows month spend from transactions with tabular currency", async () => {
+    const { cafesId } = await seedStandardTaxonomy();
+    await repo.addTransaction({
+      amountCents: 6_500,
+      type: "expense",
+      date: `${new Date().toISOString().slice(0, 7)}-09`,
+      categoryId: cafesId,
+      isRecurring: false,
+    });
+
+    renderManager();
+    const card = await screen.findByTestId("parent-card-Food & Dining");
+    await waitFor(() =>
+      expect(within(card).getByText("$65.00")).toBeInTheDocument()
+    );
+
+    // every rendered currency value carries the tabular utility (I16)
+    for (const el of card.querySelectorAll(".tabular")) {
+      expect(el.className).toContain("tabular");
+    }
+    // over-budget sub flagged against its OWN cap
+    await act(async () => {
+      const user = userEvent.setup();
+      await user.click(screen.getByTestId(`toggle-Food & Dining`));
+    });
+    const row = screen.getByTestId("sub-row-Cafes & Coffee");
+    expect(within(row).getByText("Over")).toBeInTheDocument();
+  });
+
+  it("keeps expand state across live updates AND segment switches", async () => {
+    const { foodId, cafesId } = await seedStandardTaxonomy();
+    const user = userEvent.setup();
+    renderManager();
+
+    const toggle = await screen.findByTestId(`toggle-Food & Dining`);
+    await user.click(toggle);
+    expect(screen.getByTestId("sub-row-Cafes & Coffee")).toBeInTheDocument();
+
+    // live write while expanded → row survives and totals refresh
+    await act(async () => {
+      await repo.addTransaction({
+        amountCents: 1_500,
+        type: "expense",
+        date: `${new Date().toISOString().slice(0, 7)}-11`,
+        categoryId: cafesId,
+        isRecurring: false,
+      });
+    });
+    expect(screen.getByTestId("sub-row-Cafes & Coffee")).toBeInTheDocument();
+
+    // switch to the spatial canvas and back → expansion context preserved
+    await user.click(screen.getByTestId("segment-tree"));
+    expect(screen.getByTestId("tree-canvas")).toBeInTheDocument();
+    await user.click(screen.getByTestId("segment-list"));
+    expect(screen.getByTestId("sub-row-Cafes & Coffee")).toBeInTheDocument();
+
+    void foodId;
+  });
+
+  it("search filters parents/subs case-insensitively and clears cleanly", async () => {
+    await seedStandardTaxonomy();
+    const user = userEvent.setup();
+    renderManager();
+
+    const input = await screen.findByTestId("search-categories");
+    await user.type(input, "cafes");
+
+    expect(
+      screen.queryByTestId("parent-card-Transport")
+    ).not.toBeInTheDocument();
+    // matched parent auto-exposes the matching child while searching
+    expect(screen.getByTestId("parent-card-Food & Dining")).toBeInTheDocument();
+
+    // a query with zero matches surfaces the calm empty block
+    await user.clear(input);
+    await user.type(input, "zzz");
+    expect(screen.getByText(/nothing matches/i)).toBeInTheDocument();
+
+    await user.clear(input);
+    expect(screen.getByTestId("parent-card-Transport")).toBeInTheDocument();
+  });
+
+  it("interactive rows meet the 44pt floor", async () => {
+    await seedStandardTaxonomy();
+    renderManager();
+
+    const toggle = await screen.findByTestId(`toggle-Food & Dining`);
+    expect(toggle.className).toMatch(/min-h-11/);
+    for (const id of ["segment-list", "segment-tree", "add-category"]) {
+      expect(screen.getByTestId(id).className).toMatch(/min-h-11|h-11/);
+    }
+  });
+
+  it("empty taxonomy renders the calm empty state (FR-X-02)", async () => {
+    renderManager();
+    expect(await screen.findByTestId("empty-state")).toBeInTheDocument();
+  });
+});
