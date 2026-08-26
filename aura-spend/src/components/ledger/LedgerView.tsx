@@ -1,6 +1,7 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import dynamic from "next/dynamic";
 import { X } from "lucide-react";
 import {
   useLiveAllTransactions,
@@ -16,6 +17,16 @@ import {
 } from "@/utils/ledgerQuery";
 import { formatCents, type SupportedCurrency } from "@/utils/money";
 import { cn } from "@/lib/cn";
+import { currentIsoDate } from "@/hooks/useCalendarMatrix";
+import {
+  formatDayHeader,
+  groupTransactionsByDay,
+} from "@/utils/ledgerGroups";
+
+const TransactionEditSheet = dynamic(
+  () => import("@/components/drawers/TransactionEditSheet").then((m) => m.TransactionEditSheet),
+  { ssr: false }
+);
 
 /**
  * LedgerView — searchable / filterable transaction ledger
@@ -65,6 +76,45 @@ export function LedgerView() {
     return new Map(categories.map((c) => [c.id, c]));
   }, [categories]);
 
+  const openTransactionEditor = useAppStore((s) => s.openTransactionEditor);
+  const [todayIso] = useState(() => currentIsoDate());
+
+  // T10 — grouped renderer reuses the S03-T06 exact-sum fold (I01) via
+  // groupTransactionsByDay; windowing keeps the DOM bounded.
+  const dayGroups = useMemo(() => {
+    if (!filtered) return null;
+    return groupTransactionsByDay(filtered);
+  }, [filtered]);
+
+  const [visibleGroupCount, setVisibleGroupCount] = useState(10);
+  const sentinelRef = useRef<HTMLDivElement>(null);
+
+  // Reset window when the filtered set changes (e.g., new search).
+  useEffect(() => {
+    setVisibleGroupCount(10);
+  }, [filtered?.length]);
+
+  useEffect(() => {
+    const sentinel = sentinelRef.current;
+    if (!sentinel || !dayGroups) return;
+    if (visibleGroupCount >= dayGroups.length) return;
+    // jsdom has no layout — IntersectionObserver is a no-op there, but the
+    // real browser upgrades the sentinel to load more groups on scroll.
+    if (typeof IntersectionObserver === "undefined") return;
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries[0]?.isIntersecting) {
+          setVisibleGroupCount((c) => Math.min(dayGroups.length, c + 10));
+        }
+      },
+      { rootMargin: "200px" }
+    );
+    observer.observe(sentinel);
+    return () => observer.disconnect();
+  }, [dayGroups, visibleGroupCount]);
+
+  const visibleGroups = dayGroups ? dayGroups.slice(0, visibleGroupCount) : null;
+
   const hasActiveFilters =
     debouncedQuery.trim() !== "" ||
     type !== "all" ||
@@ -80,7 +130,7 @@ export function LedgerView() {
     setDateTo(null);
   };
 
-  if (filtered === null) {
+  if (filtered === null || dayGroups === null || visibleGroups === null) {
     return (
       <div
         role="status"
@@ -239,13 +289,13 @@ export function LedgerView() {
         </div>
       ) : null}
 
-      {/* Record summary (reuses group subtotal discipline for cross-check) */}
+      {/* Record summary (reuses S03-T06 exact-sum discipline for cross-check) */}
       <p className="text-body tabular text-text-secondary" data-testid="ledger-summary">
         {filtered.length} {filtered.length === 1 ? "record" : "records"}
         {filtered.length > 0 ? ` · ${formatCents(filtered.reduce((s, tx) => s + tx.amountCents, 0), currency)}` : ""}
       </p>
 
-      {/* Filtered list (grouping + windowing land with T10; T09 renders flat) */}
+      {/* Grouped, sticky-header, windowed list (T10) */}
       {filtered.length === 0 ? (
         <div
           data-testid="ledger-empty"
@@ -267,37 +317,72 @@ export function LedgerView() {
           ) : null}
         </div>
       ) : (
-        <ul data-testid="ledger-list" className="flex flex-col">
-          {filtered.map((tx) => {
-            const cat = categoryById.get(tx.categoryId);
-            return (
-              <li
-                key={tx.id}
-                data-testid="ledger-row"
-                data-type={tx.type}
-                className={cn(
-                  "flex min-h-11 items-center justify-between border-t border-hairline py-2 first:border-t-0",
-                  tx.type === "income" && "text-mint"
-                )}
+        <div data-testid="ledger-list" className="flex flex-col">
+          {visibleGroups.map((group) => (
+            <section key={group.isoDate} data-testid="ledger-day-group">
+              <div
+                data-testid="ledger-day-header"
+                className="sticky top-0 z-10 flex items-center justify-between border-b border-hairline bg-card px-2 py-1"
               >
-                <div className="min-w-0 flex-1">
-                  <span className="block truncate text-body text-text-primary">
-                    {tx.note ?? cat?.name ?? "Uncategorized"}
-                  </span>
-                  <span className="block text-body text-text-secondary">
-                    {cat?.name ?? "Uncategorized"} · {tx.date}
-                    {tx.tags?.length ? ` · ${tx.tags.join(", ")}` : ""}
-                  </span>
-                </div>
-                <span className="ml-3 shrink-0 text-body tabular text-text-primary" data-testid="ledger-row-amount">
-                  {tx.type === "expense" ? "-" : tx.type === "income" ? "+" : ""}
-                  {formatCents(tx.amountCents, currency)}
+                <span className="text-label uppercase text-text-secondary">
+                  {formatDayHeader(group.isoDate, todayIso)}
                 </span>
-              </li>
-            );
-          })}
-        </ul>
+                <span className="text-body tabular text-text-primary" data-testid="ledger-day-total">
+                  {formatCents(group.totalCents, currency)}
+                </span>
+              </div>
+              <ul>
+                {group.transactions.map((tx) => {
+                  const cat = categoryById.get(tx.categoryId);
+                  const isIncome = tx.type === "income";
+                  return (
+                    <li
+                      key={tx.id}
+                      data-testid={isIncome ? "ledger-row-income" : "ledger-row"}
+                      data-type={tx.type}
+                      className={cn(
+                        "flex min-h-11 items-center justify-between border-t border-hairline py-2 first:border-t-0",
+                        isIncome && "bg-mint/5"
+                      )}
+                    >
+                      <button
+                        type="button"
+                        onClick={() => openTransactionEditor(tx.id)}
+                        data-testid="ledger-row-button"
+                        className="flex min-h-11 flex-1 items-center justify-between text-left"
+                      >
+                        <span className="min-w-0 flex-1">
+                          <span className="block truncate text-body text-text-primary">
+                            {tx.note ?? cat?.name ?? "Uncategorized"}
+                          </span>
+                          <span className="block text-body text-text-secondary">
+                            {cat?.name ?? "Uncategorized"} · {tx.date}
+                            {tx.tags?.length ? ` · ${tx.tags.join(", ")}` : ""}
+                          </span>
+                        </span>
+                        <span
+                          className={cn(
+                            "ml-3 shrink-0 text-body tabular",
+                            isIncome ? "text-mint" : "text-text-primary"
+                          )}
+                          data-testid="ledger-row-amount"
+                        >
+                          {tx.type === "expense" ? "-" : tx.type === "income" ? "+" : ""}
+                          {formatCents(tx.amountCents, currency)}
+                        </span>
+                      </button>
+                    </li>
+                  );
+                })}
+              </ul>
+            </section>
+          ))}
+          {visibleGroupCount < dayGroups.length ? (
+            <div ref={sentinelRef} data-testid="ledger-sentinel" aria-hidden="true" className="h-1" />
+          ) : null}
+        </div>
       )}
+      <TransactionEditSheet />
     </div>
   );
 }

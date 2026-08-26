@@ -2,6 +2,10 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { LedgerView } from "./LedgerView";
+
+vi.mock("@/components/drawers/TransactionEditSheet", () => ({
+  TransactionEditSheet: () => null,
+}));
 import { resetDatabaseForTests } from "@/services/storage/DexieDatabase";
 import { DexieRepository } from "@/services/storage/DexieRepository";
 import { useAppStore } from "@/stores/useAppStore";
@@ -42,11 +46,18 @@ beforeEach(async () => {
   await seedLedger();
 });
 
+function allRows(): HTMLElement[] {
+  return [
+    ...screen.queryAllByTestId("ledger-row"),
+    ...screen.queryAllByTestId("ledger-row-income"),
+  ];
+}
+
 async function renderLedger() {
   render(<LedgerView />);
   await screen.findByTestId("ledger-view", {}, { timeout: 8000 });
   // Wait for initial list (4 rows: 2 food-subtree + salary + rent).
-  await waitFor(() => expect(screen.getAllByTestId("ledger-row")).toHaveLength(4));
+  await waitFor(() => expect(allRows()).toHaveLength(4));
 }
 
 describe("LedgerView search & filters (S05-T09)", () => {
@@ -58,7 +69,7 @@ describe("LedgerView search & filters (S05-T09)", () => {
     await user.clear(search);
     await user.type(search, "groceries");
     // Debounce 200 ms + live query — wait for the filtered list.
-    await waitFor(() => expect(screen.getAllByTestId("ledger-row")).toHaveLength(1), { timeout: 3000 });
+    await waitFor(() => expect(allRows()).toHaveLength(1), { timeout: 3000 });
     expect(screen.getByTestId("ledger-row").textContent).toContain("Blue Bottle");
   });
 
@@ -66,14 +77,14 @@ describe("LedgerView search & filters (S05-T09)", () => {
     const user = userEvent.setup();
     await renderLedger();
     await user.selectOptions(screen.getByTestId("ledger-type-filter"), "expense");
-    await waitFor(() => expect(screen.getAllByTestId("ledger-row")).toHaveLength(3));
+    await waitFor(() => expect(allRows()).toHaveLength(3));
   });
 
   it("date-range chips narrow the result set", async () => {
     await renderLedger();
     fireEvent.change(screen.getByTestId("ledger-date-from"), { target: { value: "2026-08-14" } });
     fireEvent.change(screen.getByTestId("ledger-date-to"), { target: { value: "2026-08-14" } });
-    await waitFor(() => expect(screen.getAllByTestId("ledger-row")).toHaveLength(2));
+    await waitFor(() => expect(allRows()).toHaveLength(2));
   });
 
   it("deep-link filter from reports applies identically to manual chip selection (parity)", async () => {
@@ -81,15 +92,15 @@ describe("LedgerView search & filters (S05-T09)", () => {
     useAppStore.getState().setSubtreeFilter(foodId);
     render(<LedgerView />);
     await screen.findByTestId("ledger-view", {}, { timeout: 8000 });
-    await waitFor(() => expect(screen.getAllByTestId("ledger-row")).toHaveLength(2), { timeout: 3000 });
-    const deepLinkIds = screen.getAllByTestId("ledger-row").map((el) => el.textContent!);
+    await waitFor(() => expect(allRows()).toHaveLength(2), { timeout: 3000 });
+    const deepLinkIds = allRows().map((el) => el.textContent!);
 
     // Reset and select manually via the category dropdown.
     useAppStore.getState().setSubtreeFilter(null);
-    await waitFor(() => expect(screen.getAllByTestId("ledger-row")).toHaveLength(4));
+    await waitFor(() => expect(allRows()).toHaveLength(4));
     await userEvent.setup().selectOptions(screen.getByTestId("ledger-category-filter"), foodId);
-    await waitFor(() => expect(screen.getAllByTestId("ledger-row")).toHaveLength(2));
-    const manualIds = screen.getAllByTestId("ledger-row").map((el) => el.textContent!);
+    await waitFor(() => expect(allRows()).toHaveLength(2));
+    const manualIds = allRows().map((el) => el.textContent!);
     expect(manualIds).toEqual(deepLinkIds);
   });
 
@@ -101,7 +112,7 @@ describe("LedgerView search & filters (S05-T09)", () => {
     expect(screen.getByTestId("ledger-empty")).toHaveTextContent("No transactions match");
 
     await user.click(screen.getByTestId("ledger-clear-all"));
-    await waitFor(() => expect(screen.getAllByTestId("ledger-row")).toHaveLength(4));
+    await waitFor(() => expect(allRows()).toHaveLength(4));
     expect(screen.queryByTestId("ledger-active-filters")).not.toBeInTheDocument();
     expect((screen.getByTestId("ledger-search") as HTMLInputElement).value).toBe("");
   });
