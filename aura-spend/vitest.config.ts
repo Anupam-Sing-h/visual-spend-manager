@@ -57,6 +57,13 @@ export default defineConfig({
           lines: 100,
           statements: 100,
         },
+        // S04-T02 — band math feeds every budget surface (post-merge gate fix)
+        "src/utils/budgetProgress.ts": {
+          branches: 100,
+          functions: 100,
+          lines: 100,
+          statements: 100,
+        },
         // S04-T03/T07 — depth/cycle legality of every parent pick
         "src/utils/parentOptions.ts": {
           branches: 100,
