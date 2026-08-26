@@ -159,6 +159,8 @@ export function CategoriesSection() {
           ariaLabel={`Spending distribution for ${activeMonth}: ${segments
             .map((s) => `${s.name} ${((s.cents / (cashflow.expenseTotalCents || 1)) * 100).toFixed(1)}%`)
             .join(", ")}`}
+          monthLabel={activeMonth}
+          currency={currency}
         />
         {segments.length > 0 ? (
           <div

@@ -7,6 +7,8 @@ import {
   type KpiStatus,
 } from "@/utils/projection";
 import { cn } from "@/lib/cn";
+import { ChartA11ySummary, ChartDataTable, buildGaugeSummary } from "./ChartA11y";
+import { formatCents, type SupportedCurrency } from "@/utils/money";
 
 /**
  * GaugeArc — 270° burn-rate projection gauge (S05-T03 · PRD FR-RPT-01 ·
@@ -68,6 +70,10 @@ interface GaugeArcProps {
   sublabel?: string;
   ariaLabel: string;
   testId?: string;
+  monthLabel?: string;
+  projectedCents?: number;
+  capCents?: number | null;
+  currency?: SupportedCurrency;
 }
 
 export function GaugeArc({
@@ -76,18 +82,27 @@ export function GaugeArc({
   sublabel,
   ariaLabel,
   testId = "gauge-arc",
+  monthLabel,
+  projectedCents,
+  capCents,
+  currency = "USD",
 }: GaugeArcProps) {
   const geo = gaugeGeometry(ratio);
   const status = gaugeStatus(ratio);
+  const a11ySummary =
+    monthLabel && projectedCents !== undefined && capCents !== undefined
+      ? buildGaugeSummary(monthLabel, ratio, projectedCents, capCents, currency)
+      : ariaLabel;
 
   return (
-    <svg
-      role="img"
-      aria-label={ariaLabel}
-      data-testid={testId}
-      viewBox={`0 0 ${SIZE} ${SIZE - 30}`}
-      className="mx-auto block max-w-56 text-text-secondary"
-    >
+    <>
+      <svg
+        role="img"
+        aria-label={a11ySummary}
+        data-testid={testId}
+        viewBox={`0 0 ${SIZE} ${SIZE - 30}`}
+        className="mx-auto block max-w-56 text-text-secondary"
+      >
       <path
         d={geo.trackPath}
         fill="none"
@@ -147,7 +162,19 @@ export function GaugeArc({
           {sublabel}
         </text>
       ) : null}
-    </svg>
+      </svg>
+      <ChartA11ySummary summary={a11ySummary} testId={`${testId}-a11y-summary`} />
+      <ChartDataTable
+        caption={a11ySummary}
+        headers={["Metric", "Value"]}
+        rows={[
+          ["Ratio", `${Math.round(ratio * 100)}%`],
+          ["Projected", projectedCents !== undefined ? formatCents(projectedCents, currency) : "—"],
+          ["Cap", capCents ? formatCents(capCents, currency) : "—"],
+        ]}
+        testId={`${testId}-a11y-table`}
+      />
+    </>
   );
 }
 

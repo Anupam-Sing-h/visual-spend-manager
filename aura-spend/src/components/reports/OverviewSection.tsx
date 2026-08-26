@@ -232,6 +232,10 @@ export function OverviewSection() {
                 projectedEom,
                 currency
               )} vs ${formatCents(capCents, currency)} cap`}
+              monthLabel={activeMonth}
+              projectedCents={projectedEom}
+              capCents={capCents}
+              currency={currency}
             />
             <p className="mt-1 text-center text-body text-text-secondary">
               Ticks mark 75% (amber) and 100% (coral) of the{" "}

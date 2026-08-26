@@ -3,6 +3,7 @@
 import { useCallback, useMemo, useRef, useState } from "react";
 import { formatCents, type SupportedCurrency } from "@/utils/money";
 import type { CumulativePoint } from "@/utils/reportAggregates";
+import { ChartA11ySummary, ChartDataTable, buildCumulativeSummary } from "./ChartA11y";
 
 /**
  * CumulativeLine — MTD cumulative spend polyline vs dashed budget ceiling
@@ -24,6 +25,7 @@ export interface CumulativeLineProps {
   projectedCents?: number;
   ariaLabel: string;
   currency: SupportedCurrency;
+  monthLabel?: string;
   testId?: string;
 }
 
@@ -45,6 +47,7 @@ export function CumulativeLine({
   projectedCents,
   ariaLabel,
   currency,
+  monthLabel,
   testId = "cumulative-line",
 }: CumulativeLineProps) {
   const n = series.length;
@@ -125,12 +128,15 @@ export function CumulativeLine({
   );
 
   const activePoint = activeIndex !== null ? series[activeIndex] ?? null : null;
+  const a11ySummary = monthLabel
+    ? buildCumulativeSummary(monthLabel, series, capCents, currency)
+    : ariaLabel;
 
   return (
     <div className="relative">
       <svg
         role="img"
-        aria-label={ariaLabel}
+        aria-label={a11ySummary}
         data-testid={testId}
         viewBox={`0 0 ${WIDTH} ${HEIGHT}`}
         className="block w-full"
@@ -225,6 +231,13 @@ export function CumulativeLine({
           {activePoint.isoDate} · {formatCents(activePoint.cumulativeCents, currency)}
         </div>
       ) : null}
+      <ChartA11ySummary summary={a11ySummary} testId={`${testId}-a11y-summary`} />
+      <ChartDataTable
+        caption={a11ySummary}
+        headers={["Date", "Cumulative"]}
+        rows={series.map((p) => [p.isoDate, formatCents(p.cumulativeCents, currency)])}
+        testId={`${testId}-a11y-table`}
+      />
     </div>
   );
 }

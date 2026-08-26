@@ -2,6 +2,7 @@
 
 import { formatCents, type SupportedCurrency } from "@/utils/money";
 import { cn } from "@/lib/cn";
+import { ChartA11ySummary, ChartDataTable, buildVelocitySummary } from "./ChartA11y";
 
 /**
  * VelocityBars — weekday (Mon–Fri) vs weekend (Sat–Sun) average spend
@@ -20,6 +21,8 @@ interface VelocityBarsProps {
   activeBucket: VelocityBucketId | null;
   onSelect: (bucket: VelocityBucketId | null) => void;
   currency: SupportedCurrency;
+  monthLabel?: string;
+  peakDays?: Array<{ isoDate: string; cents: number }>;
   testId?: string;
 }
 
@@ -29,6 +32,8 @@ export function VelocityBars({
   activeBucket,
   onSelect,
   currency,
+  monthLabel,
+  peakDays = [],
   testId = "velocity-bars",
 }: VelocityBarsProps) {
   const maxAvg = Math.max(weekdayAvgCents, weekendAvgCents, 1);
@@ -82,15 +87,31 @@ export function VelocityBars({
     );
   };
 
+  const summary = monthLabel
+    ? buildVelocitySummary(monthLabel, weekdayAvgCents, weekendAvgCents, peakDays, currency)
+    : `Weekday ${formatCents(weekdayAvgCents, currency)}/day, weekend ${formatCents(weekendAvgCents, currency)}/day`;
+
   return (
-    <div
-      data-testid={testId}
-      role="group"
-      aria-label="Weekday versus weekend average spend"
-      className="flex gap-stack-gap"
-    >
-      <Bar id="weekday" label="Weekday (Mon–Fri)" avgCents={weekdayAvgCents} scale={weekdayScale} />
-      <Bar id="weekend" label="Weekend (Sat–Sun)" avgCents={weekendAvgCents} scale={weekendScale} />
-    </div>
+    <>
+      <div
+        data-testid={testId}
+        role="group"
+        aria-label={summary}
+        className="flex gap-stack-gap"
+      >
+        <Bar id="weekday" label="Weekday (Mon–Fri)" avgCents={weekdayAvgCents} scale={weekdayScale} />
+        <Bar id="weekend" label="Weekend (Sat–Sun)" avgCents={weekendAvgCents} scale={weekendScale} />
+      </div>
+      <ChartA11ySummary summary={summary} testId={`${testId}-a11y-summary`} />
+      <ChartDataTable
+        caption={summary}
+        headers={["Bucket", "Average"]}
+        rows={[
+          ["Weekday (Mon–Fri)", formatCents(weekdayAvgCents, currency)],
+          ["Weekend (Sat–Sun)", formatCents(weekendAvgCents, currency)],
+        ]}
+        testId={`${testId}-a11y-table`}
+      />
+    </>
   );
 }

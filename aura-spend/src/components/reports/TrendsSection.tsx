@@ -112,6 +112,7 @@ export function TrendsSection() {
             projectedCents={projected}
             ariaLabel={`Cumulative spend for ${activeMonth}`}
             currency={currency}
+            monthLabel={activeMonth}
           />
         </div>
       </section>
@@ -129,6 +130,8 @@ export function TrendsSection() {
             activeBucket={activeBucket}
             onSelect={handleBucketSelect}
             currency={currency}
+            monthLabel={activeMonth}
+            peakDays={peakDays}
           />
         </div>
         <div className="mt-stack-gap">

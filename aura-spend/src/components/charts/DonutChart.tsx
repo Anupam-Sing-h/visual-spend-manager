@@ -2,6 +2,8 @@
 
 import { useMemo } from "react";
 import type { Cents } from "@/types/models";
+import { ChartA11ySummary, ChartDataTable, buildDonutSummary } from "./ChartA11y";
+import { formatCents, type SupportedCurrency } from "@/utils/money";
 
 /**
  * DonutChart — interactive category distribution (S05-T04 · PRD FR-RPT-02 ·
@@ -38,6 +40,9 @@ interface DonutChartProps {
   centerSublabel?: string;
   ariaLabel: string;
   testId?: string;
+  /** Optional month context for auto-generated a11y summary (T11). */
+  monthLabel?: string;
+  currency?: SupportedCurrency;
 }
 
 export function DonutChart({
@@ -49,6 +54,8 @@ export function DonutChart({
   centerSublabel,
   ariaLabel,
   testId = "donut-chart",
+  monthLabel,
+  currency = "USD",
 }: DonutChartProps) {
   const layout = useMemo(() => {
     if (totalCents <= 0 || segments.length === 0) return [];
@@ -78,15 +85,19 @@ export function DonutChart({
   }, [segments, totalCents]);
 
   const isEmpty = totalCents <= 0 || segments.length === 0;
+  const a11ySummary = monthLabel
+    ? buildDonutSummary(monthLabel, segments, totalCents, currency)
+    : ariaLabel;
 
   return (
-    <svg
-      role="img"
-      aria-label={ariaLabel}
-      data-testid={testId}
-      viewBox={`0 0 ${SIZE} ${SIZE}`}
-      className="mx-auto block max-w-64"
-    >
+    <>
+      <svg
+        role="img"
+        aria-label={a11ySummary}
+        data-testid={testId}
+        viewBox={`0 0 ${SIZE} ${SIZE}`}
+        className="mx-auto block max-w-64"
+      >
       {/* Track / empty-state ring */}
       <circle
         cx={CX}
@@ -160,7 +171,19 @@ export function DonutChart({
       >
         {isEmpty ? "No expenses" : (centerSublabel ?? "Total Outflow")}
       </text>
-    </svg>
+      </svg>
+      <ChartA11ySummary summary={a11ySummary} testId={`${testId}-a11y-summary`} />
+      <ChartDataTable
+        caption={a11ySummary}
+        headers={["Category", "Amount", "Share"]}
+        rows={segments.map((seg) => [
+          seg.name,
+          formatCents(seg.cents, currency),
+          totalCents > 0 ? `${((seg.cents / totalCents) * 100).toFixed(1)}%` : "—",
+        ])}
+        testId={`${testId}-a11y-table`}
+      />
+    </>
   );
 }
 
