@@ -14,12 +14,17 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-describe("AuraSpendDatabase schema v1 (TECH §6)", () => {
-  it("opens against fake-indexeddb and declares exactly the 5 stores", async () => {
+describe("AuraSpendDatabase schema v2 (TECH §6, evolved S03-T12)", () => {
+  it("opens against fake-indexeddb and declares exactly the 6 stores", async () => {
     const db = new AuraSpendDatabase();
     await db.open();
+    // S03-T12 added `bills` additively (I04); the five v1 stores are unchanged
+    // and their definitions are pinned by the source-scan + upgrade tests in
+    // DexieBills.test.ts.
+    expect(db.verno).toBe(2);
     expect([...db.tables].map((t) => t.name).sort()).toEqual([
       "appSettings",
+      "bills",
       "budgets",
       "categories",
       "receiptBlobs",

@@ -40,7 +40,7 @@ export function DeleteGuardSheet({
   onClose,
   onDeleted,
 }: DeleteGuardSheetProps) {
-  const repo = useRepository();
+  const getRepository = useRepository();
   const referenceCount = useLiveCategoryReferenceCount(node.id);
   const [step, setStep] = useState<Step>("summary");
   const [reassignTargetId, setReassignTargetId] = useState<UUID | null>(null);
@@ -87,12 +87,14 @@ export function DeleteGuardSheet({
 
   const reassign = (targetId: UUID) =>
     run(async () => {
+      const repo = await getRepository();
       await repo.reassignCategoryTransactions(node.id, targetId);
       setStep("summary"); // live count refresh proves the resolution
     });
 
   const moveChildren = (targetParentId: UUID | null) =>
     run(async () => {
+      const repo = await getRepository();
       let index = 0;
       for (const child of node.children) {
         await repo.reparentCategoryNode(child.id, targetParentId, index++);
@@ -102,6 +104,7 @@ export function DeleteGuardSheet({
 
   const archiveSubtreeInstead = () =>
     run(async () => {
+      const repo = await getRepository();
       await repo.updateCategoryNode(node.id, { isArchived: true });
       for (const id of descendantIds) {
         await repo.updateCategoryNode(id, { isArchived: true });
@@ -111,6 +114,7 @@ export function DeleteGuardSheet({
 
   const permanentDelete = () =>
     run(async () => {
+      const repo = await getRepository();
       await repo.deleteCategoryNode(node.id);
       onDeleted();
     });

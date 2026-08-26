@@ -4,16 +4,21 @@ import { usePathname } from "next/navigation";
 import { Plus } from "lucide-react";
 import { motion, useReducedMotion } from "motion/react";
 import { isCalendarContext } from "@/lib/navigation";
+import { useAppStore } from "@/stores/useAppStore";
 
 /**
  * Liquid Glass FAB (screens 1–3 behavior): visible only on Calendar-context
  * routes, springs on press, anchored above the tab bar clear of the safe
  * area. 56×56pt hit area (PRD screen 1); GPU-isolated (I19); press spring
  * suppressed under prefers-reduced-motion (I17).
+ *
+ * Tap opens Quick-Log prefilled with the selected date — the FAB is the
+ * entry point of the 2-Tap fast path (I15).
  */
 export function FloatingActionButton() {
   const pathname = usePathname();
   const reduceMotion = useReducedMotion();
+  const openQuickLog = useAppStore((s) => s.openQuickLog);
 
   if (!isCalendarContext(pathname)) return null;
 
@@ -31,6 +36,7 @@ export function FloatingActionButton() {
         type="button"
         aria-label="Add expense"
         data-testid="fab"
+        onClick={() => openQuickLog()}
         whileTap={reduceMotion ? { opacity: 0.9 } : { scale: 0.97 }}
         transition={
           reduceMotion

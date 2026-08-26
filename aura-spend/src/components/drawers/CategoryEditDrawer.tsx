@@ -61,7 +61,7 @@ export function CategoryEditDrawer({
   onRequestDelete,
   onRequestMove,
 }: CategoryEditDrawerProps) {
-  const repo = useRepository();
+  const getRepository = useRepository();
   const settings = useLiveSettings();
   const currency: SupportedCurrency = settings?.currencyCode ?? "USD";
 
@@ -133,6 +133,7 @@ export function CategoryEditDrawer({
     if (!canSave) return;
     setSaving(true);
     setError(null);
+    const repo = await getRepository();
     const trimmed = name.trim();
     const capPatch =
       parsedCap === null
@@ -393,6 +394,7 @@ export function CategoryEditDrawer({
                 childNodes={editing.children}
                 currency={currency}
                 onApply={async (allocations) => {
+                  const repo = await getRepository();
                   for (let i = 0; i < editing.children.length; i++) {
                     await repo.updateCategoryNode(editing.children[i]!.id, {
                       monthlyBudgetCapCents: allocations[i],
@@ -411,6 +413,7 @@ export function CategoryEditDrawer({
                   disabled={saving}
                   onClick={() =>
                     runLifecycle(async () => {
+                      const repo = await getRepository();
                       await repo.updateCategoryNode(editing.id, {
                         isArchived: !editing.isArchived,
                       });

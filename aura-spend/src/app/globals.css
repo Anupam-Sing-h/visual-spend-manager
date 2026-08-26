@@ -27,6 +27,10 @@
   --color-text-primary: var(--text-primary);
   --color-text-secondary: var(--text-secondary);
   --color-accent: var(--accent-primary);
+  /* Budget-health scale (heatmap/budget/deltas ONLY — UI_DESIGN_SPEC §3.1) */
+  --color-mint: var(--tint-mint-fg);
+  --color-amber: var(--tint-amber-fg);
+  --color-coral: var(--tint-coral-fg);
 
   --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI",
     Roboto, sans-serif;
@@ -106,6 +110,13 @@
   --tint-amber-fg: #fdd663;
   --tint-coral-bg: rgba(211, 47, 47, 0.2);
   --tint-coral-fg: #ff8a80;
+
+  /* Velocity heatmap bands (S03-T03 · FR-CAL-03): derived flat tints —
+     light mint → mint → amber → coral against the effective daily cap. */
+  --heat-band-1-bg: rgba(46, 125, 50, 0.1);
+  --heat-band-2-bg: var(--tint-mint-bg);
+  --heat-band-3-bg: var(--tint-amber-bg);
+  --heat-over-bg: var(--tint-coral-bg);
 }
 
 /* ===============================================================
@@ -142,6 +153,11 @@
   --tint-amber-fg: #fdd663;
   --tint-coral-bg: rgba(211, 47, 47, 0.2);
   --tint-coral-fg: #ff8a80;
+
+  --heat-band-1-bg: rgba(46, 125, 50, 0.1);
+  --heat-band-2-bg: var(--tint-mint-bg);
+  --heat-band-3-bg: var(--tint-amber-bg);
+  --heat-over-bg: var(--tint-coral-bg);
 }
 
 /* ===============================================================
@@ -176,6 +192,11 @@
   --tint-amber-fg: #f57f17;
   --tint-coral-bg: #ffebee;
   --tint-coral-fg: #d32f2f;
+
+  --heat-band-1-bg: #f0f7f1;
+  --heat-band-2-bg: var(--tint-mint-bg);
+  --heat-band-3-bg: var(--tint-amber-bg);
+  --heat-over-bg: var(--tint-coral-bg);
 }
 
 /* ===============================================================
@@ -209,6 +230,11 @@
   --tint-amber-fg: #ffd54f;
   --tint-coral-bg: rgba(211, 47, 47, 0.22);
   --tint-coral-fg: #ff8a80;
+
+  --heat-band-1-bg: rgba(46, 125, 50, 0.11);
+  --heat-band-2-bg: var(--tint-mint-bg);
+  --heat-band-3-bg: var(--tint-amber-bg);
+  --heat-over-bg: var(--tint-coral-bg);
 }
 
 /* ---------------------------------------------------------------
@@ -236,6 +262,24 @@ body {
 /* I16 — Tabular Numerals Rule: every currency/metric value. */
 .tabular {
   font-variant-numeric: tabular-nums;
+}
+
+/* Velocity heatmap bands (S03-T03 · FR-CAL-03) — FLAT token fills (I18):
+   solid rgba backgrounds only; they never blur, glow, or leave the cell. */
+.heat-neutral {
+  background-color: transparent;
+}
+.heat-band-1 {
+  background-color: var(--heat-band-1-bg);
+}
+.heat-band-2 {
+  background-color: var(--heat-band-2-bg);
+}
+.heat-band-3 {
+  background-color: var(--heat-band-3-bg);
+}
+.heat-over {
+  background-color: var(--heat-over-bg);
 }
 
 .safe-bottom {

@@ -1,0 +1,281 @@
+import { render, screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { beforeEach, describe, expect, it } from "vitest";
+import { act } from "react";
+import { CalendarModeToggle } from "./CalendarModeToggle";
+import { DayTimeline } from "./DayTimeline";
+import { WeekStrip } from "./WeekStrip";
+import { resetDatabaseForTests } from "@/services/storage/DexieDatabase";
+import { DexieRepository } from "@/services/storage/DexieRepository";
+import { useAppStore } from "@/stores/useAppStore";
+import { formatCents } from "@/utils/money";
+
+const TODAY = "2026-08-14"; // Friday of the Aug 10–16 week
+
+let repo: DexieRepository;
+
+beforeEach(async () => {
+  await resetDatabaseForTests();
+  repo = new DexieRepository();
+  useAppStore.setState({
+    activeMonth: TODAY.slice(0, 7),
+    activeDate: TODAY,
+    viewMode: "week",
+  });
+});
+
+async function seedCategory(name: string, icon: string, colorHex: string) {
+  return repo.addCategoryNode({
+    name,
+    icon,
+    colorHex,
+    parentId: null,
+    orderIndex: 0,
+  });
+}
+
+describe("WeekStrip (S03-T05)", () => {
+  it("renders exactly the 7 Monday-start days of the activeDate's week", () => {
+    render(<WeekStrip todayIso={TODAY} />);
+    const cells = screen.getAllByTestId("week-day");
+    expect(cells).toHaveLength(7);
+    expect(cells[0]).toHaveAttribute("data-iso-date", "2026-08-10");
+    expect(cells[6]).toHaveAttribute("data-iso-date", "2026-08-16");
+    // Selected day is marked.
+    expect(
+      cells.find((c) => c.getAttribute("data-iso-date") === TODAY)
+    ).toHaveAttribute("aria-selected", "true");
+  });
+
+  it("day-total badges match the daily summary map exactly", async () => {
+    const category = await seedCategory("Food", "utensils", "#34C759");
+    await repo.addTransaction({
+      amountCents: 650,
+      type: "expense",
+      date: "2026-08-14",
+      categoryId: category.id,
+      isRecurring: false,
+    });
+    await repo.addTransaction({
+      amountCents: 1800,
+      type: "expense",
+      date: "2026-08-14",
+      categoryId: category.id,
+      isRecurring: false,
+    });
+    await repo.addTransaction({
+      amountCents: 21000,
+      type: "expense",
+      date: "2026-08-11",
+      categoryId: category.id,
+      isRecurring: false,
+    });
+
+    render(<WeekStrip todayIso={TODAY} />);
+
+    const friday = await waitFor(() => {
+      const cell = screen
+        .getAllByTestId("week-day")
+        .find((c) => c.getAttribute("data-iso-date") === "2026-08-14");
+      expect(cell?.textContent).toContain("$24"); // 2450¢ compact badge
+      return cell!;
+    });
+    void friday;
+    const tuesday = screen
+      .getAllByTestId("week-day")
+      .find((c) => c.getAttribute("data-iso-date") === "2026-08-11");
+    expect(tuesday!.textContent).toContain("$210");
+
+    // Zero/absent days stay calm.
+    const wednesday = screen
+      .getAllByTestId("week-day")
+      .find((c) => c.getAttribute("data-iso-date") === "2026-08-12");
+    expect(wednesday!.textContent).toContain("—");
+  });
+
+  it("tapping a day writes activeDate (two-way sync with month view)", async () => {
+    const user = userEvent.setup();
+    render(<WeekStrip todayIso={TODAY} />);
+
+    await user.click(
+      screen
+        .getAllByTestId("week-day")
+        .find((c) => c.getAttribute("data-iso-date") === "2026-08-11")!
+    );
+
+    const state = useAppStore.getState();
+    expect(state.activeDate).toBe("2026-08-11");
+    expect(state.activeMonth).toBe("2026-08"); // realigned consistently
+  });
+
+  it("week arrows shift by 7 days across month edges and persist the pair", async () => {
+    const user = userEvent.setup();
+    render(<WeekStrip todayIso={TODAY} />);
+
+    await user.click(screen.getByTestId("week-next"));
+    expect(useAppStore.getState().activeDate).toBe("2026-08-21");
+
+    await user.click(screen.getByTestId("week-prev"));
+    await user.click(screen.getByTestId("week-prev"));
+    expect(useAppStore.getState().activeDate).toBe("2026-08-07");
+
+    const raw = JSON.parse(localStorage.getItem("auraspend-view-prefs") ?? "{}");
+    expect(raw.activeDate).toBe("2026-08-07");
+    expect(raw.activeMonth).toBe("2026-08");
+  });
+
+  it("today carries the accent marker inside the strip", () => {
+    render(<WeekStrip todayIso={TODAY} />);
+    const today = screen
+      .getAllByTestId("week-day")
+      .find((c) => c.getAttribute("data-iso-date") === TODAY)!;
+    expect(today.textContent).toContain("14");
+  });
+});
+
+describe("CalendarModeToggle (S03-T05)", () => {
+  it("switches modes and persists the choice for reload restore", async () => {
+    const user = userEvent.setup();
+    useAppStore.setState({ viewMode: "month" });
+    render(<CalendarModeToggle />);
+
+    expect(screen.getByTestId("mode-month")).toHaveAttribute("aria-selected", "true");
+
+    await user.click(screen.getByTestId("mode-week"));
+    expect(useAppStore.getState().viewMode).toBe("week");
+    expect(screen.getByTestId("mode-week")).toHaveAttribute("aria-selected", "true");
+
+    const raw = JSON.parse(localStorage.getItem("auraspend-view-prefs") ?? "{}");
+    expect(raw.viewMode).toBe("week");
+  });
+
+  it("state round-trip: month ⇄ week ⇄ month keeps the same selected day", async () => {
+    useAppStore.setState({ viewMode: "month" });
+    render(
+      <>
+        <CalendarModeToggle />
+        <WeekStrip todayIso={TODAY} />
+      </>
+    );
+    const user = userEvent.setup();
+
+    await user.click(screen.getByTestId("mode-week"));
+    await user.click(screen.getByTestId("week-next")); // move within week mode
+    const moved = useAppStore.getState().activeDate;
+    expect(moved).not.toBeNull();
+
+    await user.click(screen.getByTestId("mode-month"));
+    act(() => useAppStore.getState().setActiveDate(moved!)); // month grid taps a day
+    await user.click(screen.getByTestId("mode-week"));
+
+    // Strip re-centers on the SAME date month view selected.
+    const selected = screen
+      .getAllByTestId("week-day")
+      .find((c) => c.getAttribute("aria-selected") === "true");
+    expect(selected).toHaveAttribute("data-iso-date", moved!);
+  });
+});
+
+describe("DayTimeline (S03-T05)", () => {
+  it("renders rows chronologically with category badge, note preview and time", async () => {
+    const food = await seedCategory("Food & Dining", "utensils", "#34C759");
+    const transit = await seedCategory("Transit", "bus", "#007AFF");
+    await repo.addTransaction({
+      amountCents: 650,
+      type: "expense",
+      date: TODAY,
+      time: "08:15",
+      note: "Blue Bottle pour-over",
+      categoryId: food.id,
+      isRecurring: false,
+    });
+    await repo.addTransaction({
+      amountCents: 275,
+      type: "expense",
+      date: TODAY,
+      time: "09:40",
+      note: "Subway ride",
+      categoryId: transit.id,
+      isRecurring: false,
+    });
+
+    render(<DayTimeline />);
+    const rows = await waitFor(() => {
+      const found = screen.getAllByTestId("timeline-row");
+      expect(found).toHaveLength(2);
+      return found;
+    });
+
+    expect(rows[0]).toHaveTextContent("Blue Bottle pour-over");
+    expect(rows[0]).toHaveTextContent("08:15");
+    expect(rows[1]).toHaveTextContent("Subway ride");
+    expect(rows[1]).toHaveTextContent("09:40");
+  }, 20000);
+
+  it("header total reconciles with the repository summary exactly", async () => {
+    const category = await seedCategory("Food & Dining", "utensils", "#34C759");
+    await repo.addTransaction({
+      amountCents: 14250,
+      type: "expense",
+      date: TODAY,
+      categoryId: category.id,
+      isRecurring: false,
+    });
+    await repo.addTransaction({
+      amountCents: 650,
+      type: "expense",
+      date: TODAY,
+      categoryId: category.id,
+      isRecurring: false,
+    });
+
+    render(<DayTimeline />);
+    await waitFor(() =>
+      expect(
+        screen.getByText(`−${formatCents(14900, "USD")}`)
+      ).toBeInTheDocument()
+    );
+  });
+
+  it("income rows are visually distinguished and offset the header total", async () => {
+    const category = await seedCategory("Gifts", "gift", "#AF52DE");
+    await repo.addTransaction({
+      amountCents: 5000,
+      type: "expense",
+      date: TODAY,
+      categoryId: category.id,
+      isRecurring: false,
+    });
+    await repo.addTransaction({
+      amountCents: 120000,
+      type: "income",
+      date: TODAY,
+      categoryId: category.id,
+      isRecurring: false,
+    });
+
+    render(<DayTimeline />);
+
+    const incomeRow = await waitFor(() =>
+      screen.getAllByTestId("timeline-row").find((row) => row.textContent!.includes("+"))
+    );
+    expect(incomeRow).toBeDefined();
+    // Net header: income 120000 − expense 5000 = +115000 → net inflow.
+    expect(screen.getByText(`+${formatCents(115000, "USD")}`)).toBeInTheDocument();
+  });
+
+  it("empty day shows the calm placeholder with its own CTA (FR-WEEK-03)", async () => {
+    render(<DayTimeline />);
+    const cta = await waitFor(() => screen.getByTestId("timeline-empty-cta"));
+    expect(screen.getByText(/Nothing logged this day/i)).toBeInTheDocument();
+
+    // The placeholder CTA prefills Quick-Log with THIS day.
+    await act(async () => {
+      cta.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+    });
+    expect(useAppStore.getState().activeDrawer).toEqual({
+      name: "quick-log",
+      prefillDate: TODAY,
+    });
+  });
+});

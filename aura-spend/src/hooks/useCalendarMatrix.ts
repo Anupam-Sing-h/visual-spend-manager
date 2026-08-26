@@ -67,7 +67,8 @@ export function buildCalendarMatrix(
   return matrix;
 }
 
-function currentIsoDate(): string {
+/** Injected-clock seam so grids/sheets stay time-deterministic in tests. */
+export function currentIsoDate(): string {
   return format(new Date(), "yyyy-MM-dd");
 }
 

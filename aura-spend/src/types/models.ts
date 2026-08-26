@@ -63,6 +63,8 @@ export interface Transaction extends BaseEntity {
   recurringFrequency?: "weekly" | "monthly" | "yearly";
   /** FK -> receiptBlobs (Blob row). NEVER inline base64 (I13). */
   receiptId?: UUID;
+  /** Set when the row was materialized from a recurring bill (S03-T13). */
+  billId?: UUID;
 }
 
 /** Binary attachment stored natively in IndexedDB (I13). */
@@ -73,6 +75,32 @@ export interface ReceiptAttachment {
   byteSize: number; // reject > 5 MB at intake
   createdAt: string;
   blob: Blob;
+}
+
+/** Recurring-bill cadence (PRD FR-BILL-01). */
+export type BillFrequency = "weekly" | "monthly" | "yearly";
+
+/**
+ * Recurring bill definition (S03-T12 · schema evolution v2, invariant I04).
+ * Definitions are PROJECTION SOURCES: occurrences are computed on the fly
+ * (≤90-day horizon) and materialized as transactions only on Mark-Paid or
+ * auto-log catch-up (FR-BILL-02/03).
+ */
+export interface BillDefinition extends BaseEntity {
+  title: string;
+  icon: string;
+  amountCents: Cents;
+  frequency: BillFrequency;
+  /** Next unpaid occurrence, YYYY-MM-DD (timezone-naive). */
+  nextDueDate: string;
+  /** When ON, past-due cycles are materialized automatically on boot. */
+  autoLog: boolean;
+  /** Inactive definitions stop projecting immediately (no tombstone). */
+  isActive: boolean;
+  /** Category the generated transaction lands in. */
+  categoryId: UUID;
+  /** Dot tint on calendar cells (curated palette hex). */
+  colorHex: string;
 }
 
 export interface MonthlyBudgetConfig extends BaseEntity {

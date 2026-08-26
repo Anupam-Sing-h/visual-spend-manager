@@ -2,6 +2,7 @@ import type {
   AppSettings,
   AppSettingsRecord,
   BackupSnapshotData,
+  BillDefinition,
   CategoryNode,
   CategoryTreeItem,
   Cents,
@@ -65,6 +66,29 @@ export interface IExpenseRepository {
     budget: Omit<MonthlyBudgetConfig, EntityBase>
   ): Promise<MonthlyBudgetConfig>;
   getDailySpendSummary(yearMonth: string): Promise<Record<string, Cents>>;
+
+  // --- Recurring bills (S03-T12, schema v2; lifecycle S03-T13) ---
+  /** All live definitions sorted by nextDueDate (tombstones excluded). */
+  getAllBills(): Promise<BillDefinition[]>;
+  addBill(bill: Omit<BillDefinition, EntityBase>): Promise<BillDefinition>;
+  updateBill(id: UUID, updates: Partial<BillDefinition>): Promise<BillDefinition>;
+  /** Soft tombstone — history survives for sync. */
+  deleteBill(id: UUID): Promise<void>;
+  /**
+   * Materializes the CURRENT occurrence (FR-BILL-02): creates the dated
+   * expense transaction, then advances `nextDueDate` one cycle (month-end
+   * clamped). Single logical IndexedDB transaction.
+   */
+  markBillPaid(
+    billId: UUID
+  ): Promise<{ bill: BillDefinition; transaction: Transaction }>;
+  /** Advances the occurrence WITHOUT creating a transaction (dismissal). */
+  skipBillOccurrence(billId: UUID): Promise<BillDefinition>;
+  /**
+   * Boot-time catch-up for auto-log bills: materializes every past-due
+   * cycle up to today (iteration-capped), advancing each definition.
+   */
+  materializeAutoLogBills(todayIso: string): Promise<Transaction[]>;
 
   // --- Receipt attachments ---
   attachReceipt(

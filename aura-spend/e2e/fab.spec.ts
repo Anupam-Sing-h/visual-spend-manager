@@ -30,7 +30,9 @@ test.describe("S01-T05 FAB evidence", () => {
       .toBeGreaterThanOrEqual(56);
 
     const fab = await fabBox.boundingBox();
-    const tablist = await page.locator("[role='tablist']").boundingBox();
+    // Scoped to the PRIMARY nav tablist: Sprint 03 added in-page tablists
+    // (mode toggle, week strip) that must not confuse this geometry check.
+    const tablist = await page.locator("nav [role='tablist']").boundingBox();
 
     expect(fab?.height).toBeGreaterThanOrEqual(56);
     // FAB floats clear above the glass chrome, never overlapping it.

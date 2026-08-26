@@ -31,7 +31,7 @@ export function NodeInspectorSheet({
   onEdit,
   onDelete,
 }: NodeInspectorSheetProps) {
-  const repo = useRepository();
+  const getRepository = useRepository();
   const progress = budgetProgress(
     item.totalMonthlySpentCents,
     item.totalBudgetCapCents
@@ -136,13 +136,15 @@ export function NodeInspectorSheet({
               <button
                 type="button"
                 data-testid="inspector-archive"
-                onClick={() =>
-                  void repo
-                    .updateCategoryNode(item.id, {
+                onClick={() => {
+                  void (async () => {
+                    const repo = await getRepository();
+                    await repo.updateCategoryNode(item.id, {
                       isArchived: !item.isArchived,
-                    })
-                    .then(onClose)
-                }
+                    });
+                    onClose();
+                  })();
+                }}
                 className="flex min-h-11 items-center justify-center gap-2 rounded-xl border border-hairline bg-card px-4 py-2 text-body font-medium text-text-primary"
               >
                 <Archive size={16} strokeWidth={1.5} />

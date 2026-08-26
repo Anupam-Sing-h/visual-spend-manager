@@ -135,6 +135,7 @@ Make AuraSpend a true installable offline PWA: Serwist precache + RSC payload ca
   - [ ] Master toggle kills all tiers on every platform (matrix column complete).
   - [ ] Subjective responsiveness noted per device (press-latency feel) — recorded for tuning.
   - [ ] Reduced-motion users get non-animated but immediate press feedback (accessibility interplay verified).
+- [ ] **2-Tap median timing measured on physical devices** (deferred from S03 exit criteria) — recorded against the PRD <3 s success metric; component/e2e budget evidence (<400 ms optimistic paint) is the baseline.
 
 ### S07-T10 — Full 12-Audit Sign-Off & Release Candidate
 - **Depends on:** T01–T09
@@ -146,6 +147,7 @@ Make AuraSpend a true installable offline PWA: Serwist precache + RSC payload ca
   - [ ] Known issues carry severity + owner + Sprint-08-compatibility note (nothing blocking Phase 2 contracts).
   - [ ] Tag pushed; CHANGELOG updated; roadmap statuses flipped to ✔ in tracker tables.
   - [ ] Handoff note for Sprint 08 session prepared (baseline expectations listed).
+- [ ] **Sticky-glass-header decision recorded** (S03 deviation #5): if implemented before/during this sprint, the audit-#1 e2e expectation is updated from "exactly one blurred element" to an enumerated blurred-surface list; if not implemented, the flat scrolling header stands as final for v4.0.
 
 ## Sprint Exit Criteria
 All tickets ✔ · 12/12 audits evidenced · `v4.0.0-rc.1` tagged · project shippable offline-first · Phase 2 baseline frozen.

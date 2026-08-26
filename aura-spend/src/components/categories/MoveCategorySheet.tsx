@@ -29,7 +29,7 @@ export function MoveCategorySheet({
   flatNodes,
   onClose,
 }: MoveCategorySheetProps) {
-  const repo = useRepository();
+  const getRepository = useRepository();
 
   const options = useMemo(
     () => parentOptionsFor(flatNodes, item.id),
@@ -61,6 +61,7 @@ export function MoveCategorySheet({
   const isReorder = chosenParentId === item.parentId;
 
   async function confirm(): Promise<void> {
+    const repo = await getRepository();
     await repo.reparentCategoryNode(item.id, chosenParentId, clampedPosition);
     onClose();
   }

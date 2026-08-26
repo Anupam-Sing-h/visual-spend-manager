@@ -61,7 +61,7 @@ function filterRoots(
  * ONE mounted component (no route unmount, I14 spirit).
  */
 export function CategoryManagerView() {
-  const repo = useRepository();
+  const getRepository = useRepository();
   const [monthKey] = useState(currentMonthKey);
   const [segment, setSegment] = useState<ManagerSegment>("list");
   const [searchQuery, setSearchQuery] = useState("");
@@ -226,7 +226,12 @@ export function CategoryManagerView() {
           {archivedNodes.length > 0 && !searching && (
             <ArchivedSection
               nodes={archivedNodes}
-              onRestore={(id) => void repo.updateCategoryNode(id, { isArchived: false })}
+              onRestore={(id) =>
+                void (async () => {
+                  const repo = await getRepository();
+                  await repo.updateCategoryNode(id, { isArchived: false });
+                })()
+              }
             />
           )}
         </>

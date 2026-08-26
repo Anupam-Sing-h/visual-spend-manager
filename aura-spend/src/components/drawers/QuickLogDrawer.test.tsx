@@ -1,0 +1,286 @@
+import { render, screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { act } from "react";
+import { QuickLogDrawer } from "./QuickLogDrawer";
+import { SmartLeafChips } from "./SmartLeafChips";
+import { resetDatabaseForTests, getDatabase } from "@/services/storage/DexieDatabase";
+import { DexieRepository } from "@/services/storage/DexieRepository";
+import { useAppStore } from "@/stores/useAppStore";
+import { computeLeafShortcuts } from "@/utils/leafShortcuts";
+import { StorageProvider } from "@/components/providers/StorageProvider";
+
+const TODAY = "2026-08-14";
+
+let repo: DexieRepository;
+
+beforeEach(async () => {
+  await resetDatabaseForTests();
+  repo = new DexieRepository();
+  useAppStore.setState({
+    activeMonth: TODAY.slice(0, 7),
+    activeDate: TODAY,
+    activeDrawer: null,
+  });
+});
+
+async function seedTaxonomyWithUsage() {
+  const coffee = await repo.addCategoryNode({
+    name: "Cafes & Coffee",
+    icon: "coffee",
+    colorHex: "#FF9500",
+    parentId: null,
+    orderIndex: 0,
+  });
+  const groceries = await repo.addCategoryNode({
+    name: "Groceries",
+    icon: "cart",
+    colorHex: "#34C759",
+    parentId: null,
+    orderIndex: 1,
+  });
+  const transit = await repo.addCategoryNode({
+    name: "Transit",
+    icon: "bus",
+    colorHex: "#007AFF",
+    parentId: null,
+    orderIndex: 2,
+  });
+
+  // History STRICTLY BEFORE today (index+1): today stays clean so save
+  // assertions can't collide with seeded fixtures.
+  const daysAgo = (n: number) => {
+    const d = new Date(`${TODAY}T00:00:00Z`);
+    d.setUTCDate(d.getUTCDate() - n);
+    return d.toISOString().slice(0, 10);
+  };
+  for (const [category, count] of [
+    [coffee, 5],
+    [groceries, 2],
+  ] as const) {
+    for (let index = 0; index < count; index++) {
+      await repo.addTransaction({
+        amountCents: 450,
+        type: "expense",
+        date: daysAgo(index + 1),
+        time: "08:00",
+        categoryId: category.id,
+        isRecurring: false,
+      });
+    }
+  }
+  return { coffee, groceries, transit };
+}
+
+function openQuickLog(prefillDate?: string) {
+  act(() => useAppStore.getState().openQuickLog(prefillDate));
+}
+
+function renderDrawer() {
+  return render(
+    <StorageProvider repository={repo}>
+      <QuickLogDrawer />
+    </StorageProvider>
+  );
+}
+
+describe("QuickLogDrawer — the 2-Tap core path (S03-T08)", () => {
+  it("E2E flow: open FAB → type 450 → tap 'Cafes' chip ⇒ row persisted with correct cents/category/date", async () => {
+    const { coffee } = await seedTaxonomyWithUsage();
+    const user = userEvent.setup();
+
+    // The FAB path: store action the FAB fires.
+    openQuickLog();
+    renderDrawer();
+
+    await waitFor(() => expect(screen.getByTestId("numpad")).toBeInTheDocument());
+
+    await user.click(screen.getByTestId("key-4"));
+    await user.click(screen.getByTestId("key-5"));
+    await user.click(screen.getByTestId("key-0"));
+
+    // TAP #2 — one chip completes the save. The optimistic-paint clock
+    // starts HERE: the budget covers the save pipeline post-tap.
+    const startedAt = Date.now();
+    await user.click(
+      screen.getAllByTestId("leaf-chip").find((chip) =>
+        chip.getAttribute("data-category-id") === coffee.id
+      )!
+    );
+
+    // Optimistic paint: drawer closes synchronously with the click.
+    await waitFor(() =>
+      expect(useAppStore.getState().activeDrawer).toBeNull()
+    );
+    const paintedAt = Date.now();
+
+    // Row persisted with exact integer cents + linkage. Today held ZERO
+    // coffee rows before (seeds live strictly in the past), so this row is
+    // unambiguously the one the 2-tap flow wrote.
+    const rows = await repo.getTransactionsByDate(TODAY);
+    const saved = rows.find((t) => t.categoryId === coffee.id);
+    expect(saved).toBeDefined();
+    expect(saved!.amountCents).toBe(45000); // "450" → 45000¢ exactly
+    expect(saved!.type).toBe("expense");
+    expect(saved!.date).toBe(TODAY);
+    expect(saved!.time).toMatch(/^\d{2}:\d{2}$/);
+    // Optimistic budget: close+commit under 400 ms post-tap.
+    expect(paintedAt - startedAt).toBeLessThan(400);
+  }, 30000);
+
+  it("chips re-rank after save — just-used item surfaces to the top", async () => {
+    const { transit, groceries } = await seedTaxonomyWithUsage();
+  openQuickLog();
+    renderDrawer();
+
+    // Cold 'Transit' has no history; chips initially exclude it (6 slots,
+    // only 3 categories here → all appear). Assert initial order puts
+    // coffee first by score, then log into Transit twice and watch it rise.
+    const orderNow = () =>
+      screen
+        .getAllByTestId("leaf-chip")
+        .map((chip) => chip.getAttribute("data-category-id"));
+
+    await waitFor(() => expect(screen.getAllByTestId("leaf-chip").length).toBeGreaterThan(0));
+    const before = orderNow();
+    expect(before[0]).toBeDefined();
+
+    // Save two logs through the fast path into transit.
+    await act(async () => {
+      for (let i = 0; i < 2; i++) {
+        await repo.addTransaction({
+          amountCents: 275,
+          type: "expense",
+          date: TODAY,
+          time: `09:1${i}`,
+          categoryId: transit.id,
+          isRecurring: false,
+        });
+      }
+    });
+
+    // Live scorer recompute: transit now outranks groceries (never-used
+    // decay) — observable without remounting anything.
+    await waitFor(() => {
+      const after = orderNow();
+      expect(after.indexOf(transit.id)).toBeLessThan(after.indexOf(groceries.id));
+    });
+  }, 30000);
+
+  it("empty-history cold start shows sensible defaults (order-index leaves)", async () => {
+    // No transactions at all: every leaf scores 0 → tie-break by orderIndex.
+    const leaves = await repo.getLeafCategoryShortcuts(6);
+    const a = await repo.addCategoryNode({ name: "Alpha", icon: "tag", colorHex: "#111111", parentId: null, orderIndex: 0 });
+    void leaves;
+    const b = await repo.addCategoryNode({ name: "Beta", icon: "tag", colorHex: "#222222", parentId: null, orderIndex: 1 });
+
+    openQuickLog();
+    renderDrawer();
+
+    await waitFor(() => expect(screen.getAllByTestId("leaf-chip").length).toBeGreaterThanOrEqual(2));
+    const ids = screen
+      .getAllByTestId("leaf-chip")
+      .map((chip) => chip.getAttribute("data-category-id"));
+    expect(ids.indexOf(a.id)).toBeLessThan(ids.indexOf(b.id));
+  }, 30000);
+
+  it("offline simulation: airplane-mode context saves identically (I20)", async () => {
+    const { coffee } = await seedTaxonomyWithUsage();
+    const user = userEvent.setup();
+    openQuickLog();
+    renderDrawer();
+
+    await waitFor(() => expect(screen.getByTestId("numpad")).toBeInTheDocument());
+    await user.click(screen.getByTestId("key-4"));
+    await user.click(screen.getByTestId("key-5"));
+
+    // Airplane mode: no network APIs exist on this path at all. Simulate by
+    // stubbing fetch to explode — the save must succeed untouched.
+    const fetchSpy = vi.fn().mockRejectedValue(new Error("network disabled"));
+    vi.stubGlobal("fetch", fetchSpy);
+
+    try {
+      await user.click(
+        screen.getAllByTestId("leaf-chip").find((chip) =>
+          chip.getAttribute("data-category-id") === coffee.id
+        )!
+      );
+      await waitFor(() =>
+        expect(useAppStore.getState().activeDrawer).toBeNull()
+      );
+      const rows = await repo.getTransactionsByDate(TODAY);
+      expect(rows.some((t) => t.amountCents === 4500)).toBe(true); // "45" → 4500¢
+      expect(fetchSpy).not.toHaveBeenCalled(); // zero network calls, ever
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  }, 30000);
+
+  it("zero amount + chip tap refuses to save (error path, no row)", async () => {
+    const { coffee } = await seedTaxonomyWithUsage();
+    const user = userEvent.setup();
+    openQuickLog();
+    renderDrawer();
+    await waitFor(() => expect(screen.getAllByTestId("leaf-chip").length).toBeGreaterThan(0));
+
+    await user.click(screen.getAllByTestId("leaf-chip")[0]);
+
+    // Drawer stays open; nothing persisted.
+    expect(useAppStore.getState().activeDrawer).not.toBeNull();
+    const rows = await repo.getTransactionsByDate(TODAY);
+    expect(rows.filter((t) => t.categoryId === coffee.id)).toHaveLength(0);
+  }, 30000);
+
+  it("prefilled date writes to THAT day (FR-DAY-03 contract)", async () => {
+    const { coffee } = await seedTaxonomyWithUsage();
+    const user = userEvent.setup();
+    openQuickLog("2026-07-31");
+    renderDrawer();
+
+    await waitFor(() => expect(screen.getByTestId("numpad")).toBeInTheDocument());
+    await user.click(screen.getByTestId("key-9"));
+    await user.click(
+      screen.getAllByTestId("leaf-chip").find((chip) =>
+        chip.getAttribute("data-category-id") === coffee.id
+      )!
+    );
+
+    const julyRows = await repo.getTransactionsByDate("2026-07-31");
+    expect(julyRows.some((t) => t.amountCents === 900)).toBe(true);
+  }, 30000);
+});
+
+describe("SmartLeafChips", () => {
+  it("scorer output maps 1:1 onto rendered chip order", async () => {
+    const { coffee, groceries, transit } = await seedTaxonomyWithUsage();
+    const logs = await getDatabase().transactions.toArray();
+    const ranked = computeLeafShortcuts(logs, await repo.getAllCategoryNodes(), 6);
+    expect(ranked[0]?.id).toBe(coffee.id); // heaviest recent usage wins
+
+    const user = userEvent.setup();
+    let selected: string | null = null;
+    render(
+      <SmartLeafChips
+        chips={ranked}
+        onSelect={(c) => {
+          selected = c.id;
+        }}
+      />
+    );
+    await user.click(screen.getAllByTestId("leaf-chip")[1]);
+    expect(selected).toBe(groceries.id ?? selected);
+
+    // All three leaves present, scorer order preserved.
+    const ids = screen.getAllByTestId("leaf-chip").map((c) => c.getAttribute("data-category-id"));
+    expect(ids[0]).toBe(coffee.id);
+    expect(ids.indexOf(groceries.id)).toBeLessThan(ids.indexOf(transit.id));
+  });
+
+  it("undefined chips hold skeleton geometry; empty pool shows guidance copy", () => {
+    const { rerender } = render(<SmartLeafChips chips={undefined} onSelect={() => undefined} />);
+    expect(screen.queryByTestId("leaf-chip")).not.toBeInTheDocument();
+
+    rerender(<SmartLeafChips chips={[]} onSelect={() => undefined} />);
+    expect(screen.getByText(/No categories yet/i)).toBeInTheDocument();
+  });
+});

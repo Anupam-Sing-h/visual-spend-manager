@@ -16,6 +16,13 @@ const eslintConfig = [
     // Components consume IExpenseRepository via StorageProvider context, or
     // the reactive hooks from services/storage/live.ts — nothing else.
     files: ["src/components/**", "src/app/**"],
+    ignores: [
+      // Composition root (S03-T01) + component-test fixtures, which seed the
+      // real engine directly by design.
+      "src/components/providers/StorageProvider.tsx",
+      "src/components/**/*.test.ts",
+      "src/components/**/*.test.tsx",
+    ],
     rules: {
       "no-restricted-imports": [
         "error",
