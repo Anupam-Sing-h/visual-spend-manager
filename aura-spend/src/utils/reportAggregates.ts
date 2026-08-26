@@ -4,6 +4,7 @@ import type {
   Transaction,
   UUID,
 } from "@/types/models";
+import { daysInYearMonth } from "./projection";
 
 /**
  * Report aggregation selectors (S05-T02 · PRD FR-RPT-01/04 · TECH §15).
@@ -145,4 +146,30 @@ export function formatBpAsPercent(bp: number): string {
   if (bp > 0) return `+${magnitude}%`;
   if (bp < 0) return `-${magnitude}%`;
   return `${magnitude}%`;
+}
+
+export interface CumulativePoint {
+  isoDate: string;
+  cumulativeCents: Cents;
+}
+
+/**
+ * MTD cumulative spend polyline series (S05-T06): every calendar day of the
+ * month appears exactly once (zero-spend days carry the previous running
+ * total), so the polyline has `daysInMonth` vertices and the fold is
+ * exact integer math — no float accumulators.
+ */
+export function buildCumulativeSeries(
+  dailySpend: Readonly<Record<string, Cents>>,
+  yearMonth: string
+): CumulativePoint[] {
+  const daysInMonth = daysInYearMonth(yearMonth);
+  const points: CumulativePoint[] = [];
+  let cumulative = 0;
+  for (let day = 1; day <= daysInMonth; day++) {
+    const isoDate = `${yearMonth}-${String(day).padStart(2, "0")}`;
+    cumulative += dailySpend[isoDate] ?? 0;
+    points.push({ isoDate, cumulativeCents: cumulative });
+  }
+  return points;
 }
