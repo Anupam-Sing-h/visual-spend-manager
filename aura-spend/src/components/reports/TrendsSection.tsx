@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo } from "react";
+import { useCallback, useMemo, useState } from "react";
 import {
   useLiveBudgetForMonth,
   useLiveDailySpend,
@@ -13,15 +13,18 @@ import {
   daysInYearMonth,
   projectEom,
 } from "@/utils/projection";
-import { buildCumulativeSeries } from "@/utils/reportAggregates";
+import {
+  buildCumulativeSeries,
+  computePeakDays,
+  computeVelocityBuckets,
+} from "@/utils/reportAggregates";
 import { CumulativeLine } from "@/components/charts/CumulativeLine";
+import { VelocityBars, type VelocityBucketId } from "@/components/charts/VelocityBars";
+import { PeakDaysList } from "@/components/charts/PeakDaysList";
 
 /**
  * Trends sub-tab — cumulative pace vs budget ceiling plus velocity
  * (S05-T06/T07 · PRD FR-RPT-03a/b · stitch 2390ae6d…).
- *
- * T06 delivers the cumulative polyline; T07 adds the weekday/weekend
- * velocity bars beneath it. Until T07 the velocity slot is a stub.
  */
 export function TrendsSection() {
   const activeMonth = useAppStore((s) => s.activeMonth);
@@ -31,6 +34,9 @@ export function TrendsSection() {
 
   const currency = (settings?.currencyCode ?? "USD") as never;
 
+  const [activeBucket, setActiveBucket] = useState<VelocityBucketId | null>(null);
+  const [activePeakDate, setActivePeakDate] = useState<string | null>(null);
+
   const derived = useMemo(() => {
     if (!dailySpend || activeMonth === null) return null;
     const series = buildCumulativeSeries(dailySpend, activeMonth);
@@ -39,8 +45,39 @@ export function TrendsSection() {
     const elapsed = daysElapsedFor(activeMonth, currentIsoDate(), daysInMonth);
     const projected = projectEom(expenseTotal, elapsed, daysInMonth);
     const cap = budget?.totalBudgetCapCents ?? null;
-    return { series, cap, projected };
+    const buckets = computeVelocityBuckets(dailySpend, activeMonth);
+    const peakDays = computePeakDays(dailySpend, 5);
+    return { series, cap, projected, buckets, peakDays };
   }, [dailySpend, activeMonth, budget]);
+
+  const handleBucketSelect = useCallback(
+    (bucket: VelocityBucketId | null) => {
+      setActiveBucket(bucket);
+      if (bucket === null) return;
+      if (!derived) return;
+      // Highlight the first peak day that falls in the selected bucket.
+      const match = derived.peakDays.find((d) => {
+        const [y, m, day] = d.isoDate.split("-").map(Number);
+        const dow = new Date(Date.UTC(y!, m! - 1, day)).getUTCDay();
+        const isWeekend = dow === 0 || dow === 6;
+        return (bucket === "weekend" && isWeekend) || (bucket === "weekday" && !isWeekend);
+      });
+      if (match) setActivePeakDate(match.isoDate);
+    },
+    [derived]
+  );
+
+  const handlePeakSelect = useCallback((isoDate: string | null) => {
+    setActivePeakDate(isoDate);
+    if (isoDate === null) {
+      setActiveBucket(null);
+      return;
+    }
+    const [y, m, day] = isoDate.split("-").map(Number);
+    const dow = new Date(Date.UTC(y!, m! - 1, day)).getUTCDay();
+    const isWeekend = dow === 0 || dow === 6;
+    setActiveBucket(isWeekend ? "weekend" : "weekday");
+  }, []);
 
   if (derived === null || activeMonth === null) {
     return (
@@ -54,7 +91,7 @@ export function TrendsSection() {
     );
   }
 
-  const { series, cap, projected } = derived;
+  const { series, cap, projected, buckets, peakDays } = derived;
 
   return (
     <div data-testid="trends-section" className="flex flex-col gap-stack-gap">
@@ -78,12 +115,30 @@ export function TrendsSection() {
           />
         </div>
       </section>
+
       <section
         aria-label="Spending velocity"
-        data-testid="trends-velocity-placeholder"
-        className="rounded-card border border-hairline bg-card p-card-padding text-body text-text-secondary"
+        data-testid="trends-velocity-card"
+        className="rounded-card border border-hairline bg-card p-card-padding"
       >
-        Weekday/weekend velocity bars land with S05-T07.
+        <h3 className="text-title text-text-primary">Weekday vs Weekend</h3>
+        <div className="mt-stack-gap">
+          <VelocityBars
+            weekdayAvgCents={buckets.weekdayAvgCents}
+            weekendAvgCents={buckets.weekendAvgCents}
+            activeBucket={activeBucket}
+            onSelect={handleBucketSelect}
+            currency={currency}
+          />
+        </div>
+        <div className="mt-stack-gap">
+          <PeakDaysList
+            days={peakDays}
+            activeDate={activePeakDate}
+            onSelect={handlePeakSelect}
+            currency={currency}
+          />
+        </div>
       </section>
     </div>
   );

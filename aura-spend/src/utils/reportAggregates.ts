@@ -148,9 +148,86 @@ export function formatBpAsPercent(bp: number): string {
   return `${magnitude}%`;
 }
 
+export interface VelocityBuckets {
+  weekdayAvgCents: Cents;
+  weekendAvgCents: Cents;
+  weekdayTotalCents: Cents;
+  weekendTotalCents: Cents;
+  weekdayDays: number;
+  weekendDays: number;
+}
+
+export interface PeakDayEntry {
+  isoDate: string;
+  cents: Cents;
+}
+
 export interface CumulativePoint {
   isoDate: string;
   cumulativeCents: Cents;
+}
+
+/**
+ * Weekday (Mon–Fri) vs weekend (Sat–Sun) bucket averages (S05-T07).
+ *
+ * Convention documented: weekday = Monday through Friday, weekend =
+ * Saturday and Sunday — UTC day-of-week, matching the string-date
+ * discipline used everywhere else (no local-time parsing).
+ * Averages are integer-rounded cents per calendar day in the bucket
+ * (zero-spend days count) — empty buckets degrade to 0, never null.
+ */
+export function computeVelocityBuckets(
+  dailySpend: Readonly<Record<string, Cents>>,
+  yearMonth: string
+): VelocityBuckets {
+  const daysInMonth = daysInYearMonth(yearMonth);
+  const year = Number(yearMonth.slice(0, 4));
+  const month = Number(yearMonth.slice(5, 7));
+  let weekdayTotalCents = 0;
+  let weekendTotalCents = 0;
+  let weekdayDays = 0;
+  let weekendDays = 0;
+  for (let day = 1; day <= daysInMonth; day++) {
+    const isoDate = `${yearMonth}-${String(day).padStart(2, "0")}`;
+    const cents = dailySpend[isoDate] ?? 0;
+    const dow = new Date(Date.UTC(year, month - 1, day)).getUTCDay();
+    const isWeekend = dow === 0 || dow === 6;
+    if (isWeekend) {
+      weekendTotalCents += cents;
+      weekendDays += 1;
+    } else {
+      weekdayTotalCents += cents;
+      weekdayDays += 1;
+    }
+  }
+  return {
+    weekdayAvgCents:
+      weekdayDays > 0 ? Math.round(weekdayTotalCents / weekdayDays) : 0,
+    weekendAvgCents:
+      weekendDays > 0 ? Math.round(weekendTotalCents / weekendDays) : 0,
+    weekdayTotalCents,
+    weekendTotalCents,
+    weekdayDays,
+    weekendDays,
+  };
+}
+
+/**
+ * Top-N peak spend days (S05-T07): the N highest daily totals, ties break
+ * to the earliest date, zeros excluded. Empty month → [].
+ */
+export function computePeakDays(
+  dailySpend: Readonly<Record<string, Cents>>,
+  limit = 5
+): PeakDayEntry[] {
+  const entries: PeakDayEntry[] = [];
+  for (const [isoDate, cents] of Object.entries(dailySpend)) {
+    if (cents > 0) entries.push({ isoDate, cents });
+  }
+  entries.sort(
+    (a, b) => b.cents - a.cents || a.isoDate.localeCompare(b.isoDate)
+  );
+  return entries.slice(0, limit);
 }
 
 /**

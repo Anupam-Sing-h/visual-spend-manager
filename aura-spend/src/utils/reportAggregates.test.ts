@@ -1,9 +1,12 @@
 import { describe, expect, it } from "vitest";
 import type { CategoryTreeItem, Transaction } from "@/types/models";
 import {
+  buildCumulativeSeries,
   computeDailyBurnCents,
   computeMonthCashflow,
   computePeakDay,
+  computePeakDays,
+  computeVelocityBuckets,
   formatBpAsPercent,
   rankTreeCategories,
 } from "./reportAggregates";
@@ -197,5 +200,79 @@ describe("formatBpAsPercent (S05-T02)", () => {
     expect(formatBpAsPercent(-1200)).toBe("-12.0%");
     expect(formatBpAsPercent(-1)).toBe("-0.0%");
     expect(formatBpAsPercent(0)).toBe("0.0%");
+  });
+});
+
+describe("buildCumulativeSeries (S05-T06)", () => {
+  it("folds every calendar day exactly (zero days carry forward)", () => {
+    const series = buildCumulativeSeries(
+      { "2026-08-01": 100, "2026-08-03": 200 },
+      "2026-08"
+    );
+    expect(series).toHaveLength(31);
+    expect(series[0]).toEqual({ isoDate: "2026-08-01", cumulativeCents: 100 });
+    expect(series[1]).toEqual({ isoDate: "2026-08-02", cumulativeCents: 100 });
+    expect(series[2]).toEqual({ isoDate: "2026-08-03", cumulativeCents: 300 });
+    expect(series[3]!.cumulativeCents).toBe(300);
+  });
+});
+
+describe("computeVelocityBuckets (S05-T07)", () => {
+  it("averages weekday (Mon–Fri) vs weekend (Sat–Sun) over calendar days in the month", () => {
+    // 2026-08 has 31 days: weekdays Mon–Fri = 21, weekends Sat–Sun = 10
+    // Spend only on Mon 2026-08-03 (100) and Sat 2026-08-01 (300)
+    const buckets = computeVelocityBuckets(
+      { "2026-08-03": 10_000, "2026-08-01": 30_000 },
+      "2026-08"
+    );
+    expect(buckets.weekdayDays).toBe(21);
+    expect(buckets.weekendDays).toBe(10);
+    expect(buckets.weekdayAvgCents).toBe(Math.round(10_000 / 21));
+    expect(buckets.weekendAvgCents).toBe(Math.round(30_000 / 10));
+  });
+
+  it("spans full weeks fixture correctly and handles empty buckets as 0", () => {
+    // A full Mon–Sun week in August: 2026-08-10 (Mon) .. 2026-08-16 (Sun)
+    const weekSpend: Record<string, number> = {};
+    for (let d = 10; d <= 14; d++) weekSpend[`2026-08-${String(d).padStart(2, "0")}`] = 10_000; // Mon–Fri 5×100
+    for (let d = 15; d <= 16; d++) weekSpend[`2026-08-${String(d).padStart(2, "0")}`] = 20_000; // Sat–Sun 2×200
+    const buckets = computeVelocityBuckets(weekSpend, "2026-08");
+    // Totals: weekday 50_000 over 21 days → 2381; weekend 40_000 over 10 → 4000
+    expect(buckets.weekdayTotalCents).toBe(50_000);
+    expect(buckets.weekendTotalCents).toBe(40_000);
+    expect(buckets.weekdayAvgCents).toBe(Math.round(50_000 / 21));
+    expect(buckets.weekendAvgCents).toBe(Math.round(40_000 / 10));
+  });
+
+  it("empty month degrades to zero averages", () => {
+    const buckets = computeVelocityBuckets({}, "2026-08");
+    expect(buckets.weekdayAvgCents).toBe(0);
+    expect(buckets.weekendAvgCents).toBe(0);
+    expect(buckets.weekdayTotalCents).toBe(0);
+  });
+});
+
+describe("computePeakDays (S05-T07)", () => {
+  it("ranks top-N days, ties break to earliest date, zeros excluded", () => {
+    const days = computePeakDays(
+      {
+        "2026-08-01": 500,
+        "2026-08-02": 1000,
+        "2026-08-03": 1000,
+        "2026-08-04": 0,
+        "2026-08-05": 750,
+      },
+      3
+    );
+    expect(days).toEqual([
+      { isoDate: "2026-08-02", cents: 1000 },
+      { isoDate: "2026-08-03", cents: 1000 },
+      { isoDate: "2026-08-05", cents: 750 },
+    ]);
+  });
+
+  it("empty input yields empty list", () => {
+    expect(computePeakDays({}, 5)).toEqual([]);
+    expect(computePeakDays({ "2026-08-01": 0 }, 5)).toEqual([]);
   });
 });
