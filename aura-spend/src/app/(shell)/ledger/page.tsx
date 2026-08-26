@@ -1,11 +1,16 @@
-export default function LedgerPlaceholder() {
+import { ClientOnly } from "@/components/common/ClientOnly";
+import { LedgerView } from "@/components/ledger/LedgerView";
+
+export default function LedgerPage() {
+  // I06 — live queries + localStorage-backed filter state are client-only.
   return (
     <div className="p-container-margin">
-      <h1 className="text-headline text-text-primary">Ledger</h1>
-      <p className="mt-stack-gap max-w-md text-body text-text-secondary">
-        Search, filters and date-grouped transactions land in Sprint 05
-        (screen 13).
-      </p>
+      <h1 className="text-headline text-text-primary">Transactions</h1>
+      <div className="mt-stack-gap">
+        <ClientOnly fallback={<div data-testid="ledger-loading" className="h-64 animate-pulse rounded-card border border-hairline bg-card" />}>
+          <LedgerView />
+        </ClientOnly>
+      </div>
     </div>
   );
 }

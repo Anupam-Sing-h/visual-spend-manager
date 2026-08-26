@@ -69,6 +69,13 @@ export function useLiveLeafShortcuts(limit = 6): CategoryNode[] | undefined {
   }, [limit]);
 }
 
+export function useLiveAllTransactions(): Transaction[] | undefined {
+  return useLiveQuery(async () => {
+    const rows = await getDatabase().transactions.toArray();
+    return rows.filter((r) => !r.isDeleted);
+  }, []);
+}
+
 export function useLiveDailySpend(
   yearMonth: string
 ): Record<string, Cents> | undefined {
