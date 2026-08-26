@@ -1,17 +1,254 @@
 "use client";
 
+import { useMemo } from "react";
+import { ArrowRight, TrendingDown, TrendingUp } from "lucide-react";
+import {
+  useLiveBudgetForMonth,
+  useLiveDailySpend,
+  useLiveSettings,
+  useLiveTransactionsByMonth,
+} from "@/services/storage/live";
+import { useCategoryForest } from "@/hooks/useCategoryTree";
+import { CategoryIconBadge } from "@/components/categories/CategoryIconBadge";
+import { MetricCard } from "./MetricCard";
+import { useAppStore } from "@/stores/useAppStore";
+import { currentIsoDate } from "@/hooks/useCalendarMatrix";
+import { cn } from "@/lib/cn";
+import { formatCents, type SupportedCurrency } from "@/utils/money";
+import {
+  daysElapsedFor,
+  daysInYearMonth,
+  KPI_STATUS_CLASS,
+  kpiUsageStatus,
+} from "@/utils/projection";
+import {
+  computeDailyBurnCents,
+  computeMonthCashflow,
+  computePeakDay,
+  formatBpAsPercent,
+  rankTreeCategories,
+} from "@/utils/reportAggregates";
+
 /**
- * Overview sub-tab (S05-T02 fills this in — hero cashflow, KPI pair, top-3).
- * T01 ships the lazy-chunk shell so bundle attribution is provable (I21).
+ * Overview sub-tab (S05-T02 · PRD FR-RPT-01 · stitch e0944ac7…).
+ *
+ * Every figure is derived through utils/reportAggregates + utils/projection
+ * from the SAME live hooks the calendar uses — calendar ↔ reports figures
+ * reconcile by construction (S04 report promise). Negative-net months
+ * render with coral accents and explicit signs; empty months render calm
+ * empty states (FR-X-02).
  */
 export function OverviewSection() {
+  const activeMonth = useAppStore((s) => s.activeMonth);
+  const setReportsTab = useAppStore((s) => s.setReportsTab);
+
+  const monthTransactions = useLiveTransactionsByMonth(activeMonth ?? "");
+  const dailySpend = useLiveDailySpend(activeMonth ?? "");
+  const budget = useLiveBudgetForMonth(activeMonth ?? "");
+  const settings = useLiveSettings();
+  const forest = useCategoryForest(activeMonth ?? undefined);
+
+  const currency = (settings?.currencyCode ?? "USD") as SupportedCurrency;
+
+  const [cashflow, topCategories, peakDay, dailyBurn] = useMemo(() => {
+    if (!monthTransactions || !forest) return [null, null, null, null];
+    const cashflow = computeMonthCashflow(monthTransactions);
+    const top = rankTreeCategories(forest.roots, cashflow.expenseTotalCents, 3);
+    const peak = computePeakDay(dailySpend ?? {});
+    const daysInMonth = activeMonth === null ? 0 : daysInYearMonth(activeMonth);
+    const elapsed =
+      activeMonth === null ? 0 : daysElapsedFor(activeMonth, currentIsoDate(), daysInMonth);
+    return [
+      cashflow,
+      top,
+      peak,
+      computeDailyBurnCents(cashflow.expenseTotalCents, elapsed),
+    ] as const;
+  }, [monthTransactions, forest, dailySpend, activeMonth]);
+
+  if (cashflow === null || topCategories === null || activeMonth === null) {
+    return (
+      <div
+        role="status"
+        aria-label="Loading overview"
+        aria-busy="true"
+        data-testid="overview-loading"
+        className="h-64 animate-pulse rounded-card border border-hairline bg-card"
+      />
+    );
+  }
+
+  const { incomeTotalCents, expenseTotalCents, netCents, netSavingsRateBp } =
+    cashflow;
+
+  // Outflow share of inflow for the hero's dual-segment bar (integer bp).
+  const outflowShareBp =
+    incomeTotalCents > 0
+      ? Math.min(
+          10_000,
+          Math.round((expenseTotalCents * 10_000) / incomeTotalCents)
+        )
+      : expenseTotalCents > 0
+        ? 10_000
+        : 0;
+
+  const netClass =
+    netCents > 0 ? "text-mint" : netCents < 0 ? "text-coral" : "text-text-primary";
+
+  const daysInMonth = daysInYearMonth(activeMonth);
+  const effectiveDailyCapCents =
+    budget?.dailyBurnCapCents ??
+    (budget && budget.totalBudgetCapCents > 0
+      ? Math.round(budget.totalBudgetCapCents / daysInMonth)
+      : null);
+  const burnStatus = kpiUsageStatus(dailyBurn, effectiveDailyCapCents);
+
+  const peakTxCount =
+    peakDay === null
+      ? 0
+      : (monthTransactions ?? []).filter(
+          (tx) => !tx.isDeleted && tx.type === "expense" && tx.date === peakDay.isoDate
+        ).length;
+
   return (
-    <div
-      data-testid="overview-section"
-      className="rounded-card border border-hairline bg-card p-card-padding text-body text-text-secondary"
-    >
-      Net cashflow hero, inflow/outflow KPIs and top-3 preview land with
-      S05-T02.
+    <div data-testid="overview-section" className="flex flex-col gap-stack-gap">
+      {/* Hero — net cashflow (FR-RPT-01) */}
+      <section
+        aria-label="Net cashflow"
+        data-testid="overview-hero"
+        className="rounded-hero border border-hairline bg-card p-card-padding"
+      >
+        <h3 className="text-label uppercase text-text-secondary">Net Savings</h3>
+        <p
+          data-testid="overview-net-rate"
+          className={cn(
+            "mt-1 flex items-center gap-1.5 text-headline tabular",
+            netClass
+          )}
+        >
+          {netSavingsRateBp === null ? (
+            "—"
+          ) : (
+            <>
+              {netSavingsRateBp < 0 ? (
+                <TrendingDown size={20} strokeWidth={1.5} aria-hidden="true" />
+              ) : (
+                <TrendingUp size={20} strokeWidth={1.5} aria-hidden="true" />
+              )}
+              {formatBpAsPercent(netSavingsRateBp)}
+            </>
+          )}
+        </p>
+        <dl className="mt-stack-gap flex items-end justify-between gap-4">
+          <div>
+            <dt className="text-label uppercase text-text-secondary">Inflow</dt>
+            <dd data-testid="overview-inflow" className="text-currency tabular text-mint">
+              {formatCents(incomeTotalCents, currency)}
+            </dd>
+          </div>
+          <div className="text-right">
+            <dt className="text-label uppercase text-text-secondary">Outflow</dt>
+            <dd data-testid="overview-outflow" className="text-currency tabular text-text-primary">
+              {formatCents(expenseTotalCents, currency)}
+            </dd>
+          </div>
+        </dl>
+        <div
+          role="img"
+          aria-label={`Outflow is ${formatBpAsPercent(outflowShareBp)} of inflow`}
+          className="mt-stack-gap flex h-2 overflow-hidden rounded-full bg-hairline"
+          data-testid="overview-flow-bar"
+        >
+          <div
+            className="h-full bg-mint/80"
+            style={{ width: `${(10_000 - outflowShareBp) / 100}%` }}
+          />
+          <div
+            className="h-full bg-coral/70"
+            style={{ width: `${outflowShareBp / 100}%` }}
+          />
+        </div>
+        <p className="mt-1 text-body tabular text-text-primary" data-testid="overview-net">
+          Net {formatCents(netCents, currency)}
+        </p>
+      </section>
+
+      {/* KPI pair */}
+      <div className="flex gap-stack-gap">
+        <MetricCard
+          testId="overview-burn"
+          label="Daily Avg Burn"
+          value={`${formatCents(dailyBurn, currency)}/day`}
+          valueClass={KPI_STATUS_CLASS[burnStatus]}
+          detail={
+            effectiveDailyCapCents === null
+              ? "No monthly budget set"
+              : `${formatBpAsPercent(
+                  Math.round((dailyBurn * 10_000) / effectiveDailyCapCents)
+                )} of ${formatCents(effectiveDailyCapCents, currency)} cap`
+          }
+        />
+        <MetricCard
+          testId="overview-peak"
+          label="Highest Spend Day"
+          value={peakDay === null ? formatCents(0, currency) : formatCents(peakDay.cents, currency)}
+          valueClass={peakDay === null ? undefined : "text-coral"}
+          detail={
+            peakDay === null
+              ? "No expenses logged"
+              : `${peakDay.isoDate} · ${peakTxCount} tx`
+          }
+        />
+      </div>
+
+      {/* Top-3 category preview */}
+      <section
+        aria-label="Top spending categories"
+        data-testid="overview-top3"
+        className="rounded-card border border-hairline bg-card p-card-padding"
+      >
+        <div className="flex items-center justify-between">
+          <h3 className="text-title text-text-primary">Top Categories</h3>
+          <button
+            type="button"
+            data-testid="overview-see-all"
+            onClick={() => setReportsTab("categories")}
+            className="flex min-h-11 items-center gap-1 text-body text-accent"
+          >
+            See All
+            <ArrowRight size={16} strokeWidth={1.5} aria-hidden="true" />
+          </button>
+        </div>
+        {topCategories.length === 0 ? (
+          <p className="mt-stack-gap text-body text-text-secondary" data-testid="overview-top3-empty">
+            No expenses this month yet — log one to see your top categories.
+          </p>
+        ) : (
+          <ol className="mt-stack-gap flex flex-col">
+            {topCategories.map((entry, index) => (
+              <li
+                key={entry.categoryId}
+                data-testid="overview-top3-row"
+                className="flex items-center gap-3 border-t border-hairline py-2 first:border-t-0 first:pt-0 last:pb-0"
+              >
+                <span className="w-4 text-body tabular text-text-secondary">
+                  {index + 1}.
+                </span>
+                <CategoryIconBadge icon={entry.icon} colorHex={entry.colorHex} />
+                <span className="min-w-0 flex-1 truncate text-body text-text-primary">
+                  {entry.name}
+                </span>
+                <span className="text-body tabular text-text-secondary" data-testid="overview-top3-share">
+                  {entry.shareBp === null ? "—" : formatBpAsPercent(entry.shareBp)}
+                </span>
+                <span className="w-20 text-right text-body tabular text-text-primary">
+                  {formatCents(entry.totalCents, currency)}
+                </span>
+              </li>
+            ))}
+          </ol>
+        )}
+      </section>
     </div>
   );
 }

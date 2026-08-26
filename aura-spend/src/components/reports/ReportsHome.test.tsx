@@ -1,8 +1,12 @@
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ReportsHome, formatMonthLabel } from "./ReportsHome";
 import { hydrateViewPrefs, useAppStore } from "@/stores/useAppStore";
+
+// The Overview section chunk drags dexie + the repository engine behind it;
+// under full-suite load its first transform can exceed the 5 s default.
+vi.setConfig({ testTimeout: 20_000 });
 
 /**
  * S05-T01 — shell contract tests. The three section modules are real
@@ -12,8 +16,10 @@ import { hydrateViewPrefs, useAppStore } from "@/stores/useAppStore";
 
 async function renderShell() {
   const view = render(<ReportsHome />);
-  // Wait for the initially-active section chunk to resolve.
-  await screen.findByTestId("overview-section");
+  // Wait for the initially-active section chunk to resolve (the Overview
+  // chunk drags the storage engine behind it — first load exceeds the
+  // default 1 s findBy window in vitest's on-demand transform).
+  await screen.findByTestId("overview-section", {}, { timeout: 8000 });
   return view;
 }
 

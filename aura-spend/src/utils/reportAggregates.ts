@@ -1,0 +1,148 @@
+import type {
+  CategoryTreeItem,
+  Cents,
+  Transaction,
+  UUID,
+} from "@/types/models";
+
+/**
+ * Report aggregation selectors (S05-T02 · PRD FR-RPT-01/04 · TECH §15).
+ *
+ * PURE integer-cents math over live month data — the Overview section, the
+ * Trends sections and (via the same live hooks) the calendar KPI all read
+ * from these selectors, so report figures reconcile to the S02 storage
+ * truth by construction (one computation, no duplicate math).
+ *
+ * Conventions locked here and consumed downstream:
+ *  - Income and expense are summed separately; `transfer` rows never enter
+ *    either ladder (they move money between the user's own pockets).
+ *  - Tombstoned rows are skipped defensively (live hooks already filter).
+ *  - Shares are integers in basis points (1 bp = 0.01%) — no float ever
+ *    crosses a test or storage boundary; bp is a DISPLAY-domain rounding of
+ *    the exact rational cents/total and independent rows need not sum to
+ *    exactly 10 000.
+ *  - Every ranking is deterministic: value desc → name asc → id asc.
+ */
+
+export interface MonthCashflow {
+  incomeTotalCents: Cents;
+  expenseTotalCents: Cents;
+  /** income − expense (negative = deficit month). */
+  netCents: Cents;
+  /** net ÷ income in integer basis points; `null` when no income exists. */
+  netSavingsRateBp: number | null;
+}
+
+export function computeMonthCashflow(
+  transactions: readonly Transaction[]
+): MonthCashflow {
+  let incomeTotalCents = 0;
+  let expenseTotalCents = 0;
+  for (const tx of transactions) {
+    if (tx.isDeleted) continue;
+    if (tx.type === "income") incomeTotalCents += tx.amountCents;
+    else if (tx.type === "expense") expenseTotalCents += tx.amountCents;
+  }
+  const netCents = incomeTotalCents - expenseTotalCents;
+  return {
+    incomeTotalCents,
+    expenseTotalCents,
+    netCents,
+    netSavingsRateBp:
+      incomeTotalCents > 0
+        ? Math.round((netCents * 10_000) / incomeTotalCents)
+        : null,
+  };
+}
+
+export interface RankedCategory {
+  categoryId: UUID;
+  name: string;
+  icon: string;
+  colorHex: string;
+  /** Bottom-up subtree spend for the month (exact integer cents). */
+  totalCents: Cents;
+  /** totalCents ÷ totalExpenseCents in integer basis points (rounded). */
+  shareBp: number | null;
+}
+
+/**
+ * Rank hydrated tree ROOTS (parent categories) by month spend — the same
+ * rollups the donut, manager list and tree graph render from (S04-T01
+ * shared fold; no second aggregation).
+ */
+export function rankTreeCategories(
+  roots: readonly CategoryTreeItem[],
+  totalExpenseCents: Cents,
+  limit = 3
+): RankedCategory[] {
+  const ranked = [...roots]
+    .map((root) => ({
+      categoryId: root.id,
+      name: root.name,
+      icon: root.icon,
+      colorHex: root.colorHex,
+      totalCents: root.totalMonthlySpentCents,
+    }))
+    .sort(
+      (a, b) =>
+        b.totalCents - a.totalCents ||
+        a.name.localeCompare(b.name) ||
+        a.categoryId.localeCompare(b.categoryId)
+    )
+    .slice(0, limit);
+  return ranked.map((entry) => ({
+    ...entry,
+    shareBp:
+      totalExpenseCents > 0
+        ? Math.round((entry.totalCents * 10_000) / totalExpenseCents)
+        : null,
+  }));
+}
+
+export interface PeakDay {
+  isoDate: string;
+  cents: Cents;
+}
+
+/**
+ * Highest-spend day of the month from the shared daily-summary source
+ * (repo `getDailySpendSummary` / `useLiveDailySpend`). Ties break to the
+ * EARLIEST date. Empty month → `null`.
+ */
+export function computePeakDay(
+  dailySpend: Readonly<Record<string, Cents>>
+): PeakDay | null {
+  let peak: PeakDay | null = null;
+  for (const isoDate of Object.keys(dailySpend).sort()) {
+    const cents = dailySpend[isoDate] ?? 0;
+    if (cents <= 0) continue;
+    if (peak === null || cents > peak.cents) peak = { isoDate, cents };
+  }
+  return peak;
+}
+
+/**
+ * Mean daily burn = expenseTotal ÷ daysElapsed, rounded to whole cents.
+ * Display-domain derivation (I01 untouched); `daysElapsed ≤ 0` (future
+ * month) yields 0 — nothing observed, nothing averaged.
+ */
+export function computeDailyBurnCents(
+  expenseTotalCents: Cents,
+  daysElapsed: number
+): Cents {
+  if (!Number.isInteger(daysElapsed)) {
+    throw new RangeError("daysElapsed must be an integer");
+  }
+  if (daysElapsed <= 0) return 0;
+  return Math.round(expenseTotalCents / daysElapsed);
+}
+
+/** bp → signed percent string: `+34.4%` / `-12.0%` / `0.0%`. */
+export function formatBpAsPercent(bp: number): string {
+  const value = bp / 100;
+  const magnitude = Math.abs(value).toFixed(1);
+  if (bp > 0) return `+${magnitude}%`;
+  if (bp < 0) return `-${magnitude}%`;
+  return `${magnitude}%`;
+}
