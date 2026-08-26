@@ -1,0 +1,175 @@
+"use client";
+
+import { useMemo } from "react";
+import type { Cents } from "@/types/models";
+
+/**
+ * DonutChart — interactive category distribution (S05-T04 · PRD FR-RPT-02 ·
+ * TECH §15 DonutChart row · stitch da1c6014…).
+ *
+ * Pure SVG, stroke-dasharray segments, center total, segment pullout via
+ * CSS transform along the bisector (compositor-friendly). Zero-spend months
+ * render the documented empty-state ring — NEVER NaN paths. Tri-sync is
+ * controlled: `activeId` + `onSelect` are owned by the reports shell store
+ * so the segment, legend chip and ranked-list row share one id.
+ */
+
+const SIZE = 180;
+const CX = 90;
+const CY = 90;
+const RADIUS = 60;
+const STROKE = 28;
+const PULLOUT = 4;
+const CIRC = 2 * Math.PI * RADIUS;
+
+export interface DonutSegment {
+  id: string;
+  name: string;
+  cents: Cents;
+  colorHex: string;
+}
+
+interface DonutChartProps {
+  segments: DonutSegment[];
+  totalCents: Cents;
+  activeId: string | null;
+  onSelect: (id: string | null) => void;
+  centerLabel: string;
+  centerSublabel?: string;
+  ariaLabel: string;
+  testId?: string;
+}
+
+export function DonutChart({
+  segments,
+  totalCents,
+  activeId,
+  onSelect,
+  centerLabel,
+  centerSublabel,
+  ariaLabel,
+  testId = "donut-chart",
+}: DonutChartProps) {
+  const layout = useMemo(() => {
+    if (totalCents <= 0 || segments.length === 0) return [];
+    let acc = 0;
+    return segments.map((seg) => {
+      const frac = seg.cents / totalCents;
+      const len = frac * CIRC;
+      const startAngle = -90 + (acc / CIRC) * 360;
+      const bisector = startAngle + frac * 180;
+      const rad = (bisector * Math.PI) / 180;
+      const dx = Math.cos(rad) * PULLOUT;
+      const dy = Math.sin(rad) * PULLOUT;
+      const sharePct = (frac * 100).toFixed(1);
+      const entry = {
+        seg,
+        frac,
+        len,
+        acc,
+        bisector,
+        dx,
+        dy,
+        sharePct,
+      };
+      acc += len;
+      return entry;
+    });
+  }, [segments, totalCents]);
+
+  const isEmpty = totalCents <= 0 || segments.length === 0;
+
+  return (
+    <svg
+      role="img"
+      aria-label={ariaLabel}
+      data-testid={testId}
+      viewBox={`0 0 ${SIZE} ${SIZE}`}
+      className="mx-auto block max-w-64"
+    >
+      {/* Track / empty-state ring */}
+      <circle
+        cx={CX}
+        cy={CY}
+        r={RADIUS}
+        fill="none"
+        stroke="var(--hairline)"
+        strokeWidth={STROKE}
+        data-testid={`${testId}-track`}
+      />
+      {isEmpty ? null : (
+        <g>
+          {layout.map((entry) => {
+            const isActive = activeId === entry.seg.id;
+            const translate = isActive
+              ? `translate(${entry.dx} ${entry.dy})`
+              : undefined;
+            return (
+              <g
+                key={entry.seg.id}
+                data-testid={`donut-segment-wrap-${entry.seg.id}`}
+                transform={translate}
+              >
+                <circle
+                  cx={CX}
+                  cy={CY}
+                  r={RADIUS}
+                  fill="none"
+                  stroke={entry.seg.colorHex}
+                  strokeWidth={STROKE}
+                  strokeDasharray={`${entry.len} ${CIRC}`}
+                  strokeDashoffset={-entry.acc}
+                  role="button"
+                  tabIndex={0}
+                  aria-label={`${entry.seg.name} ${entry.sharePct}%`}
+                  data-testid={`donut-segment-${entry.seg.id}`}
+                  data-share-frac={entry.frac}
+                  data-len={entry.len}
+                  onClick={() => onSelect(isActive ? null : entry.seg.id)}
+                  onMouseEnter={() => onSelect(entry.seg.id)}
+                  onKeyDown={(event) => {
+                    if (event.key === "Enter" || event.key === " ") {
+                      event.preventDefault();
+                      onSelect(isActive ? null : entry.seg.id);
+                    }
+                    if (event.key === "Escape") {
+                      onSelect(null);
+                    }
+                  }}
+                />
+              </g>
+            );
+          })}
+        </g>
+      )}
+      <text
+        x={CX}
+        y={isEmpty ? CY + 2 : CY - 4}
+        textAnchor="middle"
+        className="fill-current text-currency tabular text-text-primary"
+        data-testid={`${testId}-center-label`}
+      >
+        {isEmpty ? "—" : centerLabel}
+      </text>
+      <text
+        x={CX}
+        y={CY + 14}
+        textAnchor="middle"
+        className="fill-current text-body text-text-secondary"
+        data-testid={`${testId}-center-sublabel`}
+      >
+        {isEmpty ? "No expenses" : (centerSublabel ?? "Total Outflow")}
+      </text>
+    </svg>
+  );
+}
+
+export const DONUT_CONSTANTS = {
+  SIZE,
+  CX,
+  CY,
+  RADIUS,
+  STROKE,
+  PULLOUT,
+  CIRC,
+} as const;

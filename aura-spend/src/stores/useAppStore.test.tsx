@@ -293,4 +293,24 @@ describe("useAppStore (S03-T01)", () => {
       expect(monthRenders).toBe(before);
     });
   });
+
+  describe("reports tri-sync slice (S05-T04)", () => {
+    it("defaults to null and switches on demand", async () => {
+      const { useAppStore } = await importStore();
+      expect(useAppStore.getState().reportsSegmentId).toBeNull();
+      act(() => useAppStore.getState().setReportsSegment("cat-1"));
+      expect(useAppStore.getState().reportsSegmentId).toBe("cat-1");
+      act(() => useAppStore.getState().setReportsSegment(null));
+      expect(useAppStore.getState().reportsSegmentId).toBeNull();
+    });
+
+    it("segment state is ephemeral — never persisted to view prefs", async () => {
+      const { useAppStore } = await importStore();
+      act(() => useAppStore.getState().setReportsSegment("cat-1"));
+      const raw = JSON.parse(
+        localStorage.getItem("auraspend-view-prefs") ?? "{}"
+      );
+      expect(raw).not.toHaveProperty("reportsSegmentId");
+    });
+  });
 });
