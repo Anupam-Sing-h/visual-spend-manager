@@ -1,8 +1,8 @@
 # Sprint 05 — Reports, Charts & Master Ledger
 
-**Status:** ☐ not-started  
+**Status:** ✔ complete  
 **Phase:** 1 · **Depends on:** Sprint 03 + Sprint 04 · **Tickets:** 11 · **Screens:** 10–13  
-**Gate owned:** **G1 — Chart kit sufficiency** (T08)
+**Gate owned:** **G1 — Chart kit sufficiency** (T08) — **PASS** (`reports/SPRINT_05_GATE_G1.md`)
 
 **Session context to load:** master protocol · `@alpha/PRD.md` (§6.3, §7.7–7.8) · `@alpha/TECH_STACK.md` (§15 chart kit spec, §18 budgets) · `@design/UI_DESIGN_SPEC.md`  
 **Stitch context:** `../../stitch/screens/e0944ac7f9d94c239bb1e38a8ee44409_monthly_report_overview.html` · `da1c6014557d4483aabd6afd1a8f93f2_monthly_report_categories.html` · `2390ae6d49bc4b81876758de4de5c768_monthly_report_trends.html` · `c11b464a3da34c20b5548a266865c656_transaction_ledger.html`
@@ -27,23 +27,23 @@ Tickets strictly S05-T01 … T11. End with the Sprint Report (per-ticket evidenc
 Build the analytics tier: monthly overview with burn-rate projection, the interactive donut drill-down, velocity trends, and the searchable/filterable master ledger — all powered by a ≤3 KB custom SVG chart kit and reconciling to the exact integer-cent truth of Sprint 02.
 
 ## Prerequisites
-- [ ] Tree rollups (S04-T01), daily summaries (S02-T06), grouped-subtotal util (S03-T06) available.
-- [ ] Ledger route placeholder exists from shell.
+- [x] Tree rollups (S04-T01), daily summaries (S02-T06), grouped-subtotal util (S03-T06) available.
+- [x] Ledger route placeholder exists from shell.
 
 ## Ticket Tracker
 | ID | Ticket | Status |
 | :--- | :--- | :--- |
-| S05-T01 | Reports route shell & sub-tab state | ☐ |
-| S05-T02 | Overview: hero cashflow + inflow/outflow + top-3 | ☐ |
-| S05-T03 | GaugeArc burn-rate projection | ☐ |
-| S05-T04 | DonutChart interactive drill-down | ☐ |
-| S05-T05 | Sub-category breakdown view + ledger deep-links | ☐ |
-| S05-T06 | CumulativeLine vs budget ceiling w/ scrubber | ☐ |
-| S05-T07 | VelocityBars weekday/weekend + peak days | ☐ |
-| S05-T08 | **GATE G1** — chart kit sufficiency review | ☐ |
-| S05-T09 | Ledger search & combined filters | ☐ |
-| S05-T10 | Ledger grouping, sticky headers & windowing | ☐ |
-| S05-T11 | Chart accessibility pack | ☐ |
+| S05-T01 | Reports route shell & sub-tab state | ✔ |
+| S05-T02 | Overview: hero cashflow + inflow/outflow + top-3 | ✔ |
+| S05-T03 | GaugeArc burn-rate projection | ✔ |
+| S05-T04 | DonutChart interactive drill-down | ✔ |
+| S05-T05 | Sub-category breakdown view + ledger deep-links | ✔ |
+| S05-T06 | CumulativeLine vs budget ceiling w/ scrubber | ✔ |
+| S05-T07 | VelocityBars weekday/weekend + peak days | ✔ |
+| S05-T08 | **GATE G1** — chart kit sufficiency review | ✔ |
+| S05-T09 | Ledger search & combined filters | ✔ |
+| S05-T10 | Ledger grouping, sticky headers & windowing | ✔ |
+| S05-T11 | Chart accessibility pack | ✔ |
 
 ---
 
