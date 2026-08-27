@@ -213,3 +213,137 @@ describe("transaction lifecycle (TECH §7 / FR-LOG-05)", () => {
     expect(await repo.getTransactionById("nope")).toBeNull();
   });
 });
+
+describe("snapshot, wipe, and error branches (TECH §16 / FR-VLT-01..04)", () => {
+  it("updateCategoryNode throws SchemaValidationError when updates violate schema", async () => {
+    const repo = new DexieRepository();
+    const cat = await repo.addCategoryNode({
+      name: "Transport",
+      icon: "car",
+      colorHex: "#3b82f6",
+      parentId: null,
+      orderIndex: 0,
+    });
+
+    await expect(
+      repo.updateCategoryNode(cat.id, {
+        colorHex: "invalid-color-hex",
+      })
+    ).rejects.toBeInstanceOf(SchemaValidationError);
+  });
+
+  it("updateBill throws SchemaValidationError when updates violate schema", async () => {
+    const repo = new DexieRepository();
+    const cat = await repo.addCategoryNode({
+      name: "Bills",
+      icon: "receipt",
+      colorHex: "#10b981",
+      parentId: null,
+      orderIndex: 0,
+    });
+
+    const bill = await repo.addBill({
+      title: "Internet",
+      icon: "receipt",
+      colorHex: "#10b981",
+      amountCents: 6000,
+      categoryId: cat.id,
+      frequency: "monthly",
+      nextDueDate: "2026-08-30",
+      autoLog: false,
+      isActive: true,
+    });
+
+    await expect(
+      repo.updateBill(bill.id, {
+        nextDueDate: "invalid-date",
+      })
+    ).rejects.toBeInstanceOf(SchemaValidationError);
+  });
+
+  it("skipBillOccurrence throws RecordNotFoundError on deleted or unknown bill", async () => {
+    const repo = new DexieRepository();
+    await expect(
+      repo.skipBillOccurrence("3f2504e0-4f89-11d3-9a0c-0305e82c9999")
+    ).rejects.toBeInstanceOf(RecordNotFoundError);
+  });
+
+  it("creates, restores, and clears backup snapshot round-trip with receipts", async () => {
+    const repo = new DexieRepository();
+    const cat = await repo.addCategoryNode({
+      name: "Shopping",
+      icon: "shopping-bag",
+      colorHex: "#ec4899",
+      parentId: null,
+      orderIndex: 0,
+    });
+
+    const tx = await repo.addTransaction({
+      amountCents: 4999,
+      type: "expense",
+      date: "2026-08-20",
+      categoryId: cat.id,
+      note: "Shoes",
+      isRecurring: false,
+    });
+
+    const { Blob: NodeBlob } = await import("node:buffer");
+    const blob = new NodeBlob([new TextEncoder().encode("sample-receipt-image-content")], {
+      type: "image/jpeg",
+    }) as unknown as Blob;
+    const receipt = await repo.attachReceipt(tx.id, blob, "image/jpeg");
+
+    await repo.setMonthlyBudget({
+      monthYear: "2026-08",
+      totalBudgetCapCents: 150000,
+    });
+
+    // 1. Export snapshot
+    const snapshot = await repo.createBackupSnapshot();
+    expect(snapshot.version).toBe("4.0");
+    expect(snapshot.categories).toHaveLength(1);
+    expect(snapshot.transactions).toHaveLength(1);
+    expect(snapshot.budgets).toHaveLength(1);
+    expect(snapshot.receipts).toHaveLength(1);
+    expect(snapshot.receipts[0]!.receiptId).toBe(receipt.id);
+
+    // 2. Clear all data
+    await repo.clearAllData();
+    const afterClearCategories = await repo.getAllCategoryNodes();
+    const afterClearTx = await repo.getTransactionById(tx.id);
+    expect(afterClearCategories).toHaveLength(0);
+    expect(afterClearTx).toBeNull();
+
+    // 3. Restore snapshot
+    const restored = await repo.restoreFromSnapshot(snapshot);
+    expect(restored).toBe(true);
+
+    const restoredCats = await repo.getAllCategoryNodes();
+    const restoredCat = restoredCats.find((c) => c.id === cat.id);
+    expect(restoredCat).toBeDefined();
+    expect(restoredCat!.name).toBe("Shopping");
+
+    const restoredTx = await repo.getTransactionById(tx.id);
+    expect(restoredTx).not.toBeNull();
+    expect(restoredTx!.amountCents).toBe(4999);
+
+    const restoredReceipt = await repo.getReceipt(receipt.id);
+    expect(restoredReceipt).not.toBeNull();
+  });
+
+  it("restoreFromSnapshot throws SchemaValidationError on invalid snapshot payload", async () => {
+    const repo = new DexieRepository();
+    await expect(
+      repo.restoreFromSnapshot({
+        format: "auraspend-vault",
+        version: "4.0",
+        exportedAt: "invalid",
+        categories: [],
+        transactions: [],
+        budgets: [],
+        settings: {} as never,
+        receipts: [],
+      })
+    ).rejects.toBeInstanceOf(SchemaValidationError);
+  });
+});

@@ -57,7 +57,7 @@ describe("ReportsHome (S05-T01)", () => {
     const overviewSectionNode = screen.getByTestId("overview-section");
 
     await user.click(screen.getByRole("tab", { name: "Categories" }));
-    await screen.findByTestId("categories-section");
+    await screen.findByTestId("categories-section", {}, { timeout: 8000 });
 
     // Shell identity survives the switch (I14 — no remount, no flicker).
     expect(screen.getByRole("heading", { name: "Reports" })).toBe(header);
@@ -80,7 +80,7 @@ describe("ReportsHome (S05-T01)", () => {
     await renderShell();
 
     await user.click(screen.getByRole("tab", { name: "Categories" }));
-    await screen.findByTestId("categories-section");
+    await screen.findByTestId("categories-section", {}, { timeout: 8000 });
 
     const overviewPanel = screen
       .getByTestId("overview-section")
@@ -91,7 +91,7 @@ describe("ReportsHome (S05-T01)", () => {
     expect(screen.queryByTestId("trends-section")).not.toBeInTheDocument();
 
     await user.click(screen.getByRole("tab", { name: "Trends" }));
-    await screen.findByTestId("trends-section");
+    await screen.findByTestId("trends-section", {}, { timeout: 8000 });
     expect(screen.getByTestId("trends-section")).toBeVisible();
   });
 

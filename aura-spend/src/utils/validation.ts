@@ -427,14 +427,20 @@ export function validateWith<TSchema extends v.GenericSchema>(
   return result.output;
 }
 
+const UUID_REGEX =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
 /**
  * Migrates a legacy v3.0 snapshot payload into a canonical v4.0 BackupSnapshotData envelope.
  * - Extracts inline transaction base64 `receiptPhotoUri` into separate `receipts` entries and links by `receiptId`.
+ * - Maps any legacy non-UUID identifiers to valid UUIDv4 while maintaining category-parent and transaction-category references.
  * - Fills default values for missing base entity metadata.
  * - Wraps legacy settings into canonical AppSettings shape.
  * - Validates the migrated structure against BackupSnapshotSchema.
  */
-export function migrateV30ToV40(legacy: LegacySnapshotV30): BackupSnapshotData {
+export function migrateV30ToV40(
+  legacy: LegacySnapshotV30 | (Record<string, unknown> & { version?: string })
+): BackupSnapshotData {
   const now = new Date().toISOString();
   const receipts: Array<{
     receiptId: string;
@@ -443,17 +449,38 @@ export function migrateV30ToV40(legacy: LegacySnapshotV30): BackupSnapshotData {
     base64Data: string;
   }> = [];
 
-  const categories: CategoryNode[] = (legacy.categories || []).map((cat, idx) => {
-    const raw = cat as Record<string, unknown>;
+  const categoryIdMap = new Map<string, string>();
+
+  const rawCategories = Array.isArray(legacy.categories)
+    ? (legacy.categories as Array<Record<string, unknown>>)
+    : [];
+  const rawTransactions = Array.isArray(legacy.transactions)
+    ? (legacy.transactions as Array<Record<string, unknown>>)
+    : [];
+  const rawBudgets = Array.isArray(legacy.budgets)
+    ? (legacy.budgets as Array<Record<string, unknown>>)
+    : [];
+
+  const categories: CategoryNode[] = rawCategories.map((raw, idx) => {
+    const rawId = typeof raw.id === "string" ? raw.id : String(raw.id || "");
+    const id = UUID_REGEX.test(rawId) ? rawId : crypto.randomUUID();
+    if (rawId) {
+      categoryIdMap.set(rawId, id);
+    }
+
     return {
-      id: String(raw.id || crypto.randomUUID()),
+      id,
       name: typeof raw.name === "string" ? raw.name : `Category ${idx + 1}`,
       icon: typeof raw.icon === "string" ? raw.icon : "tag",
       colorHex:
         typeof raw.colorHex === "string" && /^#[0-9a-fA-F]{6}$/.test(raw.colorHex)
           ? raw.colorHex
           : "#64748b",
-      parentId: typeof raw.parentId === "string" ? raw.parentId : null,
+      parentId:
+        typeof raw.parentId === "string" && raw.parentId.length > 0
+          ? categoryIdMap.get(raw.parentId) ||
+            (UUID_REGEX.test(raw.parentId) ? raw.parentId : null)
+          : null,
       orderIndex: typeof raw.orderIndex === "number" ? raw.orderIndex : idx,
       monthlyBudgetCapCents:
         typeof raw.monthlyBudgetCapCents === "number"
@@ -468,11 +495,24 @@ export function migrateV30ToV40(legacy: LegacySnapshotV30): BackupSnapshotData {
     };
   });
 
-  const transactions: Transaction[] = (legacy.transactions || []).map((tx) => {
-    const raw = tx as Record<string, unknown>;
-    const txId = String(raw.id || crypto.randomUUID());
-    let receiptId: string | undefined =
-      typeof raw.receiptId === "string" ? raw.receiptId : undefined;
+  const transactions: Transaction[] = rawTransactions.map((raw) => {
+    const rawTxId = typeof raw.id === "string" ? raw.id : String(raw.id || "");
+    const txId = UUID_REGEX.test(rawTxId) ? rawTxId : crypto.randomUUID();
+
+    const rawCategoryId =
+      typeof raw.categoryId === "string"
+        ? raw.categoryId
+        : String(raw.categoryId || "");
+    const categoryId =
+      categoryIdMap.get(rawCategoryId) ||
+      (UUID_REGEX.test(rawCategoryId) ? rawCategoryId : crypto.randomUUID());
+
+    let receiptId: string | undefined = undefined;
+    if (typeof raw.receiptId === "string" && raw.receiptId.length > 0) {
+      receiptId = UUID_REGEX.test(raw.receiptId)
+        ? raw.receiptId
+        : crypto.randomUUID();
+    }
 
     if (typeof raw.receiptPhotoUri === "string" && raw.receiptPhotoUri.length > 0) {
       receiptId = receiptId || crypto.randomUUID();
@@ -503,7 +543,7 @@ export function migrateV30ToV40(legacy: LegacySnapshotV30): BackupSnapshotData {
         raw.type === "income" || raw.type === "transfer" ? raw.type : "expense",
       date: typeof raw.date === "string" ? raw.date : now.slice(0, 10),
       time: typeof raw.time === "string" ? raw.time : undefined,
-      categoryId: String(raw.categoryId),
+      categoryId,
       note: typeof raw.note === "string" ? raw.note : undefined,
       tags: Array.isArray(raw.tags)
         ? raw.tags.filter((t): t is string => typeof t === "string")
@@ -523,10 +563,12 @@ export function migrateV30ToV40(legacy: LegacySnapshotV30): BackupSnapshotData {
     };
   });
 
-  const budgets: MonthlyBudgetConfig[] = (legacy.budgets || []).map((b) => {
-    const raw = b as Record<string, unknown>;
+  const budgets: MonthlyBudgetConfig[] = rawBudgets.map((raw) => {
+    const rawBudgetId = typeof raw.id === "string" ? raw.id : String(raw.id || "");
+    const id = UUID_REGEX.test(rawBudgetId) ? rawBudgetId : crypto.randomUUID();
+
     return {
-      id: String(raw.id || crypto.randomUUID()),
+      id,
       monthYear: String(raw.monthYear || now.slice(0, 7)),
       totalBudgetCapCents:
         typeof raw.totalBudgetCapCents === "number"
