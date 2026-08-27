@@ -176,14 +176,6 @@ describe("Reports route keyboard-only run-through (S05-T11)", () => {
     render(<ReportsHome />);
     await screen.findByTestId("overview-section", {}, { timeout: 8000 });
 
-    // Collect focusable elements in DOM order.
-    const expectedOrder = [
-      "Previous month",
-      "Next month",
-      "Overview",
-      "Categories",
-      "Trends",
-    ];
     // Tab through the header and tablist.
     await user.tab();
     expect(document.activeElement?.getAttribute("aria-label")).toBe("Previous month");

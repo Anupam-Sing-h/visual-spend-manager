@@ -14,8 +14,10 @@ test.describe("S01-T04 persistent shell evidence", () => {
     await page.goto("/");
 
     // Mark the live chrome node; if the shell ever remounts, the marker dies.
+    // Scoped to `nav` — page content after S05 also renders tablists (reports/
+    // categories), so a bare `[role='tablist']` would hit the page's tablist.
     await page.evaluate(() => {
-      const tablist = document.querySelector<HTMLElement>("[role='tablist']");
+      const tablist = document.querySelector<HTMLElement>("nav [role='tablist']");
       (tablist as HTMLElement & { __auraShellMarker?: string }).__auraShellMarker =
         "persistent";
     });
@@ -30,7 +32,7 @@ test.describe("S01-T04 persistent shell evidence", () => {
       const markerAlive = await page.evaluate(() =>
         Boolean(
           (
-            document.querySelector("[role='tablist']") as HTMLElement & {
+            document.querySelector("nav [role='tablist']") as HTMLElement & {
               __auraShellMarker?: string;
             }
           )?.__auraShellMarker
