@@ -49,7 +49,7 @@ export function DayTimeline() {
         <h3 className="text-label uppercase text-text-secondary" suppressHydrationWarning>
           {format(parseISO(activeDate), "EEEE, MMM d, yyyy")}
         </h3>
-        <span className="text-title tabular text-text-primary">
+        <span className="text-title tabular currency-sensitive text-text-primary">
           {totalLabel}
         </span>
       </header>
@@ -107,7 +107,7 @@ export function DayTimeline() {
                     </span>
 
                     <span
-                      className={`text-body tabular ${
+                      className={`text-body tabular currency-sensitive ${
                         isExpense ? "text-text-primary" : "text-mint"
                       }`}
                     >

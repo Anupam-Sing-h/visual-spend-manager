@@ -7,16 +7,29 @@ import {
   useMemo,
   type ReactNode,
 } from "react";
-import { persistTheme, useThemeStore } from "@/stores/useThemeStore";
-import { THEMES } from "@/lib/theme-config";
-import type { ThemeMode } from "@/types/theme";
+import {
+  persistTheme,
+  persistAccent,
+  useThemeStore,
+} from "@/stores/useThemeStore";
+import { THEMES, ACCENTS } from "@/lib/theme-config";
+import type { ThemeMode, AccentColor } from "@/types/models";
 
 /** Re-exported for consumer convenience; source of truth is theme-config. */
-export { DEFAULT_THEME, THEMES, THEME_STORAGE_KEY } from "@/lib/theme-config";
+export {
+  DEFAULT_THEME,
+  THEMES,
+  THEME_STORAGE_KEY,
+  DEFAULT_ACCENT,
+  ACCENTS,
+  ACCENT_STORAGE_KEY,
+} from "@/lib/theme-config";
 
 interface ThemeContextValue {
   theme: ThemeMode;
+  accent: AccentColor;
   setTheme: (theme: ThemeMode) => void;
+  setAccent: (accent: AccentColor) => void;
 }
 
 const ThemeContext = createContext<ThemeContextValue | null>(null);
@@ -29,7 +42,9 @@ const ThemeContext = createContext<ThemeContextValue | null>(null);
  */
 export function ThemeProvider({ children }: { children: ReactNode }) {
   const theme = useThemeStore((s) => s.theme);
+  const accent = useThemeStore((s) => s.accentColor);
   const setStoreTheme = useThemeStore((s) => s.setTheme);
+  const setStoreAccent = useThemeStore((s) => s.setAccentColor);
   const reduceTransparency = useThemeStore((s) => s.reduceTransparency);
 
   // Reconcile with the pre-paint attribute on mount (bootstrap wrote it).
@@ -37,6 +52,14 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
     const fromDom = document.documentElement.dataset.theme;
     if (fromDom && fromDom !== theme && THEMES.includes(fromDom as ThemeMode)) {
       setStoreTheme(fromDom as ThemeMode);
+    }
+    const accentFromDom = document.documentElement.dataset.accent;
+    if (
+      accentFromDom &&
+      accentFromDom !== accent &&
+      ACCENTS.includes(accentFromDom as AccentColor)
+    ) {
+      setStoreAccent(accentFromDom as AccentColor);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -48,6 +71,11 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
   }, [theme]);
 
   useEffect(() => {
+    document.documentElement.dataset.accent = accent;
+    persistAccent(accent);
+  }, [accent]);
+
+  useEffect(() => {
     if (reduceTransparency) {
       document.documentElement.dataset.reduceTransparency = "true";
     } else {
@@ -56,8 +84,13 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
   }, [reduceTransparency]);
 
   const value = useMemo<ThemeContextValue>(
-    () => ({ theme, setTheme: setStoreTheme }),
-    [theme, setStoreTheme]
+    () => ({
+      theme,
+      accent,
+      setTheme: setStoreTheme,
+      setAccent: setStoreAccent,
+    }),
+    [theme, accent, setStoreTheme, setStoreAccent]
   );
 
   return <ThemeContext value={value}>{children}</ThemeContext>;

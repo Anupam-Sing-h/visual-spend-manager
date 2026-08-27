@@ -3,6 +3,7 @@ import { ThemeProvider } from "@/components/providers/ThemeProvider";
 import { PWAProvider } from "@/components/providers/PWAProvider";
 import { StorageProvider } from "@/components/providers/StorageProvider";
 import { AppToaster } from "@/components/providers/AppToaster";
+import { PrivacyShieldOverlay } from "@/components/settings/PrivacyShieldOverlay";
 import {
   DEFAULT_THEME,
   THEMES,
@@ -52,6 +53,7 @@ export default function RootLayout({
           <PWAProvider>
             <StorageProvider>
               {children}
+              <PrivacyShieldOverlay />
               <AppToaster />
             </StorageProvider>
           </PWAProvider>

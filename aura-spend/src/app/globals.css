@@ -238,6 +238,22 @@
 }
 
 /* ---------------------------------------------------------------
+ * Accent Color Overrides (PRD FR-SET-02 · TECH §12)
+ * --------------------------------------------------------------- */
+:root[data-accent="emerald"] {
+  --accent-primary: #10b981;
+}
+:root[data-accent="violet"] {
+  --accent-primary: #8b5cf6;
+}
+:root[data-accent="cyan"] {
+  --accent-primary: #06b6d4;
+}
+:root[data-accent="amber"] {
+  --accent-primary: #f59e0b;
+}
+
+/* ---------------------------------------------------------------
  * Base layer — canvas + typography defaults.
  * --------------------------------------------------------------- */
 body {
@@ -262,6 +278,13 @@ body {
 /* I16 — Tabular Numerals Rule: every currency/metric value. */
 .tabular {
   font-variant-numeric: tabular-nums;
+}
+
+/* Privacy Shield Engine (PRD FR-SET-04): blurs currency-sensitive nodes when enabled. */
+[data-privacy-shield="true"] .currency-sensitive {
+  filter: blur(8px);
+  user-select: none;
+  transition: filter 0.15s ease-out;
 }
 
 /* Velocity heatmap bands (S03-T03 · FR-CAL-03) — FLAT token fills (I18):
@@ -332,5 +355,64 @@ body {
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
+  }
+}
+
+/* ---------------------------------------------------------------
+ * Print-to-PDF Pipeline (PRD FR-RPT-03 · TECH §14.2)
+ * High-legibility, ink-saving print stylesheet with unicode currencies.
+ * --------------------------------------------------------------- */
+@media print {
+  @page {
+    size: A4 portrait;
+    margin: 12mm;
+  }
+
+  body {
+    background: #ffffff !important;
+    color: #000000 !important;
+    font-size: 11pt;
+    line-height: 1.4;
+  }
+
+  .no-print,
+  nav,
+  aside,
+  [data-testid="tab-bar"],
+  [data-testid="fab"] {
+    display: none !important;
+  }
+
+  .print-page {
+    background: #ffffff !important;
+    color: #000000 !important;
+    padding: 0 !important;
+    margin: 0 !important;
+    box-shadow: none !important;
+    border: none !important;
+  }
+
+  .print-avoid-break {
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+
+  table {
+    width: 100% !important;
+    border-collapse: collapse !important;
+  }
+
+  th, td {
+    border-bottom: 1px solid #d1d5db !important;
+    padding: 6px 8px !important;
+  }
+
+  th {
+    border-bottom: 2px solid #111827 !important;
+  }
+
+  /* Privacy shield override during explicit printing */
+  [data-privacy-shield="true"] .currency-sensitive {
+    filter: none !important;
   }
 }

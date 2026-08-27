@@ -1,18 +1,426 @@
-import { ClientOnly } from "@/components/common/ClientOnly";
-import { SettingsScratch } from "@/components/settings/SettingsScratch";
+"use client";
 
-export default function SettingsPlaceholder() {
+import { useState, useEffect } from "react";
+import Link from "next/link";
+import {
+  Palette,
+  Eye,
+  Shield,
+  Vibrate,
+  CircleDollarSign,
+  Download,
+  Database,
+  ChevronRight,
+  HardDrive,
+  Info,
+  Trash2,
+  Lock,
+} from "lucide-react";
+import { useLiveSettings, useLiveAllTransactions, useLiveCategories } from "@/services/storage/live";
+import { useRepository } from "@/components/providers/StorageProvider";
+import { useThemeStore } from "@/stores/useThemeStore";
+import { usePrivacyShield } from "@/hooks/usePrivacyShield";
+import { PersistenceBanner } from "@/components/settings/PersistenceBanner";
+import { CurrencySelectSheet } from "@/components/settings/CurrencySelectSheet";
+import { WipeAllConfirmModal } from "@/components/settings/WipeAllConfirmModal";
+import { getStorageEstimate, type StorageEstimateResult } from "@/utils/storagePersistence";
+import type { SupportedCurrency } from "@/utils/money";
+import { toast } from "sonner";
+
+const THEME_LABELS: Record<string, string> = {
+  "aurora-sage": "Aurora Sage",
+  "twilight-slate": "Twilight Slate",
+  "frost-light": "Frost Light",
+  "oled-black": "OLED Black",
+};
+
+const CURRENCY_SYMBOLS: Record<SupportedCurrency, string> = {
+  USD: "$",
+  EUR: "€",
+  GBP: "£",
+  INR: "₹",
+};
+
+export default function SettingsPage() {
+  const getRepository = useRepository();
+  const liveSettings = useLiveSettings();
+  const allTransactions = useLiveAllTransactions();
+  const categories = useLiveCategories();
+
+  const theme = useThemeStore((s) => s.theme);
+  const reduceTransparency = useThemeStore((s) => s.reduceTransparency);
+  const setReduceTransparency = useThemeStore((s) => s.setReduceTransparency);
+
+  const { enabled: isPrivacyShield, setEnabled: setPrivacyShield } = usePrivacyShield();
+
+  const isReduceTransparency =
+    liveSettings?.reduceTransparency ?? reduceTransparency;
+  const isHapticsEnabled = liveSettings?.hapticFeedbackEnabled ?? true;
+  const currentCurrency = (liveSettings?.currencyCode ?? "USD") as SupportedCurrency;
+
+  const [isCurrencySheetOpen, setIsCurrencySheetOpen] = useState(false);
+  const [isWipeModalOpen, setIsWipeModalOpen] = useState(false);
+  const [storageInfo, setStorageInfo] = useState<StorageEstimateResult | null>(null);
+
+  useEffect(() => {
+    async function loadStorage() {
+      const estimate = await getStorageEstimate();
+      setStorageInfo(estimate);
+    }
+    loadStorage();
+  }, [allTransactions?.length, categories?.length]);
+
+  const handleToggleTransparency = async (checked: boolean) => {
+    setReduceTransparency(checked);
+    try {
+      const repo = await getRepository();
+      await repo.updateSettings({ reduceTransparency: checked });
+    } catch {
+      // Degrades silently
+    }
+  };
+
+  const handleToggleHaptics = async (checked: boolean) => {
+    try {
+      const repo = await getRepository();
+      await repo.updateSettings({ hapticFeedbackEnabled: checked });
+    } catch {
+      // Degrades silently
+    }
+  };
+
+  const handleTogglePrivacyShield = async (checked: boolean) => {
+    try {
+      await setPrivacyShield(checked);
+    } catch {
+      // Handled in hook
+    }
+  };
+
+  const handleExportCsv = async () => {
+    try {
+      toast.info("Generating CSV export...");
+      const { exportTransactionsToCsv } = await import("@/services/export/csvExporter");
+      const txs = allTransactions ?? [];
+      const cats = categories ?? [];
+      exportTransactionsToCsv(txs, cats, currentCurrency);
+      toast.success("CSV export downloaded.");
+    } catch {
+      toast.error("Failed to export CSV.");
+    }
+  };
+
   return (
-    <div className="p-container-margin">
-      <h1 className="text-headline text-text-primary">Settings</h1>
-      <p className="mt-stack-gap max-w-md text-body text-text-secondary">
-        Preferences, theme picker and backup vault land in Sprint 06 (screens
-        14–16).
-      </p>
-      {/* S01-T06: proves the provider seam without any Dexie dependency. */}
-      <ClientOnly>
-        <SettingsScratch />
-      </ClientOnly>
+    <div className="p-container-margin max-w-lg mx-auto pb-32">
+      {/* Header */}
+      <header className="mb-6 flex items-center justify-between">
+        <h1 className="text-headline font-semibold text-text-primary">
+          Settings
+        </h1>
+      </header>
+
+      {/* Persistence & Snapshot Reminder Banners */}
+      <PersistenceBanner />
+
+      <div className="space-y-6">
+        {/* Vault Status Card */}
+        <section aria-label="Vault Overview" className="stagger-reveal">
+          <Link
+            href="/settings/backup"
+            data-testid="settings-vault-card"
+            className="block rounded-hero border border-hairline bg-card p-card-padding hover:border-accent transition-all shadow-sm group"
+          >
+            <div className="flex items-center justify-between pb-3 border-b border-hairline">
+              <div className="flex items-center gap-3">
+                <div className="w-10 h-10 rounded-full bg-accent/10 text-accent flex items-center justify-center">
+                  <Database size={20} />
+                </div>
+                <div>
+                  <h2 className="text-title font-semibold text-text-primary">
+                    AuraSpend Local Vault
+                  </h2>
+                  <p className="text-[12px] text-text-secondary">
+                    100% Client-Side · Fully Encrypted
+                  </p>
+                </div>
+              </div>
+              <ChevronRight size={18} className="text-text-secondary group-hover:text-accent transition-colors" />
+            </div>
+            <div className="flex justify-between items-center pt-3 text-sm">
+              <span className="text-text-secondary">Local Data Size</span>
+              <span className="font-semibold text-text-primary tabular">
+                {allTransactions?.length ?? 0} Transactions
+              </span>
+            </div>
+          </Link>
+        </section>
+
+        {/* Appearance Group */}
+        <section aria-label="Appearance Settings" className="space-y-2">
+          <h2 className="text-label uppercase tracking-wider text-text-secondary font-semibold px-1">
+            Appearance
+          </h2>
+          <div className="rounded-hero border border-hairline bg-card divide-y divide-hairline overflow-hidden">
+            {/* Theme Picker Navigation */}
+            <Link
+              href="/settings/theme"
+              data-testid="settings-theme-link"
+              className="flex items-center justify-between p-4 hover:bg-hairline/50 transition-colors"
+            >
+              <div className="flex items-center gap-3">
+                <div className="w-8 h-8 rounded-lg bg-accent/10 text-accent flex items-center justify-center">
+                  <Palette size={18} />
+                </div>
+                <span className="text-body font-medium text-text-primary">
+                  Theme & Accent
+                </span>
+              </div>
+              <div className="flex items-center gap-1.5 text-text-secondary">
+                <span className="text-sm font-medium" data-testid="settings-current-theme">
+                  {THEME_LABELS[theme] ?? theme}
+                </span>
+                <ChevronRight size={16} />
+              </div>
+            </Link>
+
+            {/* Reduce Transparency Toggle */}
+            <div className="flex items-center justify-between p-4">
+              <div className="flex items-center gap-3">
+                <div className="w-8 h-8 rounded-lg bg-canvas text-text-primary border border-hairline flex items-center justify-center">
+                  <Eye size={18} />
+                </div>
+                <div>
+                  <span className="block text-body font-medium text-text-primary">
+                    Reduce Transparency
+                  </span>
+                  <span className="block text-[12px] text-text-secondary">
+                    Solid background materials
+                  </span>
+                </div>
+              </div>
+              <label className="relative inline-flex items-center cursor-pointer">
+                <input
+                  type="checkbox"
+                  data-testid="settings-transparency-toggle"
+                  checked={isReduceTransparency}
+                  onChange={(e) => handleToggleTransparency(e.target.checked)}
+                  className="sr-only peer"
+                />
+                <div className="w-11 h-6 bg-hairline peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-accent" />
+              </label>
+            </div>
+          </div>
+        </section>
+
+        {/* Data Group */}
+        <section aria-label="Data Settings" className="space-y-2">
+          <h2 className="text-label uppercase tracking-wider text-text-secondary font-semibold px-1">
+            Data & Backup
+          </h2>
+          <div className="rounded-hero border border-hairline bg-card divide-y divide-hairline overflow-hidden">
+            {/* Backup & Restore */}
+            <Link
+              href="/settings/backup"
+              data-testid="settings-backup-link"
+              className="flex items-center justify-between p-4 hover:bg-hairline/50 transition-colors"
+            >
+              <div className="flex items-center gap-3">
+                <div className="w-8 h-8 rounded-lg bg-accent/10 text-accent flex items-center justify-center">
+                  <Lock size={18} />
+                </div>
+                <span className="text-body font-medium text-text-primary">
+                  Backup & Restore Vault
+                </span>
+              </div>
+              <ChevronRight size={18} className="text-text-secondary" />
+            </Link>
+
+            {/* Export CSV Data */}
+            <button
+              type="button"
+              onClick={handleExportCsv}
+              data-testid="settings-export-csv-button"
+              className="w-full flex items-center justify-between p-4 hover:bg-hairline/50 transition-colors text-left"
+            >
+              <div className="flex items-center gap-3">
+                <div className="w-8 h-8 rounded-lg bg-canvas text-text-primary border border-hairline flex items-center justify-center">
+                  <Download size={18} />
+                </div>
+                <div>
+                  <span className="block text-body font-medium text-text-primary">
+                    Export Transactions (CSV)
+                  </span>
+                  <span className="block text-[12px] text-text-secondary">
+                    UTF-8 BOM formatted spreadsheet
+                  </span>
+                </div>
+              </div>
+              <ChevronRight size={18} className="text-text-secondary" />
+            </button>
+          </div>
+        </section>
+
+        {/* Preferences Group */}
+        <section aria-label="Preferences" className="space-y-2">
+          <h2 className="text-label uppercase tracking-wider text-text-secondary font-semibold px-1">
+            Preferences
+          </h2>
+          <div className="rounded-hero border border-hairline bg-card divide-y divide-hairline overflow-hidden">
+            {/* Currency Select */}
+            <button
+              type="button"
+              onClick={() => setIsCurrencySheetOpen(true)}
+              data-testid="settings-currency-button"
+              className="w-full flex items-center justify-between p-4 hover:bg-hairline/50 transition-colors text-left"
+            >
+              <div className="flex items-center gap-3">
+                <div className="w-8 h-8 rounded-lg bg-accent/10 text-accent flex items-center justify-center">
+                  <CircleDollarSign size={18} />
+                </div>
+                <span className="text-body font-medium text-text-primary">
+                  Currency
+                </span>
+              </div>
+              <div className="flex items-center gap-1.5 text-text-secondary">
+                <span className="text-sm font-semibold tabular" data-testid="settings-current-currency">
+                  {currentCurrency} ({CURRENCY_SYMBOLS[currentCurrency]})
+                </span>
+                <ChevronRight size={16} />
+              </div>
+            </button>
+
+            {/* Privacy Shield Toggle */}
+            <div className="flex items-center justify-between p-4">
+              <div className="flex items-center gap-3 pr-2">
+                <div className="w-8 h-8 rounded-lg bg-accent/10 text-accent flex items-center justify-center shrink-0">
+                  <Shield size={18} />
+                </div>
+                <div>
+                  <span className="block text-body font-medium text-text-primary">
+                    Privacy Shield
+                  </span>
+                  <span className="block text-[12px] text-text-secondary">
+                    Blur money values + protect app-switcher previews
+                  </span>
+                </div>
+              </div>
+              <label className="relative inline-flex items-center cursor-pointer shrink-0">
+                <input
+                  type="checkbox"
+                  data-testid="settings-privacy-shield-toggle"
+                  checked={isPrivacyShield}
+                  onChange={(e) => handleTogglePrivacyShield(e.target.checked)}
+                  className="sr-only peer"
+                />
+                <div className="w-11 h-6 bg-hairline peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-accent" />
+              </label>
+            </div>
+
+            {/* Haptics Master Toggle */}
+            <div className="flex items-center justify-between p-4">
+              <div className="flex items-center gap-3 pr-2">
+                <div className="w-8 h-8 rounded-lg bg-canvas text-text-primary border border-hairline flex items-center justify-center shrink-0">
+                  <Vibrate size={18} />
+                </div>
+                <div>
+                  <span className="block text-body font-medium text-text-primary">
+                    Haptic Feedback
+                  </span>
+                  <span className="block text-[12px] text-text-secondary">
+                    Tactile response on taps and interactions
+                  </span>
+                </div>
+              </div>
+              <label className="relative inline-flex items-center cursor-pointer shrink-0">
+                <input
+                  type="checkbox"
+                  data-testid="settings-haptics-toggle"
+                  checked={isHapticsEnabled}
+                  onChange={(e) => handleToggleHaptics(e.target.checked)}
+                  className="sr-only peer"
+                />
+                <div className="w-11 h-6 bg-hairline peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-accent" />
+              </label>
+            </div>
+          </div>
+        </section>
+
+        {/* About & Diagnostics Group */}
+        <section aria-label="About AuraSpend" className="space-y-2">
+          <h2 className="text-label uppercase tracking-wider text-text-secondary font-semibold px-1">
+            About
+          </h2>
+          <div className="rounded-hero border border-hairline bg-card divide-y divide-hairline overflow-hidden p-4 space-y-3">
+            <div className="flex items-center justify-between text-sm">
+              <div className="flex items-center gap-2 text-text-secondary">
+                <Info size={16} />
+                <span>Version</span>
+              </div>
+              <span className="font-semibold text-text-primary" data-testid="settings-version">
+                v4.0-alpha
+              </span>
+            </div>
+
+            <div className="pt-3 flex items-center justify-between text-sm">
+              <div className="flex items-center gap-2 text-text-secondary">
+                <HardDrive size={16} />
+                <span>Storage Quota</span>
+              </div>
+              <span className="font-semibold text-text-primary tabular" data-testid="settings-storage-estimate">
+                {storageInfo
+                  ? `${storageInfo.formattedUsage} of ${storageInfo.formattedQuota}`
+                  : "Estimating..."}
+              </span>
+            </div>
+
+            <div className="pt-3 text-xs text-text-secondary leading-relaxed">
+              AuraSpend is an offline-first financial manager. All data remains exclusively on your device.
+            </div>
+          </div>
+        </section>
+
+        {/* Danger Zone */}
+        <section aria-label="Danger Zone" className="space-y-2 pt-2">
+          <div className="rounded-hero border border-coral/30 bg-card overflow-hidden">
+            <button
+              type="button"
+              onClick={() => setIsWipeModalOpen(true)}
+              data-testid="settings-wipe-button"
+              className="w-full flex items-center justify-between p-4 hover:bg-coral/5 transition-colors text-left"
+            >
+              <div className="flex items-center gap-3">
+                <div className="w-8 h-8 rounded-lg bg-coral/10 text-coral flex items-center justify-center shrink-0">
+                  <Trash2 size={18} />
+                </div>
+                <div>
+                  <span className="block text-body font-semibold text-coral">
+                    Erase All Data
+                  </span>
+                  <span className="block text-[12px] text-text-secondary">
+                    Irreversible reset of all local databases
+                  </span>
+                </div>
+              </div>
+              <ChevronRight size={18} className="text-coral shrink-0" />
+            </button>
+          </div>
+        </section>
+      </div>
+
+      {/* Currency Selector Sheet */}
+      <CurrencySelectSheet
+        isOpen={isCurrencySheetOpen}
+        currentCurrency={currentCurrency}
+        onClose={() => setIsCurrencySheetOpen(false)}
+        onSelect={(code) => toast.success(`Currency changed to ${code}`)}
+      />
+
+      {/* Wipe Confirmation Modal */}
+      <WipeAllConfirmModal
+        isOpen={isWipeModalOpen}
+        onClose={() => setIsWipeModalOpen(false)}
+        onSuccess={() => toast.success("All local data has been erased.")}
+      />
     </div>
   );
 }

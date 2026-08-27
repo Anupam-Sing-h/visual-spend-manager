@@ -73,7 +73,7 @@ export function KpiCard({ yearMonth, todayIso }: KpiCardProps) {
       <div className="flex items-baseline justify-between gap-2">
         <span className="text-label uppercase text-text-secondary">Spent</span>
         <span
-          className={cn("text-currency tabular", KPI_STATUS_CLASS[spentStatus])}
+          className={cn("text-currency tabular currency-sensitive", KPI_STATUS_CLASS[spentStatus])}
           data-status={spentCents === null ? undefined : spentStatus}
         >
           {spentCents === null ? "—" : formatCents(spentCents, currency)}
@@ -108,7 +108,7 @@ export function KpiCard({ yearMonth, todayIso }: KpiCardProps) {
           <dt className="text-label uppercase text-text-secondary">Remaining</dt>
           <dd
             className={cn(
-              "mt-1 text-title tabular",
+              "mt-1 text-title tabular currency-sensitive",
               KPI_STATUS_CLASS[spentStatus]
             )}
           >
@@ -123,7 +123,7 @@ export function KpiCard({ yearMonth, todayIso }: KpiCardProps) {
           </dt>
           <dd
             className={cn(
-              "mt-1 text-title tabular",
+              "mt-1 text-title tabular currency-sensitive",
               KPI_STATUS_CLASS[projectedStatus]
             )}
             data-projected-status={projectedCents === null ? undefined : projectedStatus}
