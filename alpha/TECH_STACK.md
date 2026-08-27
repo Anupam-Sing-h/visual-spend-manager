@@ -788,6 +788,7 @@ Flow: serialize `BackupSnapshotData` → valibot-validate → encrypt → downlo
 | :--- | :--- |
 | Initial JS, calendar route (gzip, incl. framework) | ≤ 180 KB |
 | Incremental JS, reports route (SVG chart kit) | ≤ 40 KB |
+| Incremental JS, ledger route (virtualized groups, search/filter) | ≤ 40 KB |
 | Incremental JS, export/print modules | ≤ 20 KB |
 | LCP, mid-tier Android profile | < 2.5 s |
 | Cold interactive | < 3.0 s mobile / < 1.5 s desktop |

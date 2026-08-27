@@ -71,6 +71,12 @@ const config = [
     gzip: true,
   },
   {
+    name: "Ledger route · incremental JS (gzip) — PRD §8.1 ≤ 40 KB",
+    path: staged(incrementalFiles("/(shell)/ledger/page")),
+    limit: "40 KB",
+    gzip: true,
+  },
+  {
     name: "Export/print modules · incremental JS (gzip) — PRD §8.1 ≤ 20 KB",
     path: staged(incrementalFiles("/print/report/[month]/page")),
     limit: "20 KB",
