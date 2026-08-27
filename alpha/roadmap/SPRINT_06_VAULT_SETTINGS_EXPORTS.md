@@ -153,7 +153,7 @@ Ship the trust layer: fully specified AES-GCM encrypted snapshot vault with lega
 
 ### S06-T10 — Print-to-PDF Pipeline
 - **Depends on:** S06-T01
-- **Objective:** `/print/report/[month]` A4 print view + trigger producing pixel-clean, Unicode-perfect PDFs via native dialog.
+- **Objective:** `/print/report` (`?month=YYYY-MM`) A4 print view + trigger producing pixel-clean, Unicode-perfect PDFs via native dialog.
 - **Spec:** TECH §14.2; PRD FR-RPT-01 PDF trigger; audit #8 Unicode requirement.
 - **Invariants:** I21 (route-isolated), I16 (print uses tabular too), two-material relaxed FOR PRINT medium intentionally (documented deviation: print stylesheet is its own medium).
 - **Deliverables:** print route + `@media print` stylesheet (page setup, headers repeat), `printReport.ts` opener (new tab → await load → print()), back-link hidden in print.

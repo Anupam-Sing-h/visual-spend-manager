@@ -10,7 +10,7 @@
 ## 1. Gate G2: Programmatic PDF Generation Evaluation
 
 ### Problem & Context
-PRD §15 and TECH §14.2/ADR-10 require an evidence-based assessment at Sprint 06 of whether client-side PDF binary generation (via `jspdf` / `pdfmake`) is mandatory, or if the native browser `@media print` A4 pipeline `/print/report/[month]` is sufficient for all functional requirements.
+PRD §15 and TECH §14.2/ADR-10 require an evidence-based assessment at Sprint 06 of whether client-side PDF binary generation (via `jspdf` / `pdfmake`) is mandatory, or if the native browser `@media print` A4 pipeline `/print/report` (query `?month=YYYY-MM`) is sufficient for all functional requirements.
 
 ### Evaluation Criteria & Findings
 
@@ -20,7 +20,7 @@ PRD §15 and TECH §14.2/ADR-10 require an evidence-based assessment at Sprint 0
    - **Client-Side PDF Library Disadvantage:** Standard `jspdf` requires shipping a custom TTF font (minimum ~180–250 KB uncompressed) solely to render Unicode symbols like the Indian Rupee (`₹`), violating bundle budgets in TECH §18.
 
 2. **Bundle & Performance Footprint:**
-   - **`@media print` Footprint:** **0 KB** additional JavaScript dependencies (uses built-in Next.js App Router static SSG `/print/report/[month]` and browser layout engine).
+   - **`@media print` Footprint:** **0 KB** additional JavaScript dependencies (uses built-in Next.js App Router static SSG `/print/report` with client query resolution and browser layout engine).
    - **Library Footprint:** `jspdf` + `jspdf-autotable` adds **~85 KB gzip (~280 KB raw)** to bundle size.
 
 3. **Mobile & Desktop OS Printing Integration:**

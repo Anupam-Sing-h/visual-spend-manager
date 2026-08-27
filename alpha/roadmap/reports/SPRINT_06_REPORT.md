@@ -1,7 +1,7 @@
 # Sprint 06 Report — Data Vault, Settings, Crypto & Exports
 
 **Branch:** `sprint/06-vault-settings-exports` · **Base:** `main`  
-**Result:** 11/11 tickets ✔ · `npm run typecheck` ✔ · `npm run lint` ✔ · **643 tests green** (79 test files) · **14/14 static pages generated & exported** · Gates G2 & G5 evaluated & documented
+**Result:** 11/11 tickets ✔ · `npm run typecheck` ✔ · `npm run lint` ✔ · **644 tests green** (79 test files) · **14/14 static pages generated & exported** · Gates G2 & G5 evaluated & documented
 
 ---
 
@@ -11,9 +11,9 @@
 | :--- | :--- | :--- | :--- |
 | **Typecheck** | `npm run typecheck` | **PASS (0 errors)** | Strict TypeScript mode, Web Crypto `BufferSource` casts exact. |
 | **Lint** | `npm run lint` | **PASS (0 errors, 0 warnings)** | I10/I11 repository isolation preserved; UI imports `useRepository` / `live.ts`. |
-| **Tests** | `npm test` | **PASS (79 files · 643 passed)** | 100% green suite across entire codebase (+38 tests in Sprint 06). |
+| **Tests** | `npm test` | **PASS (79 files · 644 passed)** | 100% green suite across entire codebase (+39 tests in Sprint 06). |
 | **Build & Export** | `npm run build` | **PASS (14/14 pages SSG)** | Next.js 15.5 static export (`output: export`) compiles cleanly. |
-| **Gate G2** | Programmatic PDF generation | **PASS (Default Retained)** | Native `@media print` A4 pipeline `/print/report/[month]` handles multi-currency (₹, €, £, $) with 0 KB JS overhead. |
+| **Gate G2** | Programmatic PDF generation | **PASS (Default Retained)** | Native `@media print` A4 pipeline `/print/report` (`?month=YYYY-MM`) handles multi-currency (₹, €, £, $) with 0 KB JS overhead. |
 | **Gate G5** | HEIC intake transcoding | **PASS (Default Retained)** | Raw binary Blob storage in `receiptBlobs` store retained; WASM transcoding rejected. |
 
 ---

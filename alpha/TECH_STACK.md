@@ -181,7 +181,7 @@ All decisions below are final unless reopened via the Sprint gates noted in §14
 | Concern | Choice | Notes |
 | :--- | :--- | :--- |
 | Charts | Custom SVG kit (`components/charts/*`) | ≤3 KB total; a11y-labeled; §15 |
-| PDF | Print pipeline: `/print/report/[month]` route + `@media print` stylesheet + `window.print()` | §14.2 |
+| PDF | Print pipeline: `/print/report?month=YYYY-MM` route + `@media print` stylesheet + `window.print()` | §14.2 |
 | CSV | `papaparse` | UTF-8 BOM; RFC-4180 quoting |
 
 ### 3.6 Engineering Infrastructure (new in v4.0)
@@ -723,9 +723,9 @@ Master switch: `hapticFeedbackEnabled` (default ON) gates all tiers simultaneous
 - Filename: `aura-spend-export-YYYYMMDD-HHmm.csv`. Columns mirror the ledger (date, time, type, category path, note, tags, amount in major units with 2 decimals).
 
 ### 14.2 PDF — Print Pipeline (default)
-1. Route `/print/report/[month]` renders a dedicated A4/Letter stylesheet view: header, KPI table, category breakdown, day-by-day ledger — all flat-material, tabular figures.
-2. `printReport.ts` opens the route (hidden iframe or new tab), awaits load, calls `window.print()`; user saves as PDF via the native dialog.
-3. **Zero dependencies, perfect Unicode (₹ € £), matches on-screen typography.**
+1. Route `/print/report` (with query `?month=YYYY-MM`, defaulting to current month) renders a dedicated A4/Letter stylesheet view: header, KPI table, category breakdown, day-by-day ledger — all flat-material, tabular figures.
+2. `printReport.ts` opens `/print/report?month=${monthIso}` (hidden iframe or new tab), awaits load, calls `window.print()`; user saves as PDF via the native dialog.
+3. **Zero dependencies, perfect Unicode (₹ € £), matches on-screen typography, zero 404s under static export.**
 
 ### 14.3 Programmatic PDF (gated)
 If Sprint 06 acceptance requires generating a `.pdf` Blob programmatically (e.g., for share-sheet integration), reopen ADR-10: adopt `jspdf` + `jspdf-autotable` **only with an embedded Unicode font subset** (NotoSans regular+bold, subset to used glyphs) and lazy-load it inside the backup route. Budget impact must be re-approved against §18.
@@ -922,5 +922,6 @@ npm run dev
 - **2026-08-26 (S04 interface extension):** §7 `IExpenseRepository` gained `countCategoryTransactions(id)` and `reassignCategoryTransactions(from, to)` — the guard-parity delete flow completing PRD FR-CAT-04/A12. Implemented in Dexie and the (since-retired) S01 stub so no consumer could compile against a partial engine. No dependency change — no ADR required per DEVOPS §8.1. Also: the curated icon registry (`lib/categoryIcons.ts`) is the documented UNION of the S03 badge vocabulary (15 keys, `categoryIcon()`) and S04 editor-grid vocabulary (12 keys, `resolveCategoryIcon()`/`CATEGORY_ICON_IDS`) — both APIs exported from one tree-shaken source.
 - **2026-08-25 (schema evolution v2 — S03-T12):** §6 Dexie schema gained an additive `this.version(2)` block introducing the `bills` store (`id, nextDueDate, isActive, syncStatus`) backing the new `BillDefinition` model (§5) for recurring definitions (PRD FR-BILL-01..03). The shipped v1 block is byte-identical to the Sprint-02 release; existing installs upgrade in place and fresh installs open at v2 directly (upgrade-path tests in `DexieBills.test.ts`). Rationale: bill projections and Mark-Paid materialization require a durable definition source; a Phase-2 outbox remains reserved for a future version per I04's forward-only protocol. Also adds the additive optional `Transaction.billId?: UUID` (§5) linking materialized occurrences back to their definition — old snapshots validate unchanged (absence tolerated by the strict schema).
 - **2026-08-27 (GATE G1 — S05-T08):** **PASS** — custom SVG chart kit sufficient (reports incremental 11.37 KB ≤40 KB, kit ~3.4 KB gzip combined, 26× smaller than Recharts). No dependency added; ADR-09/16 **Keep**; §18 budgets hold. Gate report: `alpha/roadmap/reports/SPRINT_05_GATE_G1.md`. Amendment A16 in §0.1.
-- **2026-08-27 (GATE G2 — S06-T11):** **PASS** — `@media print` A4 pipeline (`/print/report/[month]`) sufficient for multi-currency statements with 100% native Unicode fidelity (₹, €, £, $). No external PDF generator (`jspdf`/`pdfmake`) required; bundle budget preserved intact (0 KB JS added vs ~85 KB gzip for jsPDF). Gate report: `alpha/roadmap/reports/SPRINT_06_GATE_G2_G5.md`.
+- **2026-08-27 (GATE G2 — S06-T11):** **PASS** — `@media print` A4 pipeline (`/print/report?month=YYYY-MM`) sufficient for multi-currency statements with 100% native Unicode fidelity (₹, €, £, $). No external PDF generator (`jspdf`/`pdfmake`) required; bundle budget preserved intact (0 KB JS added vs ~85 KB gzip for jsPDF). Gate report: `alpha/roadmap/reports/SPRINT_06_GATE_G2_G5.md`.
 - **2026-08-27 (GATE G5 — S06-T11):** **PASS** — Raw binary Blob storage in `receiptBlobs` store retained with native browser image decoding and clean fallback badges. Client-side WASM transcoding (`libheif-js` ~1.2 MB) rejected to preserve memory, instant capture performance, and mobile battery life. Gate report: `alpha/roadmap/reports/SPRINT_06_GATE_G2_G5.md`.
+- **2026-08-28 (S06 print route static export architecture):** §14.2 print pipeline route standardized on single static page `/print/report` reading `?month=YYYY-MM` via `useSearchParams()` instead of dynamic path segment `[month]`. Rationale: under Phase 1 `output: 'export'` (I05), path segments require static parameter pre-generation which 404s on non-enumerated months; the query parameter pattern enables 100% universal arbitrary-month rendering (1970–2099+) on any static host with exactly 1 pre-rendered static page.
