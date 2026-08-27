@@ -45,8 +45,9 @@ export function buildCategoryPathMap(
 export function generateCsvContent(
   transactions: Transaction[],
   categories: CategoryNode[],
-  currencyCode = "USD"
+  _currencyCode = "USD"
 ): string {
+  void _currencyCode;
   const categoryPaths = buildCategoryPathMap(categories);
 
   const rows: CsvRow[] = transactions

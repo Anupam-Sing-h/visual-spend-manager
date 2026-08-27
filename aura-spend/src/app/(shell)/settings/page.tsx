@@ -17,7 +17,7 @@ import {
   Lock,
 } from "lucide-react";
 import { useLiveSettings, useLiveAllTransactions, useLiveCategories } from "@/services/storage/live";
-import { DexieRepository } from "@/services/storage/DexieRepository";
+import { useRepository } from "@/components/providers/StorageProvider";
 import { useThemeStore } from "@/stores/useThemeStore";
 import { usePrivacyShield } from "@/hooks/usePrivacyShield";
 import { PersistenceBanner } from "@/components/settings/PersistenceBanner";
@@ -42,6 +42,7 @@ const CURRENCY_SYMBOLS: Record<SupportedCurrency, string> = {
 };
 
 export default function SettingsPage() {
+  const getRepository = useRepository();
   const liveSettings = useLiveSettings();
   const allTransactions = useLiveAllTransactions();
   const categories = useLiveCategories();
@@ -72,7 +73,7 @@ export default function SettingsPage() {
   const handleToggleTransparency = async (checked: boolean) => {
     setReduceTransparency(checked);
     try {
-      const repo = new DexieRepository();
+      const repo = await getRepository();
       await repo.updateSettings({ reduceTransparency: checked });
     } catch {
       // Degrades silently
@@ -81,7 +82,7 @@ export default function SettingsPage() {
 
   const handleToggleHaptics = async (checked: boolean) => {
     try {
-      const repo = new DexieRepository();
+      const repo = await getRepository();
       await repo.updateSettings({ hapticFeedbackEnabled: checked });
     } catch {
       // Degrades silently
@@ -104,7 +105,7 @@ export default function SettingsPage() {
       const cats = categories ?? [];
       exportTransactionsToCsv(txs, cats, currentCurrency);
       toast.success("CSV export downloaded.");
-    } catch (err) {
+    } catch {
       toast.error("Failed to export CSV.");
     }
   };

@@ -2,7 +2,7 @@
 
 import { X, Check } from "lucide-react";
 import type { SupportedCurrency } from "@/utils/money";
-import { DexieRepository } from "@/services/storage/DexieRepository";
+import { useRepository } from "@/components/providers/StorageProvider";
 
 interface CurrencySelectSheetProps {
   isOpen: boolean;
@@ -28,12 +28,14 @@ export function CurrencySelectSheet({
   onClose,
   onSelect,
 }: CurrencySelectSheetProps) {
+  const getRepository = useRepository();
+
   if (!isOpen) return null;
 
   const handleSelect = async (code: SupportedCurrency) => {
     onSelect(code);
     try {
-      const repo = new DexieRepository();
+      const repo = await getRepository();
       await repo.updateSettings({ currencyCode: code });
     } catch {
       // Degrades silently

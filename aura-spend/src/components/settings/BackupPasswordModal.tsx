@@ -1,11 +1,11 @@
 "use client";
 
 import { useState } from "react";
-import { Lock, Eye, EyeOff, X, Download, ShieldCheck } from "lucide-react";
+import { Lock, Eye, EyeOff, X, Download } from "lucide-react";
 import { GlassButton } from "@/components/common/GlassButton";
 import { calculatePasswordStrength } from "@/utils/passwordStrength";
 import { encryptSnapshot } from "@/services/security/cryptoVault";
-import { DexieRepository } from "@/services/storage/DexieRepository";
+import { useRepository } from "@/components/providers/StorageProvider";
 import { format } from "date-fns";
 
 interface BackupPasswordModalProps {
@@ -19,6 +19,7 @@ export function BackupPasswordModal({
   onClose,
   onSuccess,
 }: BackupPasswordModalProps) {
+  const getRepository = useRepository();
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
@@ -39,7 +40,7 @@ export function BackupPasswordModal({
     setErrorMessage(null);
 
     try {
-      const repo = new DexieRepository();
+      const repo = await getRepository();
       // 1. Serialize all records (I13 exception for receipts)
       const snapshot = await repo.createBackupSnapshot();
 
@@ -206,7 +207,7 @@ export function BackupPasswordModal({
             </button>
             <GlassButton
               type="submit"
-              variant="primary"
+              variant="solid"
               disabled={!canSubmit}
               data-testid="backup-download-submit"
               className="min-h-11 flex-1 font-semibold"

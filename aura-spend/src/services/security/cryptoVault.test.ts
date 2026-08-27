@@ -4,7 +4,6 @@ import {
   decryptSnapshot,
   bytesToBase64,
   base64ToBytes,
-  VaultEnvelopeSchema,
   InvalidPasswordError,
   InvalidEnvelopeError,
   DowngradeAttackError,

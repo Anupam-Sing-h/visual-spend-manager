@@ -55,7 +55,7 @@ export default function BackupVaultPage() {
       const cats = categories ?? [];
       exportTransactionsToCsv(txs, cats, settings?.currencyCode ?? "USD");
       toast.success("CSV export downloaded.");
-    } catch (err) {
+    } catch {
       toast.error("Failed to export CSV.");
     }
   };

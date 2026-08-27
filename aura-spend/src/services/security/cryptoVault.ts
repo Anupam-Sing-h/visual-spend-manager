@@ -155,7 +155,7 @@ async function deriveAesGcmKey(
 
   const baseKey = await subtle.importKey(
     "raw",
-    passwordBytes,
+    passwordBytes.buffer as ArrayBuffer,
     { name: "PBKDF2" },
     false,
     ["deriveKey"]
@@ -164,7 +164,7 @@ async function deriveAesGcmKey(
   return await subtle.deriveKey(
     {
       name: "PBKDF2",
-      salt: salt as unknown as ArrayBufferView,
+      salt: salt.buffer as ArrayBuffer,
       iterations,
       hash: "SHA-256",
     },
@@ -228,10 +228,10 @@ export async function encryptSnapshot(
   const ciphertextBuffer = await subtle.encrypt(
     {
       name: "AES-GCM",
-      iv: iv as unknown as ArrayBufferView,
+      iv: iv.buffer as ArrayBuffer,
     },
     key,
-    plaintextBytes
+    plaintextBytes.buffer as ArrayBuffer
   );
 
   const ciphertextBytes = new Uint8Array(ciphertextBuffer);
@@ -306,7 +306,7 @@ export async function decryptSnapshot(
     salt = base64ToBytes(envelope.kdf.salt);
     iv = base64ToBytes(envelope.cipher.iv);
     ciphertext = base64ToBytes(envelope.ciphertext);
-  } catch (err) {
+  } catch {
     throw new InvalidEnvelopeError("Base64 decoding failed for salt, iv, or ciphertext.");
   }
 
@@ -331,12 +331,12 @@ export async function decryptSnapshot(
     decryptedBuffer = await subtle.decrypt(
       {
         name: "AES-GCM",
-        iv: iv as unknown as ArrayBufferView,
+        iv: iv.buffer as ArrayBuffer,
       },
       key,
-      ciphertext as unknown as ArrayBufferView
+      ciphertext.buffer as ArrayBuffer
     );
-  } catch (err) {
+  } catch {
     // Web Crypto raises OperationError upon AES-GCM tag mismatch
     throw new InvalidPasswordError();
   }

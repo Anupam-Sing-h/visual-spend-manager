@@ -5,7 +5,7 @@ import { ChevronLeft, Sparkles } from "lucide-react";
 import { useTheme, THEMES, ACCENTS } from "@/components/providers/ThemeProvider";
 import { ThemeCardPreview } from "@/components/settings/ThemeCardPreview";
 import { useLiveSettings } from "@/services/storage/live";
-import { DexieRepository } from "@/services/storage/DexieRepository";
+import { useRepository } from "@/components/providers/StorageProvider";
 import { useThemeStore } from "@/stores/useThemeStore";
 import type { ThemeMode, AccentColor } from "@/types/models";
 
@@ -58,6 +58,7 @@ const ACCENT_METADATA: Record<
 };
 
 export default function ThemeSettingsPage() {
+  const getRepository = useRepository();
   const { theme, accent, setTheme, setAccent } = useTheme();
   const liveSettings = useLiveSettings();
   const reduceTransparency = useThemeStore((s) => s.reduceTransparency);
@@ -69,7 +70,7 @@ export default function ThemeSettingsPage() {
   const handleThemeSelect = async (selectedTheme: ThemeMode) => {
     setTheme(selectedTheme);
     try {
-      const repo = new DexieRepository();
+      const repo = await getRepository();
       await repo.updateSettings({ theme: selectedTheme });
     } catch {
       // Degrades silently
@@ -79,7 +80,7 @@ export default function ThemeSettingsPage() {
   const handleAccentSelect = async (selectedAccent: AccentColor) => {
     setAccent(selectedAccent);
     try {
-      const repo = new DexieRepository();
+      const repo = await getRepository();
       await repo.updateSettings({ accentColor: selectedAccent });
     } catch {
       // Degrades silently
@@ -89,7 +90,7 @@ export default function ThemeSettingsPage() {
   const handleTransparencyToggle = async (enabled: boolean) => {
     setReduceTransparency(enabled);
     try {
-      const repo = new DexieRepository();
+      const repo = await getRepository();
       await repo.updateSettings({ reduceTransparency: enabled });
     } catch {
       // Degrades silently

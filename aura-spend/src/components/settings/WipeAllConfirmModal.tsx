@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { AlertTriangle, Trash2, X } from "lucide-react";
 import { GlassButton } from "@/components/common/GlassButton";
-import { DexieRepository } from "@/services/storage/DexieRepository";
+import { useRepository } from "@/components/providers/StorageProvider";
 
 interface WipeAllConfirmModalProps {
   isOpen: boolean;
@@ -16,6 +16,7 @@ export function WipeAllConfirmModal({
   onClose,
   onSuccess,
 }: WipeAllConfirmModalProps) {
+  const getRepository = useRepository();
   const [confirmInput, setConfirmInput] = useState("");
   const [isProcessing, setIsProcessing] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
@@ -32,7 +33,7 @@ export function WipeAllConfirmModal({
     setErrorMessage(null);
 
     try {
-      const repo = new DexieRepository();
+      const repo = await getRepository();
       // Hard purge of every store (FR-VLT-04)
       await repo.clearAllData();
       // Re-seed default settings immediately
@@ -125,7 +126,7 @@ export function WipeAllConfirmModal({
             </button>
             <GlassButton
               type="submit"
-              variant="primary"
+              variant="solid"
               disabled={!isExactDelete || isProcessing}
               data-testid="wipe-confirm-submit"
               className="min-h-11 flex-1 font-semibold bg-coral hover:bg-coral/90 text-white disabled:opacity-40"

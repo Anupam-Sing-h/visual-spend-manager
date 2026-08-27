@@ -1,5 +1,5 @@
-import { describe, it, expect, beforeEach, vi } from "vitest";
-import { render, screen, fireEvent, waitFor } from "@testing-library/react";
+import { describe, it, expect, beforeEach } from "vitest";
+import { render, screen, fireEvent } from "@testing-library/react";
 import BackupVaultPage from "@/app/(shell)/settings/backup/page";
 import { ThemeProvider } from "@/components/providers/ThemeProvider";
 import { resetDatabaseForTests } from "@/services/storage/DexieDatabase";

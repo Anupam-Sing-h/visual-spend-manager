@@ -17,7 +17,7 @@ import {
   migrateV30ToV40,
   SnapshotValidationError,
 } from "@/utils/validation";
-import { DexieRepository } from "@/services/storage/DexieRepository";
+import { useRepository } from "@/components/providers/StorageProvider";
 import type { BackupSnapshotData } from "@/types/models";
 
 interface RestoreModalProps {
@@ -26,25 +26,17 @@ interface RestoreModalProps {
   onSuccess: () => void;
 }
 
-interface CurrentCounts {
-  transactions: number;
-  categories: number;
-  budgets: number;
-  receipts: number;
-}
-
 export function RestoreModal({
   isOpen,
   onClose,
   onSuccess,
 }: RestoreModalProps) {
+  const getRepository = useRepository();
   const [step, setStep] = useState<"upload" | "password" | "confirm" | "done">("upload");
   const [fileContent, setFileContent] = useState<unknown | null>(null);
   const [fileName, setFileName] = useState<string>("");
   const [password, setPassword] = useState("");
-  const [isEncrypted, setIsEncrypted] = useState(false);
   const [pendingSnapshot, setPendingSnapshot] = useState<BackupSnapshotData | null>(null);
-  const [currentCounts, setCurrentCounts] = useState<CurrentCounts | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [isProcessing, setIsProcessing] = useState(false);
 
@@ -57,9 +49,7 @@ export function RestoreModal({
     setFileContent(null);
     setFileName("");
     setPassword("");
-    setIsEncrypted(false);
     setPendingSnapshot(null);
-    setCurrentCounts(null);
     setErrorMessage(null);
     setIsProcessing(false);
   };
@@ -67,24 +57,6 @@ export function RestoreModal({
   const handleClose = () => {
     resetState();
     onClose();
-  };
-
-  const loadCurrentCounts = async (): Promise<CurrentCounts> => {
-    const repo = new DexieRepository();
-    const [cats, txs, budgets, receipts] = await Promise.all([
-      repo.getAllCategoryNodes(),
-      repo.getTransactionsByMonth(new Date().toISOString().slice(0, 7)),
-      repo.getBudgetForMonth(new Date().toISOString().slice(0, 7)),
-      Promise.resolve([]),
-    ]);
-    const current = {
-      categories: cats.length,
-      transactions: txs.length,
-      budgets: budgets ? 1 : 0,
-      receipts: receipts.length,
-    };
-    setCurrentCounts(current);
-    return current;
   };
 
   const handleFileSelect = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -105,7 +77,6 @@ export function RestoreModal({
       }
 
       setFileContent(parsed);
-      await loadCurrentCounts();
 
       // Check if it's an encrypted envelope or plaintext snapshot
       if (
@@ -114,11 +85,9 @@ export function RestoreModal({
         "format" in parsed &&
         (parsed as { format?: unknown }).format === "auraspend-vault"
       ) {
-        setIsEncrypted(true);
         setStep("password");
       } else {
         // Plaintext v4 or legacy v3.0 snapshot
-        setIsEncrypted(false);
         const admitted = parseSnapshot(parsed);
         let snapshotData: BackupSnapshotData;
 
@@ -177,7 +146,7 @@ export function RestoreModal({
     setErrorMessage(null);
 
     try {
-      const repo = new DexieRepository();
+      const repo = await getRepository();
       // Transactional replace-all write
       await repo.restoreFromSnapshot(pendingSnapshot);
       setStep("done");
@@ -310,7 +279,7 @@ export function RestoreModal({
               </button>
               <GlassButton
                 type="submit"
-                variant="primary"
+                variant="solid"
                 disabled={!password || isProcessing}
                 data-testid="restore-decrypt-submit"
                 className="min-h-11 flex-1 font-semibold"
@@ -383,7 +352,7 @@ export function RestoreModal({
               </button>
               <GlassButton
                 type="button"
-                variant="primary"
+                variant="solid"
                 disabled={isProcessing}
                 onClick={handleExecuteRestore}
                 data-testid="restore-confirm-submit"
@@ -411,7 +380,7 @@ export function RestoreModal({
             </div>
             <GlassButton
               type="button"
-              variant="primary"
+              variant="solid"
               onClick={handleClose}
               data-testid="restore-done-button"
               className="w-full mt-4"

@@ -2,7 +2,7 @@
 
 import { useEffect, useState, useCallback } from "react";
 import { useLiveSettings } from "@/services/storage/live";
-import { DexieRepository } from "@/services/storage/DexieRepository";
+import { createStorageAdapter } from "@/components/providers/StorageProvider";
 import { useThemeStore } from "@/stores/useThemeStore";
 
 /**
@@ -68,7 +68,7 @@ export function usePrivacyShield(): PrivacyShieldState {
     async (nextEnabled: boolean) => {
       setStoreShield(nextEnabled);
       try {
-        const repo = new DexieRepository();
+        const repo = await createStorageAdapter();
         await repo.updateSettings({ privacyShieldEnabled: nextEnabled });
       } catch (err) {
         // Rollback optimistic state if write fails

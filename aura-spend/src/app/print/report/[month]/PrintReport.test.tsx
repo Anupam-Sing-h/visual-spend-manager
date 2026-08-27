@@ -1,6 +1,7 @@
+/* eslint-disable no-restricted-imports */
 import { describe, it, expect, beforeEach, vi } from "vitest";
 import { render, screen, fireEvent, waitFor } from "@testing-library/react";
-import PrintReportPage from "./page";
+import { PrintReportView } from "./PrintReportView";
 import { resetDatabaseForTests } from "@/services/storage/DexieDatabase";
 import { DexieRepository } from "@/services/storage/DexieRepository";
 
@@ -56,12 +57,11 @@ describe("Print-to-PDF Pipeline (S06-T10 · PRD FR-RPT-03)", () => {
     await repo.setMonthlyBudget({
       monthYear: "2026-08",
       totalBudgetCapCents: 200000,
-      dailySoftCapCents: 6000,
     });
   });
 
   it("renders printable statement with month header, KPIs, category breakdown, and itemized ledger", async () => {
-    render(<PrintReportPage />);
+    render(<PrintReportView month="2026-08" />);
 
     expect(screen.getByTestId("printable-statement")).toBeInTheDocument();
     expect(screen.getByTestId("print-month-title")).toHaveTextContent("August 2026");
@@ -77,7 +77,7 @@ describe("Print-to-PDF Pipeline (S06-T10 · PRD FR-RPT-03)", () => {
   it("triggers window.print on print button click", async () => {
     const printSpy = vi.spyOn(window, "print").mockImplementation(() => {});
 
-    render(<PrintReportPage />);
+    render(<PrintReportView month="2026-08" />);
 
     const printBtn = screen.getByTestId("print-trigger-button");
     fireEvent.click(printBtn);
