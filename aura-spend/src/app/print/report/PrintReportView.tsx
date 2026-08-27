@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { Printer, ArrowLeft } from "lucide-react";
 import {
   useLiveTransactionsByMonth,
@@ -13,11 +13,17 @@ import { formatCents, type SupportedCurrency } from "@/utils/money";
 import { format, parseISO } from "date-fns";
 
 interface PrintReportViewProps {
-  month: string;
+  month?: string;
 }
 
-export function PrintReportView({ month }: PrintReportViewProps) {
+export function PrintReportView({ month: propMonth }: PrintReportViewProps) {
   const router = useRouter();
+  const searchParams = useSearchParams();
+  const currentMonth = format(new Date(), "yyyy-MM");
+  const queryMonth = searchParams?.get("month");
+  const month =
+    propMonth ||
+    (queryMonth && /^\d{4}-\d{2}$/.test(queryMonth) ? queryMonth : currentMonth);
 
   const transactions = useLiveTransactionsByMonth(month);
   const categories = useLiveCategories();
@@ -137,7 +143,10 @@ export function PrintReportView({ month }: PrintReportViewProps) {
                 Financial Statement
               </span>
             </div>
-            <h1 className="text-2xl font-extrabold text-neutral-900 mt-1" data-testid="print-month-title">
+            <h1
+              className="text-2xl font-extrabold text-neutral-900 mt-1"
+              data-testid="print-month-title"
+            >
               {formattedMonth}
             </h1>
             <p className="text-xs text-neutral-500 mt-1">
@@ -162,7 +171,10 @@ export function PrintReportView({ month }: PrintReportViewProps) {
               <span className="block text-xs uppercase font-medium text-neutral-500">
                 Total Income
               </span>
-              <span className="block text-xl font-bold text-neutral-900 mt-1 tabular" data-testid="print-kpi-income">
+              <span
+                className="block text-xl font-bold text-neutral-900 mt-1 tabular currency-sensitive"
+                data-testid="print-kpi-income"
+              >
                 {formatCents(totalIncomeCents, currency)}
               </span>
             </div>
@@ -171,7 +183,10 @@ export function PrintReportView({ month }: PrintReportViewProps) {
               <span className="block text-xs uppercase font-medium text-neutral-500">
                 Total Expenses
               </span>
-              <span className="block text-xl font-bold text-neutral-900 mt-1 tabular" data-testid="print-kpi-spent">
+              <span
+                className="block text-xl font-bold text-neutral-900 mt-1 tabular currency-sensitive"
+                data-testid="print-kpi-spent"
+              >
                 {formatCents(totalExpenseCents, currency)}
               </span>
             </div>
@@ -180,7 +195,10 @@ export function PrintReportView({ month }: PrintReportViewProps) {
               <span className="block text-xs uppercase font-medium text-neutral-500">
                 Net Savings
               </span>
-              <span className="block text-xl font-bold text-neutral-900 mt-1 tabular" data-testid="print-kpi-savings">
+              <span
+                className="block text-xl font-bold text-neutral-900 mt-1 tabular currency-sensitive"
+                data-testid="print-kpi-savings"
+              >
                 {formatCents(netSavingsCents, currency)}
               </span>
             </div>
@@ -189,8 +207,13 @@ export function PrintReportView({ month }: PrintReportViewProps) {
               <span className="block text-xs uppercase font-medium text-neutral-500">
                 Monthly Cap
               </span>
-              <span className="block text-xl font-bold text-neutral-900 mt-1 tabular" data-testid="print-kpi-budget">
-                {budgetCapCents !== null ? formatCents(budgetCapCents, currency) : "No Cap Set"}
+              <span
+                className="block text-xl font-bold text-neutral-900 mt-1 tabular currency-sensitive"
+                data-testid="print-kpi-budget"
+              >
+                {budgetCapCents !== null
+                  ? formatCents(budgetCapCents, currency)
+                  : "No Cap Set"}
               </span>
             </div>
           </div>
@@ -202,10 +225,15 @@ export function PrintReportView({ month }: PrintReportViewProps) {
             Category Breakdown
           </h2>
           {categoryBreakdown.length === 0 ? (
-            <p className="text-sm text-neutral-500 italic">No expenses recorded for this month.</p>
+            <p className="text-sm text-neutral-500 italic">
+              No expenses recorded for this month.
+            </p>
           ) : (
             <div className="overflow-hidden border border-neutral-200 rounded-lg">
-              <table className="w-full text-left text-sm" data-testid="print-category-table">
+              <table
+                className="w-full text-left text-sm"
+                data-testid="print-category-table"
+              >
                 <thead>
                   <tr className="bg-neutral-100 print:bg-transparent text-neutral-700 text-xs uppercase tracking-wider font-semibold border-b border-neutral-300">
                     <th className="py-2.5 px-3">Category</th>
@@ -216,7 +244,10 @@ export function PrintReportView({ month }: PrintReportViewProps) {
                 </thead>
                 <tbody className="divide-y divide-neutral-200">
                   {categoryBreakdown.map((cat) => (
-                    <tr key={cat.id} className="hover:bg-neutral-50 print:hover:bg-transparent">
+                    <tr
+                      key={cat.id}
+                      className="hover:bg-neutral-50 print:hover:bg-transparent"
+                    >
                       <td className="py-2 px-3 font-medium text-neutral-900 flex items-center gap-2">
                         <span
                           className="w-2.5 h-2.5 rounded-full inline-block shrink-0"
@@ -227,7 +258,7 @@ export function PrintReportView({ month }: PrintReportViewProps) {
                       <td className="py-2 px-3 text-center text-neutral-600 tabular">
                         {cat.count}
                       </td>
-                      <td className="py-2 px-3 text-right font-semibold text-neutral-900 tabular">
+                      <td className="py-2 px-3 text-right font-semibold text-neutral-900 tabular currency-sensitive">
                         {formatCents(cat.sumCents, currency)}
                       </td>
                       <td className="py-2 px-3 text-right text-neutral-600 tabular font-medium">
@@ -247,10 +278,15 @@ export function PrintReportView({ month }: PrintReportViewProps) {
             Itemized Transactions ({activeTransactions.length})
           </h2>
           {activeTransactions.length === 0 ? (
-            <p className="text-sm text-neutral-500 italic">No transactions recorded for this period.</p>
+            <p className="text-sm text-neutral-500 italic">
+              No transactions recorded for this period.
+            </p>
           ) : (
             <div className="overflow-hidden border border-neutral-200 rounded-lg">
-              <table className="w-full text-left text-sm" data-testid="print-transactions-table">
+              <table
+                className="w-full text-left text-sm"
+                data-testid="print-transactions-table"
+              >
                 <thead>
                   <tr className="bg-neutral-100 print:bg-transparent text-neutral-700 text-xs uppercase tracking-wider font-semibold border-b border-neutral-300">
                     <th className="py-2.5 px-3">Date</th>
@@ -265,7 +301,10 @@ export function PrintReportView({ month }: PrintReportViewProps) {
                     const cat = categoryMap.get(tx.categoryId);
                     const isExpense = tx.type === "expense";
                     return (
-                      <tr key={tx.id} className="print-avoid-break hover:bg-neutral-50 print:hover:bg-transparent">
+                      <tr
+                        key={tx.id}
+                        className="print-avoid-break hover:bg-neutral-50 print:hover:bg-transparent"
+                      >
                         <td className="py-2 px-3 text-neutral-700 tabular whitespace-nowrap text-xs">
                           {tx.date}
                         </td>
@@ -283,7 +322,7 @@ export function PrintReportView({ month }: PrintReportViewProps) {
                             </span>
                           ) : null}
                         </td>
-                        <td className="py-2 px-3 text-right font-semibold tabular whitespace-nowrap text-neutral-900">
+                        <td className="py-2 px-3 text-right font-semibold tabular whitespace-nowrap text-neutral-900 currency-sensitive">
                           {isExpense ? "−" : "+"}
                           {formatCents(tx.amountCents, currency)}
                         </td>

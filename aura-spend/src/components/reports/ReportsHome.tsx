@@ -3,9 +3,9 @@
 import { useState } from "react";
 import dynamic from "next/dynamic";
 import { ChevronLeft, ChevronRight, Download } from "lucide-react";
-import { toast } from "sonner";
 import { useAppStore, type ReportsTab } from "@/stores/useAppStore";
 import { shiftYearMonth } from "@/utils/projection";
+import { openPrintReport } from "@/services/export/printReport";
 import { cn } from "@/lib/cn";
 
 /**
@@ -125,10 +125,13 @@ export function ReportsHome() {
           </div>
           <button
             type="button"
-            onClick={() =>
-              toast("PDF / CSV export arrives with Sprint 06 (vault & exports).")
-            }
-            className="flex min-h-11 items-center gap-1.5 rounded-full border border-hairline bg-card px-3 text-body text-accent"
+            data-testid="reports-export-button"
+            onClick={() => {
+              const targetMonth =
+                activeMonth || new Date().toISOString().slice(0, 7);
+              openPrintReport(targetMonth);
+            }}
+            className="flex min-h-11 items-center gap-1.5 rounded-full border border-hairline bg-card px-3 text-body text-accent hover:bg-hairline/40 transition-colors"
           >
             <Download size={16} strokeWidth={1.5} aria-hidden="true" />
             Export

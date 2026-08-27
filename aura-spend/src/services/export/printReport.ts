@@ -4,6 +4,6 @@
 
 export function openPrintReport(monthIso: string): void {
   if (typeof window === "undefined") return;
-  const url = `/print/report/${monthIso}`;
+  const url = `/print/report?month=${encodeURIComponent(monthIso)}`;
   window.open(url, "_blank", "noopener,noreferrer");
 }

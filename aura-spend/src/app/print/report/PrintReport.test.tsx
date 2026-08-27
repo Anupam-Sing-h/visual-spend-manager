@@ -5,9 +5,11 @@ import { PrintReportView } from "./PrintReportView";
 import { resetDatabaseForTests } from "@/services/storage/DexieDatabase";
 import { DexieRepository } from "@/services/storage/DexieRepository";
 
+let mockSearchParams = new URLSearchParams("month=2026-08");
+
 // Mock next/navigation
 vi.mock("next/navigation", () => ({
-  useParams: () => ({ month: "2026-08" }),
+  useSearchParams: () => mockSearchParams,
   useRouter: () => ({
     back: vi.fn(),
   }),
@@ -15,6 +17,7 @@ vi.mock("next/navigation", () => ({
 
 describe("Print-to-PDF Pipeline (S06-T10 · PRD FR-RPT-03)", () => {
   beforeEach(async () => {
+    mockSearchParams = new URLSearchParams("month=2026-08");
     await resetDatabaseForTests();
     const repo = new DexieRepository();
     await repo.getSettings();
@@ -72,6 +75,14 @@ describe("Print-to-PDF Pipeline (S06-T10 · PRD FR-RPT-03)", () => {
       expect(screen.getByTestId("print-category-table")).toBeInTheDocument();
       expect(screen.getByTestId("print-transactions-table")).toBeInTheDocument();
     });
+  });
+
+  it("resolves month dynamically from query parameter without path restrictions", async () => {
+    mockSearchParams = new URLSearchParams("month=2026-09");
+    render(<PrintReportView />);
+
+    expect(screen.getByTestId("printable-statement")).toBeInTheDocument();
+    expect(screen.getByTestId("print-month-title")).toHaveTextContent("September 2026");
   });
 
   it("triggers window.print on print button click", async () => {

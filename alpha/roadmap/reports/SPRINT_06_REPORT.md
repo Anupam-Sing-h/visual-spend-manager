@@ -94,12 +94,13 @@
 - **Tests:** `csvExporter.test.ts` (4 passing tests).
 
 ### S06-T10 — Print-to-PDF Pipeline ✔
-- **Commit:** `feat(export): print-to-PDF statement route with A4 ink-saver stylesheet [S06-T10]` (`fbecf31`) & `refactor(storage): enforce lazy repository boundary and static export params [S06-T10]` (`e38804b`)
+- **Commit:** `feat(export): print-to-PDF statement route with A4 ink-saver stylesheet [S06-T10]` (`fbecf31`) & `fix(export): universal month support for print statement via query parameter [S06-T10]`
 - **Deliverables:**
-  - `src/app/print/report/[month]/page.tsx` & `PrintReportView.tsx`: Static SSG printable financial statement route.
+  - `src/app/print/report/page.tsx` & `PrintReportView.tsx`: Static SSG printable financial statement route resolving arbitrary months dynamically via `useSearchParams()` (`/print/report?month=YYYY-MM`).
   - `@media print` CSS rules in `globals.css`: A4 portrait pagination, monochrome ink-saver palette, repeated table headers, and page break guards (`break-inside: avoid`).
-  - `src/services/export/printReport.ts`: Window print trigger utility.
-- **Tests:** `PrintReport.test.tsx` (2 passing tests).
+  - `src/services/export/printReport.ts`: Universal month window print launcher.
+  - `src/components/reports/ReportsHome.tsx`: Export button wired to launch print statement for active month.
+- **Tests:** `PrintReport.test.tsx` (3 passing tests).
 
 ### S06-T11 — Gates G2 + G5 Evaluation & Records ✔
 - **Deliverables:**
