@@ -357,3 +357,62 @@ body {
     scroll-behavior: auto !important;
   }
 }
+
+/* ---------------------------------------------------------------
+ * Print-to-PDF Pipeline (PRD FR-RPT-03 · TECH §14.2)
+ * High-legibility, ink-saving print stylesheet with unicode currencies.
+ * --------------------------------------------------------------- */
+@media print {
+  @page {
+    size: A4 portrait;
+    margin: 12mm;
+  }
+
+  body {
+    background: #ffffff !important;
+    color: #000000 !important;
+    font-size: 11pt;
+    line-height: 1.4;
+  }
+
+  .no-print,
+  nav,
+  aside,
+  [data-testid="tab-bar"],
+  [data-testid="fab"] {
+    display: none !important;
+  }
+
+  .print-page {
+    background: #ffffff !important;
+    color: #000000 !important;
+    padding: 0 !important;
+    margin: 0 !important;
+    box-shadow: none !important;
+    border: none !important;
+  }
+
+  .print-avoid-break {
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+
+  table {
+    width: 100% !important;
+    border-collapse: collapse !important;
+  }
+
+  th, td {
+    border-bottom: 1px solid #d1d5db !important;
+    padding: 6px 8px !important;
+  }
+
+  th {
+    border-bottom: 2px solid #111827 !important;
+  }
+
+  /* Privacy shield override during explicit printing */
+  [data-privacy-shield="true"] .currency-sensitive {
+    filter: none !important;
+  }
+}
