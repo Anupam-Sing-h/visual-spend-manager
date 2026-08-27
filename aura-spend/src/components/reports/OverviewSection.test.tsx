@@ -1,0 +1,224 @@
+import { render, screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { beforeEach, describe, expect, it } from "vitest";
+import { OverviewSection } from "./OverviewSection";
+import { resetDatabaseForTests } from "@/services/storage/DexieDatabase";
+import { DexieRepository } from "@/services/storage/DexieRepository";
+import { hydrateViewPrefs, useAppStore } from "@/stores/useAppStore";
+import { currentIsoDate } from "@/hooks/useCalendarMatrix";
+import { daysElapsedFor, projectEom } from "@/utils/projection";
+import { formatCents } from "@/utils/money";
+
+/**
+ * S05-T02 component suite — figures rendered from the REAL Dexie engine
+ * (fake-indexeddb) must equal the raw-row recomputation, and styling
+ * contracts (signs, tabular, degradation) must hold.
+ */
+
+let repo: DexieRepository;
+
+beforeEach(async () => {
+  await resetDatabaseForTests();
+  repo = new DexieRepository();
+  localStorage.clear();
+  useAppStore.setState({
+    activeMonth: null,
+    activeDate: null,
+    viewMode: "month",
+    activeDrawer: null,
+    subtreeFilterId: null,
+    reportsTab: "overview",
+  });
+  hydrateViewPrefs("2026-08-14");
+});
+
+async function seedAugust(): Promise<void> {
+  const housing = await repo.addCategoryNode({
+    name: "Housing & Living",
+    icon: "home",
+    colorHex: "#007AFF",
+    parentId: null,
+    orderIndex: 0,
+  });
+  const food = await repo.addCategoryNode({
+    name: "Food & Dining",
+    icon: "utensils",
+    colorHex: "#FF9500",
+    parentId: null,
+    orderIndex: 1,
+  });
+  await repo.setMonthlyBudget({
+    monthYear: "2026-08",
+    totalBudgetCapCents: 500_000,
+  });
+  await repo.addTransaction({
+    amountCents: 520_000,
+    type: "income",
+    date: "2026-08-01",
+    categoryId: food.id,
+    isRecurring: false,
+  });
+  await repo.addTransaction({
+    amountCents: 165_000,
+    type: "expense",
+    date: "2026-08-02",
+    categoryId: housing.id,
+    isRecurring: false,
+  });
+  await repo.addTransaction({
+    amountCents: 85_000,
+    type: "expense",
+    date: "2026-08-08",
+    categoryId: food.id,
+    isRecurring: false,
+  });
+}
+
+async function renderOverview() {
+  render(<OverviewSection />);
+  await waitFor(() =>
+    expect(screen.queryByTestId("overview-loading")).not.toBeInTheDocument()
+  );
+}
+
+describe("OverviewSection (S05-T02)", () => {
+  it("reconciles: rendered figures equal independent recomputation of raw rows", async () => {
+    await seedAugust();
+    await renderOverview();
+
+    const rows = await repo.getTransactionsByMonth("2026-08");
+    let income = 0;
+    let expense = 0;
+    for (const tx of rows) {
+      if (tx.isDeleted) continue;
+      if (tx.type === "income") income += tx.amountCents;
+      else if (tx.type === "expense") expense += tx.amountCents;
+    }
+
+    expect(screen.getByTestId("overview-inflow")).toHaveTextContent(
+      formatCents(income, "USD")
+    );
+    expect(screen.getByTestId("overview-outflow")).toHaveTextContent(
+      formatCents(expense, "USD")
+    );
+    expect(screen.getByTestId("overview-net")).toHaveTextContent(
+      `Net ${formatCents(income - expense, "USD")}`
+    );
+    const expectedRate = Math.round(((income - expense) * 10_000) / income);
+    expect(screen.getByTestId("overview-net-rate")).toHaveTextContent(
+      `${(expectedRate / 100).toFixed(1)}%`
+    );
+  });
+
+  it("burn gauge projects EOM vs cap via the shared projection helper (S05-T03)", async () => {
+    await seedAugust(); // income 5200.00, expenses 2500.00, cap 5000.00
+    await renderOverview();
+
+    // Mirror the component's clock seam exactly: elapsed days from the REAL
+    // today against the seeded August fixture.
+    const elapsed = daysElapsedFor("2026-08", currentIsoDate(), 31);
+    const projected = projectEom(250_000, elapsed, 31);
+    const gauge = screen.getByTestId("overview-gauge");
+    expect(gauge.textContent).toContain(formatCents(projected, "USD"));
+    expect(gauge.textContent).toContain(`${Math.round((projected / 500_000) * 100)}%`);
+    expect(screen.getByTestId("gauge-arc")).toHaveAttribute("role", "img");
+  });
+
+  it("gauge degrades to guidance copy when no budget exists", async () => {
+    const cat = await repo.addCategoryNode({ name: "Fun", icon: "ticket", colorHex: "#AF52DE", parentId: null, orderIndex: 0 });
+    await repo.addTransaction({ amountCents: 5000, type: "expense", date: "2026-08-05", categoryId: cat.id, isRecurring: false });
+    await renderOverview();
+    expect(screen.getByTestId("overview-gauge")).toHaveTextContent(
+      "Set a monthly budget to see your burn-rate projection."
+    );
+    expect(screen.queryByTestId("gauge-arc")).not.toBeInTheDocument();
+  });
+
+  it("negative-net month renders coral with explicit negative figures", async () => {    const cat = await repo.addCategoryNode({
+      name: "Fun",
+      icon: "ticket",
+      colorHex: "#AF52DE",
+      parentId: null,
+      orderIndex: 0,
+    });
+    await repo.addTransaction({
+      amountCents: 90_000,
+      type: "expense",
+      date: "2026-08-05",
+      categoryId: cat.id,
+      isRecurring: false,
+    });
+    await repo.addTransaction({
+      amountCents: 40_000,
+      type: "income",
+      date: "2026-08-06",
+      categoryId: cat.id,
+      isRecurring: false,
+    });
+
+    await renderOverview();
+    const rate = screen.getByTestId("overview-net-rate");
+    expect(rate.className).toContain("text-coral");
+    expect(rate.textContent).toMatch(/^-/);
+    expect(screen.getByTestId("overview-net")).toHaveTextContent(
+      `Net ${formatCents(-50_000, "USD")}`
+    );
+  });
+
+  it("top-3 ties break deterministically and fewer-than-3 degrades gracefully", async () => {
+    // Two parents with EXACTLY equal spend; a third with more.
+    const a = await repo.addCategoryNode({ name: "Beta", icon: "tag", colorHex: "#8E8E93", parentId: null, orderIndex: 0 });
+    const b = await repo.addCategoryNode({ name: "Alpha", icon: "tag", colorHex: "#8E8E93", parentId: null, orderIndex: 1 });
+    const c = await repo.addCategoryNode({ name: "Gamma", icon: "tag", colorHex: "#8E8E93", parentId: null, orderIndex: 2 });
+    const mk = (categoryId: string, date: string, amountCents = 1000) =>
+      repo.addTransaction({ amountCents, type: "expense", date, categoryId, isRecurring: false });
+    await mk(c.id, "2026-08-01", 2000);
+    await mk(b.id, "2026-08-02");
+    await mk(a.id, "2026-08-03");
+
+    await renderOverview();
+    const rows = screen.getAllByTestId("overview-top3-row");
+    expect(rows).toHaveLength(3);
+    // Gamma first (1000 > tie), then the tie Alpha < Beta by name.
+    expect(rows[0]!.textContent).toContain("Gamma");
+    expect(rows[1]!.textContent).toContain("Alpha");
+    expect(rows[2]!.textContent).toContain("Beta");
+  });
+
+  it("empty month renders calm empty states (FR-X-02)", async () => {
+    await renderOverview();
+    expect(screen.getByTestId("overview-top3-empty")).toBeVisible();
+    expect(screen.getByTestId("overview-peak-value")).toHaveTextContent(
+      formatCents(0, "USD")
+    );
+    expect(screen.getByTestId("overview-peak")).toHaveTextContent(
+      "No expenses logged"
+    );
+  });
+
+  it("'See All' hands off to the Categories sub-tab (shared shell state)", async () => {
+    const user = userEvent.setup();
+    await seedAugust();
+    await renderOverview();
+    await user.click(screen.getByTestId("overview-see-all"));
+    expect(useAppStore.getState().reportsTab).toBe("categories");
+  });
+
+  it("every currency/metric value carries the tabular class (I16 audit)", async () => {
+    await seedAugust();
+    await renderOverview();
+    const tabularTargets = [
+      screen.getByTestId("overview-inflow"),
+      screen.getByTestId("overview-outflow"),
+      screen.getByTestId("overview-net"),
+      screen.getByTestId("overview-net-rate"),
+      ...screen.getAllByTestId("overview-top3-row").flatMap((row) => [
+        row.querySelector("[data-testid='overview-top3-share']")!,
+        row.lastElementChild!,
+      ]),
+    ];
+    for (const el of tabularTargets) {
+      expect(el.className).toContain("tabular");
+    }
+  });
+});

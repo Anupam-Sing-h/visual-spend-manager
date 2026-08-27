@@ -22,6 +22,19 @@ export type ActiveDrawer =
   | { name: "edit-transaction"; transactionId: string }
   | null;
 
+/** Reports sub-tabs (S05-T01 · PRD §5 journey J3). Ephemeral — not persisted. */
+export type ReportsTab = "overview" | "categories" | "trends";
+
+export function isReportsTab(value: unknown): value is ReportsTab {
+  return value === "overview" || value === "categories" || value === "trends";
+}
+
+/**
+ * Donut tri-sync selection (S05-T04 · FR-RPT-02): ONE id shared by the
+ * donut segment, its legend chip and its ranked-list row. Ephemeral.
+ */
+export type ReportsSegmentId = string;
+
 interface AppStoreState {
   /** Visible month key YYYY-MM. Null until client hydration seeds it. */
   activeMonth: string | null;
@@ -31,6 +44,10 @@ interface AppStoreState {
   viewMode: CalendarViewMode;
   activeDrawer: ActiveDrawer;
   subtreeFilterId: string | null;
+  /** Active reports sub-tab — ONE source shared by all three sections. */
+  reportsTab: ReportsTab;
+  /** Donut ⇄ legend ⇄ ranked-list tri-sync selection (S05-T04). */
+  reportsSegmentId: ReportsSegmentId | null;
 
   setActiveMonth: (month: string) => void;
   setActiveDate: (date: string) => void;
@@ -41,6 +58,8 @@ interface AppStoreState {
   openTransactionEditor: (transactionId: string) => void;
   closeDrawer: () => void;
   setSubtreeFilter: (categoryId: string | null) => void;
+  setReportsTab: (tab: ReportsTab) => void;
+  setReportsSegment: (segmentId: ReportsSegmentId | null) => void;
 }
 
 /**
@@ -55,6 +74,8 @@ export const useAppStore = create<AppStoreState>()((set, get) => ({
   viewMode: "month",
   activeDrawer: null,
   subtreeFilterId: null,
+  reportsTab: "overview",
+  reportsSegmentId: null,
 
   setActiveMonth: (month) => {
     if (!isValidYearMonth(month)) return;
@@ -93,6 +114,8 @@ export const useAppStore = create<AppStoreState>()((set, get) => ({
 
   closeDrawer: () => set({ activeDrawer: null }),
   setSubtreeFilter: (subtreeFilterId) => set({ subtreeFilterId }),
+  setReportsTab: (reportsTab) => set({ reportsTab }),
+  setReportsSegment: (reportsSegmentId) => set({ reportsSegmentId }),
 }));
 
 function persistViewPrefs(state: AppStoreState): void {

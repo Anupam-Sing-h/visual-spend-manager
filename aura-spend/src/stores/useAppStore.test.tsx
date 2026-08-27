@@ -259,4 +259,58 @@ describe("useAppStore (S03-T01)", () => {
       expect(importLines.length).toBe(2);
     });
   });
+
+  describe("reports sub-tab slice (S05-T01)", () => {
+    it("defaults to overview and switches on demand", async () => {
+      const { useAppStore } = await importStore();
+      expect(useAppStore.getState().reportsTab).toBe("overview");
+      act(() => useAppStore.getState().setReportsTab("trends"));
+      expect(useAppStore.getState().reportsTab).toBe("trends");
+    });
+
+    it("sub-tab state is ephemeral — never persisted to view prefs", async () => {
+      const { useAppStore } = await importStore();
+      act(() => useAppStore.getState().setReportsTab("categories"));
+      const raw = JSON.parse(
+        localStorage.getItem("auraspend-view-prefs") ?? "{}"
+      );
+      expect(raw).not.toHaveProperty("reportsTab");
+    });
+
+    it("sub-tab changes do not re-render month subscribers (fine-grained selectors)", async () => {
+      const { useAppStore } = await importStore();
+
+      let monthRenders = 0;
+      function MonthSubscriber() {
+        useAppStore((s) => s.activeMonth);
+        monthRenders++;
+        return null;
+      }
+      render(<MonthSubscriber />);
+      const before = monthRenders;
+
+      act(() => useAppStore.getState().setReportsTab("overview"));
+      expect(monthRenders).toBe(before);
+    });
+  });
+
+  describe("reports tri-sync slice (S05-T04)", () => {
+    it("defaults to null and switches on demand", async () => {
+      const { useAppStore } = await importStore();
+      expect(useAppStore.getState().reportsSegmentId).toBeNull();
+      act(() => useAppStore.getState().setReportsSegment("cat-1"));
+      expect(useAppStore.getState().reportsSegmentId).toBe("cat-1");
+      act(() => useAppStore.getState().setReportsSegment(null));
+      expect(useAppStore.getState().reportsSegmentId).toBeNull();
+    });
+
+    it("segment state is ephemeral — never persisted to view prefs", async () => {
+      const { useAppStore } = await importStore();
+      act(() => useAppStore.getState().setReportsSegment("cat-1"));
+      const raw = JSON.parse(
+        localStorage.getItem("auraspend-view-prefs") ?? "{}"
+      );
+      expect(raw).not.toHaveProperty("reportsSegmentId");
+    });
+  });
 });
