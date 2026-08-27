@@ -107,13 +107,12 @@ describe("useCategoryTree / useCategoryForest (S04-T01)", () => {
     });
 
     await waitFor(() => {
-      const forest = hook.result.current!;
-      const cafes = forest.byId.get(cafesId)!;
-      const food = forest.roots[0]!;
-      return (
-        cafes.totalMonthlySpentCents === 1_234 &&
-        food.totalMonthlySpentCents === 1_234
-      );
+      const forest = hook.result.current;
+      expect(forest).toBeDefined();
+      const cafes = forest!.byId.get(cafesId);
+      const food = forest!.roots[0];
+      expect(cafes?.totalMonthlySpentCents).toBe(1_234);
+      expect(food?.totalMonthlySpentCents).toBe(1_234);
     });
     // child AND parent both moved — bottom-up in one pass (TECH §8.3)
     expect(hook.result.current!.byId.get(cafesId)!.totalMonthlySpentCents).toBe(1_234);
