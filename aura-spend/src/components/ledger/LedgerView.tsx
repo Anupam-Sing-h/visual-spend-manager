@@ -290,7 +290,7 @@ export function LedgerView() {
       ) : null}
 
       {/* Record summary (reuses S03-T06 exact-sum discipline for cross-check) */}
-      <p className="text-body tabular text-text-secondary" data-testid="ledger-summary">
+      <p className="text-body tabular currency-sensitive text-text-secondary" data-testid="ledger-summary">
         {filtered.length} {filtered.length === 1 ? "record" : "records"}
         {filtered.length > 0 ? ` · ${formatCents(filtered.reduce((s, tx) => s + tx.amountCents, 0), currency)}` : ""}
       </p>
@@ -327,7 +327,7 @@ export function LedgerView() {
                 <span className="text-label uppercase text-text-secondary">
                   {formatDayHeader(group.isoDate, todayIso)}
                 </span>
-                <span className="text-body tabular text-text-primary" data-testid="ledger-day-total">
+                <span className="text-body tabular currency-sensitive text-text-primary" data-testid="ledger-day-total">
                   {formatCents(group.totalCents, currency)}
                 </span>
               </div>
@@ -362,7 +362,7 @@ export function LedgerView() {
                         </span>
                         <span
                           className={cn(
-                            "ml-3 shrink-0 text-body tabular",
+                            "ml-3 shrink-0 text-body tabular currency-sensitive",
                             isIncome ? "text-mint" : "text-text-primary"
                           )}
                           data-testid="ledger-row-amount"

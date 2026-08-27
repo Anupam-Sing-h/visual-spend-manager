@@ -264,6 +264,13 @@ body {
   font-variant-numeric: tabular-nums;
 }
 
+/* Privacy Shield Engine (PRD FR-SET-04): blurs currency-sensitive nodes when enabled. */
+[data-privacy-shield="true"] .currency-sensitive {
+  filter: blur(8px);
+  user-select: none;
+  transition: filter 0.15s ease-out;
+}
+
 /* Velocity heatmap bands (S03-T03 · FR-CAL-03) — FLAT token fills (I18):
    solid rgba backgrounds only; they never blur, glow, or leave the cell. */
 .heat-neutral {

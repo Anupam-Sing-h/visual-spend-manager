@@ -111,7 +111,7 @@ export const DayCell = memo(function DayCell({
           totalLabel === null
             ? "text-text-secondary opacity-60"
             : undefined,
-          "tabular"
+          "tabular currency-sensitive"
         )}
       >
         {totalLabel ?? "—"}

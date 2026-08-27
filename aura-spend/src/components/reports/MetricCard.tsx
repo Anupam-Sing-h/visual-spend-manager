@@ -36,7 +36,7 @@ export function MetricCard({
       <h3 className="text-label uppercase text-text-secondary">{label}</h3>
       <p
         data-testid={testId ? `${testId}-value` : undefined}
-        className={cn("mt-1 text-currency tabular text-text-primary", valueClass)}
+        className={cn("mt-1 text-currency tabular currency-sensitive text-text-primary", valueClass)}
       >
         {value}
       </p>
