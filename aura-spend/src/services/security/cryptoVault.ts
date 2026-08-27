@@ -131,6 +131,14 @@ export function base64ToBytes(base64: string): Uint8Array {
   return bytes;
 }
 
+function toBufferSource(arr: Uint8Array): BufferSource {
+  if (typeof globalThis !== "undefined" && "Buffer" in globalThis) {
+    const NodeBuffer = (globalThis as unknown as { Buffer: typeof Buffer }).Buffer;
+    return NodeBuffer.from(Array.from(arr)) as unknown as BufferSource;
+  }
+  return arr as unknown as BufferSource;
+}
+
 // --- Web Crypto Primitives -------------------------------------------------
 
 function getSubtleCrypto(): SubtleCrypto {
@@ -155,7 +163,7 @@ async function deriveAesGcmKey(
 
   const baseKey = await subtle.importKey(
     "raw",
-    passwordBytes.buffer as ArrayBuffer,
+    toBufferSource(passwordBytes),
     { name: "PBKDF2" },
     false,
     ["deriveKey"]
@@ -164,7 +172,7 @@ async function deriveAesGcmKey(
   return await subtle.deriveKey(
     {
       name: "PBKDF2",
-      salt: salt.buffer as ArrayBuffer,
+      salt: toBufferSource(salt),
       iterations,
       hash: "SHA-256",
     },
@@ -228,10 +236,10 @@ export async function encryptSnapshot(
   const ciphertextBuffer = await subtle.encrypt(
     {
       name: "AES-GCM",
-      iv: iv.buffer as ArrayBuffer,
+      iv: toBufferSource(iv),
     },
     key,
-    plaintextBytes.buffer as ArrayBuffer
+    toBufferSource(plaintextBytes)
   );
 
   const ciphertextBytes = new Uint8Array(ciphertextBuffer);
@@ -331,10 +339,10 @@ export async function decryptSnapshot(
     decryptedBuffer = await subtle.decrypt(
       {
         name: "AES-GCM",
-        iv: iv.buffer as ArrayBuffer,
+        iv: toBufferSource(iv),
       },
       key,
-      ciphertext.buffer as ArrayBuffer
+      toBufferSource(ciphertext)
     );
   } catch {
     // Web Crypto raises OperationError upon AES-GCM tag mismatch

@@ -2,6 +2,7 @@ import { describe, it, expect, beforeEach, afterEach } from "vitest";
 import { render, screen, fireEvent, waitFor } from "@testing-library/react";
 import ThemeSettingsPage from "@/app/(shell)/settings/theme/page";
 import { ThemeProvider } from "@/components/providers/ThemeProvider";
+import { StorageProvider } from "@/components/providers/StorageProvider";
 import { resetDatabaseForTests } from "@/services/storage/DexieDatabase";
 import { DexieRepository } from "@/services/storage/DexieRepository";
 import { useThemeStore } from "@/stores/useThemeStore";
@@ -29,9 +30,11 @@ describe("Theme & Accent Picker (S06-T03 · PRD FR-SET-01/02)", () => {
 
   it("renders all 4 theme options and 4 accent pills with active selection indicated", () => {
     render(
-      <ThemeProvider>
-        <ThemeSettingsPage />
-      </ThemeProvider>
+      <StorageProvider>
+        <ThemeProvider>
+          <ThemeSettingsPage />
+        </ThemeProvider>
+      </StorageProvider>
     );
 
     expect(screen.getByTestId("theme-card-aurora-sage")).toBeInTheDocument();
@@ -56,9 +59,11 @@ describe("Theme & Accent Picker (S06-T03 · PRD FR-SET-01/02)", () => {
 
   it("switches theme instantly and writes to repository and document dataset", async () => {
     render(
-      <ThemeProvider>
-        <ThemeSettingsPage />
-      </ThemeProvider>
+      <StorageProvider>
+        <ThemeProvider>
+          <ThemeSettingsPage />
+        </ThemeProvider>
+      </StorageProvider>
     );
 
     const twilightCard = screen.getByTestId("theme-card-twilight-slate");
@@ -75,9 +80,11 @@ describe("Theme & Accent Picker (S06-T03 · PRD FR-SET-01/02)", () => {
 
   it("switches accent color instantly and writes to repository and document dataset", async () => {
     render(
-      <ThemeProvider>
-        <ThemeSettingsPage />
-      </ThemeProvider>
+      <StorageProvider>
+        <ThemeProvider>
+          <ThemeSettingsPage />
+        </ThemeProvider>
+      </StorageProvider>
     );
 
     const cyanPill = screen.getByTestId("accent-pill-cyan");
@@ -94,9 +101,11 @@ describe("Theme & Accent Picker (S06-T03 · PRD FR-SET-01/02)", () => {
 
   it("toggles reduce transparency and synchronizes dataset attribute", async () => {
     render(
-      <ThemeProvider>
-        <ThemeSettingsPage />
-      </ThemeProvider>
+      <StorageProvider>
+        <ThemeProvider>
+          <ThemeSettingsPage />
+        </ThemeProvider>
+      </StorageProvider>
     );
 
     const toggle = screen.getByTestId("reduce-transparency-toggle");

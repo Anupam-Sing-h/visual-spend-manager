@@ -2,6 +2,7 @@ import { describe, it, expect, beforeEach } from "vitest";
 import { render, screen, fireEvent, waitFor } from "@testing-library/react";
 import SettingsPage from "@/app/(shell)/settings/page";
 import { ThemeProvider } from "@/components/providers/ThemeProvider";
+import { StorageProvider } from "@/components/providers/StorageProvider";
 import { resetDatabaseForTests } from "@/services/storage/DexieDatabase";
 import { DexieRepository } from "@/services/storage/DexieRepository";
 import { useThemeStore } from "@/stores/useThemeStore";
@@ -21,9 +22,11 @@ describe("Settings Main Screen & Toggle Wiring (S06-T01)", () => {
 
   it("renders all grouped settings sections and controls", async () => {
     render(
-      <ThemeProvider>
-        <SettingsPage />
-      </ThemeProvider>
+      <StorageProvider>
+        <ThemeProvider>
+          <SettingsPage />
+        </ThemeProvider>
+      </StorageProvider>
     );
 
     expect(screen.getByTestId("settings-vault-card")).toBeInTheDocument();
@@ -39,9 +42,11 @@ describe("Settings Main Screen & Toggle Wiring (S06-T01)", () => {
 
   it("toggles privacy shield and writes through to database and document dataset", async () => {
     render(
-      <ThemeProvider>
-        <SettingsPage />
-      </ThemeProvider>
+      <StorageProvider>
+        <ThemeProvider>
+          <SettingsPage />
+        </ThemeProvider>
+      </StorageProvider>
     );
 
     const toggle = screen.getByTestId("settings-privacy-shield-toggle");
@@ -56,9 +61,11 @@ describe("Settings Main Screen & Toggle Wiring (S06-T01)", () => {
 
   it("changes currency via CurrencySelectSheet without conversion", async () => {
     render(
-      <ThemeProvider>
-        <SettingsPage />
-      </ThemeProvider>
+      <StorageProvider>
+        <ThemeProvider>
+          <SettingsPage />
+        </ThemeProvider>
+      </StorageProvider>
     );
 
     expect(screen.getByTestId("settings-current-currency")).toHaveTextContent("USD ($)");
@@ -76,9 +83,11 @@ describe("Settings Main Screen & Toggle Wiring (S06-T01)", () => {
 
   it("toggles haptics master switch and updates database", async () => {
     render(
-      <ThemeProvider>
-        <SettingsPage />
-      </ThemeProvider>
+      <StorageProvider>
+        <ThemeProvider>
+          <SettingsPage />
+        </ThemeProvider>
+      </StorageProvider>
     );
 
     const toggle = screen.getByTestId("settings-haptics-toggle");

@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeEach, vi } from "vitest";
 import { render, screen, fireEvent, waitFor } from "@testing-library/react";
 import { WipeAllConfirmModal } from "./WipeAllConfirmModal";
+import { StorageProvider } from "@/components/providers/StorageProvider";
 import { resetDatabaseForTests, getDatabase } from "@/services/storage/DexieDatabase";
 import { DexieRepository } from "@/services/storage/DexieRepository";
 
@@ -14,11 +15,13 @@ describe("Wipe-All Danger Zone (S06-T07 · PRD FR-VLT-04)", () => {
     const handleClose = vi.fn();
 
     render(
-      <WipeAllConfirmModal
-        isOpen={true}
-        onClose={handleClose}
-        onSuccess={handleSuccess}
-      />
+      <StorageProvider>
+        <WipeAllConfirmModal
+          isOpen={true}
+          onClose={handleClose}
+          onSuccess={handleSuccess}
+        />
+      </StorageProvider>
     );
 
     const input = screen.getByTestId("wipe-confirm-input");
@@ -64,11 +67,13 @@ describe("Wipe-All Danger Zone (S06-T07 · PRD FR-VLT-04)", () => {
     const handleClose = vi.fn();
 
     render(
-      <WipeAllConfirmModal
-        isOpen={true}
-        onClose={handleClose}
-        onSuccess={handleSuccess}
-      />
+      <StorageProvider>
+        <WipeAllConfirmModal
+          isOpen={true}
+          onClose={handleClose}
+          onSuccess={handleSuccess}
+        />
+      </StorageProvider>
     );
 
     const input = screen.getByTestId("wipe-confirm-input");

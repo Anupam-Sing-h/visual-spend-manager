@@ -2,6 +2,7 @@ import { describe, it, expect, beforeEach } from "vitest";
 import { render, screen, fireEvent } from "@testing-library/react";
 import BackupVaultPage from "@/app/(shell)/settings/backup/page";
 import { ThemeProvider } from "@/components/providers/ThemeProvider";
+import { StorageProvider } from "@/components/providers/StorageProvider";
 import { resetDatabaseForTests } from "@/services/storage/DexieDatabase";
 import { DexieRepository } from "@/services/storage/DexieRepository";
 import { calculatePasswordStrength } from "@/utils/passwordStrength";
@@ -32,9 +33,11 @@ describe("Backup Screen & Quota Diagnostics (S06-T05)", () => {
 
   it("renders vault hero card with transactions count, categories count, and quota lines", async () => {
     render(
-      <ThemeProvider>
-        <BackupVaultPage />
-      </ThemeProvider>
+      <StorageProvider>
+        <ThemeProvider>
+          <BackupVaultPage />
+        </ThemeProvider>
+      </StorageProvider>
     );
 
     expect(screen.getByTestId("vault-status-hero")).toBeInTheDocument();
@@ -46,9 +49,11 @@ describe("Backup Screen & Quota Diagnostics (S06-T05)", () => {
 
   it("opens password modal on backup download click and enforces minimum 8 characters", async () => {
     render(
-      <ThemeProvider>
-        <BackupVaultPage />
-      </ThemeProvider>
+      <StorageProvider>
+        <ThemeProvider>
+          <BackupVaultPage />
+        </ThemeProvider>
+      </StorageProvider>
     );
 
     const backupBtn = screen.getByTestId("download-backup-action");
