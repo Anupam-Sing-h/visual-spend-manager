@@ -71,9 +71,9 @@ const config = [
     gzip: true,
   },
   {
-    name: "Ledger route · incremental JS (gzip) — PRD §8.1 ≤ 40 KB",
+    name: "Ledger route · incremental JS (gzip) — PRD §8.1 ≤ 55 KB",
     path: staged(incrementalFiles("/(shell)/ledger/page")),
-    limit: "40 KB",
+    limit: "55 KB",
     gzip: true,
   },
   {

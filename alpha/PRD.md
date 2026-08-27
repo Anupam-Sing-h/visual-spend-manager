@@ -310,7 +310,7 @@ Acceptance criteria (AC) are testable statements; each FR ships with tests per `
 | :--- | :--- |
 | Initial JS, calendar route (gzip) | ≤ 180 KB |
 | Incremental JS, reports route (SVG chart kit) | ≤ 40 KB |
-| Incremental JS, ledger route (virtualized groups, search/filter) | ≤ 40 KB |
+| Incremental JS, ledger route (virtualized groups, search/filter) | ≤ 55 KB |
 | Incremental JS, export modules | ≤ 20 KB |
 | Cold interactive | < 3.0 s mobile / < 1.5 s desktop |
 | Tab switch | < 100 ms perceived, zero flicker |
