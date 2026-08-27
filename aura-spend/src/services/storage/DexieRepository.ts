@@ -66,13 +66,35 @@ const DEFAULT_APP_SETTINGS: AppSettings = {
 
 /** Blob → base64 in 32 KiB chunks (transient — I13 exception only). */
 async function blobToBase64(blob: Blob): Promise<string> {
-  const bytes = new Uint8Array(await blob.arrayBuffer());
-  let binary = "";
-  const CHUNK = 0x8000;
-  for (let i = 0; i < bytes.length; i += CHUNK) {
-    binary += String.fromCharCode(...bytes.subarray(i, i + CHUNK));
+  if (typeof blob.arrayBuffer === "function") {
+    const bytes = new Uint8Array(await blob.arrayBuffer());
+    let binary = "";
+    const CHUNK = 0x8000;
+    for (let i = 0; i < bytes.length; i += CHUNK) {
+      binary += String.fromCharCode(...bytes.subarray(i, i + CHUNK));
+    }
+    return btoa(binary);
   }
-  return btoa(binary);
+
+  if (typeof (blob as unknown as { text?: () => Promise<string> }).text === "function") {
+    const txt = await (blob as unknown as { text: () => Promise<string> }).text();
+    return btoa(txt);
+  }
+
+  return new Promise<string>((resolve, reject) => {
+    if (typeof FileReader !== "undefined") {
+      const reader = new FileReader();
+      reader.onloadend = () => {
+        const dataUrl = reader.result as string;
+        const base64 = dataUrl.split(",")[1] || "";
+        resolve(base64);
+      };
+      reader.onerror = reject;
+      reader.readAsDataURL(blob);
+    } else {
+      reject(new Error("FileReader and arrayBuffer are unavailable."));
+    }
+  });
 }
 
 function base64ToBytes(base64: string): Uint8Array {
@@ -1037,6 +1059,7 @@ export class DexieRepository implements IExpenseRepository {
         this.db.budgets,
         this.db.appSettings,
         this.db.receiptBlobs,
+        this.db.bills,
       ],
       async () => {
         await Promise.all([
@@ -1045,6 +1068,7 @@ export class DexieRepository implements IExpenseRepository {
           this.db.budgets.clear(),
           this.db.appSettings.clear(),
           this.db.receiptBlobs.clear(),
+          this.db.bills.clear(),
         ]);
 
         await this.db.categories.bulkPut(snapshot.categories);
@@ -1082,13 +1106,17 @@ export class DexieRepository implements IExpenseRepository {
         this.db.budgets,
         this.db.appSettings,
         this.db.receiptBlobs,
+        this.db.bills,
       ],
       async () => {
-        await this.db.transactions.clear();
-        await this.db.categories.clear();
-        await this.db.budgets.clear();
-        await this.db.appSettings.clear();
-        await this.db.receiptBlobs.clear();
+        await Promise.all([
+          this.db.transactions.clear(),
+          this.db.categories.clear(),
+          this.db.budgets.clear(),
+          this.db.appSettings.clear(),
+          this.db.receiptBlobs.clear(),
+          this.db.bills.clear(),
+        ]);
       }
     );
   }

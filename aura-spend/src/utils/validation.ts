@@ -1,5 +1,11 @@
 import * as v from "valibot";
-import type { BackupSnapshotData } from "@/types/models";
+import type {
+  AppSettings,
+  BackupSnapshotData,
+  CategoryNode,
+  MonthlyBudgetConfig,
+  Transaction,
+} from "@/types/models";
 
 /**
  * Runtime validation pack (S02-T02 · invariant I12 — valibot only).
@@ -420,3 +426,159 @@ export function validateWith<TSchema extends v.GenericSchema>(
   }
   return result.output;
 }
+
+/**
+ * Migrates a legacy v3.0 snapshot payload into a canonical v4.0 BackupSnapshotData envelope.
+ * - Extracts inline transaction base64 `receiptPhotoUri` into separate `receipts` entries and links by `receiptId`.
+ * - Fills default values for missing base entity metadata.
+ * - Wraps legacy settings into canonical AppSettings shape.
+ * - Validates the migrated structure against BackupSnapshotSchema.
+ */
+export function migrateV30ToV40(legacy: LegacySnapshotV30): BackupSnapshotData {
+  const now = new Date().toISOString();
+  const receipts: Array<{
+    receiptId: string;
+    transactionId: string;
+    mimeType: string;
+    base64Data: string;
+  }> = [];
+
+  const categories: CategoryNode[] = (legacy.categories || []).map((cat, idx) => {
+    const raw = cat as Record<string, unknown>;
+    return {
+      id: String(raw.id || crypto.randomUUID()),
+      name: typeof raw.name === "string" ? raw.name : `Category ${idx + 1}`,
+      icon: typeof raw.icon === "string" ? raw.icon : "tag",
+      colorHex:
+        typeof raw.colorHex === "string" && /^#[0-9a-fA-F]{6}$/.test(raw.colorHex)
+          ? raw.colorHex
+          : "#64748b",
+      parentId: typeof raw.parentId === "string" ? raw.parentId : null,
+      orderIndex: typeof raw.orderIndex === "number" ? raw.orderIndex : idx,
+      monthlyBudgetCapCents:
+        typeof raw.monthlyBudgetCapCents === "number"
+          ? raw.monthlyBudgetCapCents
+          : undefined,
+      isArchived: Boolean(raw.isArchived),
+      createdAt: typeof raw.createdAt === "string" ? raw.createdAt : now,
+      updatedAt: typeof raw.updatedAt === "string" ? raw.updatedAt : now,
+      isDeleted: Boolean(raw.isDeleted),
+      syncStatus: "local_only",
+      version: typeof raw.version === "number" ? raw.version : 1,
+    };
+  });
+
+  const transactions: Transaction[] = (legacy.transactions || []).map((tx) => {
+    const raw = tx as Record<string, unknown>;
+    const txId = String(raw.id || crypto.randomUUID());
+    let receiptId: string | undefined =
+      typeof raw.receiptId === "string" ? raw.receiptId : undefined;
+
+    if (typeof raw.receiptPhotoUri === "string" && raw.receiptPhotoUri.length > 0) {
+      receiptId = receiptId || crypto.randomUUID();
+      let mimeType = "image/jpeg";
+      let base64Data = raw.receiptPhotoUri;
+
+      const dataUriMatch = raw.receiptPhotoUri.match(
+        /^data:(image\/[a-zA-Z0-9+.-]+);base64,(.+)$/
+      );
+      if (dataUriMatch) {
+        mimeType = dataUriMatch[1];
+        base64Data = dataUriMatch[2];
+      }
+
+      receipts.push({
+        receiptId,
+        transactionId: txId,
+        mimeType,
+        base64Data,
+      });
+    }
+
+    return {
+      id: txId,
+      amountCents:
+        typeof raw.amountCents === "number" ? Math.round(raw.amountCents) : 0,
+      type:
+        raw.type === "income" || raw.type === "transfer" ? raw.type : "expense",
+      date: typeof raw.date === "string" ? raw.date : now.slice(0, 10),
+      time: typeof raw.time === "string" ? raw.time : undefined,
+      categoryId: String(raw.categoryId),
+      note: typeof raw.note === "string" ? raw.note : undefined,
+      tags: Array.isArray(raw.tags)
+        ? raw.tags.filter((t): t is string => typeof t === "string")
+        : undefined,
+      isRecurring: Boolean(raw.isRecurring),
+      recurringFrequency: raw.recurringFrequency as
+        | "weekly"
+        | "monthly"
+        | "yearly"
+        | undefined,
+      receiptId,
+      createdAt: typeof raw.createdAt === "string" ? raw.createdAt : now,
+      updatedAt: typeof raw.updatedAt === "string" ? raw.updatedAt : now,
+      isDeleted: Boolean(raw.isDeleted),
+      syncStatus: "local_only",
+      version: typeof raw.version === "number" ? raw.version : 1,
+    };
+  });
+
+  const budgets: MonthlyBudgetConfig[] = (legacy.budgets || []).map((b) => {
+    const raw = b as Record<string, unknown>;
+    return {
+      id: String(raw.id || crypto.randomUUID()),
+      monthYear: String(raw.monthYear || now.slice(0, 7)),
+      totalBudgetCapCents:
+        typeof raw.totalBudgetCapCents === "number"
+          ? Math.round(raw.totalBudgetCapCents)
+          : 0,
+      dailyBurnCapCents:
+        typeof raw.dailyBurnCapCents === "number"
+          ? Math.round(raw.dailyBurnCapCents)
+          : undefined,
+      paydayStartDay:
+        typeof raw.paydayStartDay === "number" ? raw.paydayStartDay : 1,
+      createdAt: typeof raw.createdAt === "string" ? raw.createdAt : now,
+      updatedAt: typeof raw.updatedAt === "string" ? raw.updatedAt : now,
+      isDeleted: Boolean(raw.isDeleted),
+      syncStatus: "local_only",
+      version: typeof raw.version === "number" ? raw.version : 1,
+    };
+  });
+
+  const rawSettings = (legacy.settings || {}) as Record<string, unknown>;
+  const currencyCode =
+    rawSettings.currencyCode === "EUR" ||
+    rawSettings.currencyCode === "GBP" ||
+    rawSettings.currencyCode === "INR" ||
+    rawSettings.currencyCode === "USD"
+      ? rawSettings.currencyCode
+      : "USD";
+
+  const settings: AppSettings = {
+    theme: "aurora-sage",
+    accentColor: "emerald",
+    currencyCode,
+    autoSnapshotEnabled: false,
+    reduceTransparency: false,
+    hapticFeedbackEnabled: true,
+    privacyShieldEnabled: false,
+  };
+
+  const v4Data: BackupSnapshotData = {
+    format: "auraspend-vault",
+    version: "4.0",
+    exportedAt:
+      typeof legacy.exportedAt === "string" && legacy.exportedAt.includes("T")
+        ? legacy.exportedAt
+        : now,
+    categories,
+    transactions,
+    budgets,
+    settings,
+    receipts,
+  };
+
+  return validateWith("migrated v3.0 snapshot", BackupSnapshotSchema, v4Data);
+}
+
