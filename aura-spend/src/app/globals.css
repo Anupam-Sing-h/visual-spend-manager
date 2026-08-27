@@ -238,6 +238,22 @@
 }
 
 /* ---------------------------------------------------------------
+ * Accent Color Overrides (PRD FR-SET-02 · TECH §12)
+ * --------------------------------------------------------------- */
+:root[data-accent="emerald"] {
+  --accent-primary: #10b981;
+}
+:root[data-accent="violet"] {
+  --accent-primary: #8b5cf6;
+}
+:root[data-accent="cyan"] {
+  --accent-primary: #06b6d4;
+}
+:root[data-accent="amber"] {
+  --accent-primary: #f59e0b;
+}
+
+/* ---------------------------------------------------------------
  * Base layer — canvas + typography defaults.
  * --------------------------------------------------------------- */
 body {
