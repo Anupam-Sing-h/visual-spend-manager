@@ -222,6 +222,9 @@ export function CategoryManagerView() {
             onEditNode={(id: UUID) =>
               setEditorTarget({ editingId: id, initialParentId: null })
             }
+            onAddCategory={() =>
+              setEditorTarget({ editingId: null, initialParentId: null })
+            }
           />
           {archivedNodes.length > 0 && !searching && (
             <ArchivedSection
@@ -347,6 +350,7 @@ interface ListSegmentProps {
   onToggle: (id: string) => void;
   money: (cents: number) => string;
   onEditNode: (id: UUID) => void;
+  onAddCategory: () => void;
 }
 
 function ListSegment({
@@ -358,6 +362,7 @@ function ListSegment({
   onToggle,
   money,
   onEditNode,
+  onAddCategory,
 }: ListSegmentProps) {
   if (!forest) {
     return (
@@ -385,6 +390,17 @@ function ListSegment({
         icon
         title="No categories yet"
         body="Create your first parent category to start organizing spending."
+        action={
+          <button
+            type="button"
+            data-testid="empty-create-category-btn"
+            onClick={onAddCategory}
+            className="mt-2 flex items-center gap-1.5 rounded-xl bg-accent px-4 py-2.5 text-body font-semibold text-white shadow-md transition-all active:scale-95"
+          >
+            <Plus size={16} strokeWidth={2} />
+            Create Category
+          </button>
+        }
       />
     );
   }
@@ -411,11 +427,13 @@ function EmptyBlock({
   title,
   body,
   icon = false,
+  action,
 }: {
   testId: string;
   title: string;
   body: string;
   icon?: boolean;
+  action?: React.ReactNode;
 }) {
   return (
     <div
@@ -427,6 +445,7 @@ function EmptyBlock({
       )}
       <p className="text-title text-text-primary">{title}</p>
       <p className="max-w-xs text-body text-text-secondary">{body}</p>
+      {action}
     </div>
   );
 }

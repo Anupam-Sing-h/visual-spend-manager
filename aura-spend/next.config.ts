@@ -19,6 +19,7 @@ const nextConfig: NextConfig = {
   reactStrictMode: true,
   // I05 — Static Export Mandate (Phase 1). Removed ONLY at Sprint 08.
   output: "export",
+  devIndicators: false,
   experimental: {
     // A15 intent — barreled-package tree-shaking.
     optimizePackageImports: ["lucide-react", "date-fns", "motion"],
