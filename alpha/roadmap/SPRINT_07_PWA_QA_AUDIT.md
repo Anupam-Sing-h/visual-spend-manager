@@ -1,6 +1,6 @@
 # Sprint 07 — Serwist PWA, Offline Hardening & Final QA Audit
 
-**Status:** ☐ not-started  
+**Status:** ☑ completed  
 **Phase:** 1 (capstone) · **Depends on:** Sprint 05 + Sprint 06 · **Tickets:** 10 · **Screens:** all  
 **Outcome:** Release candidate `v4.0.0-rc.1` passing ALL 12 PRD §12 audits.
 
@@ -27,22 +27,22 @@ Tickets strictly S07-T01 … T10. End with the Sprint Report + QA sign-off doc.
 Make AuraSpend a true installable offline PWA: Serwist precache + RSC payload caching so tab navigation works in airplane mode, prompt-mode update lifecycle that never interrupts logging, storage-persistence bootstrap wired end-to-end — then run the complete 12-audit verification matrix and tag the release candidate.
 
 ## Prerequisites
-- [ ] Sprints 01–06 exit criteria met; full feature surface present.
-- [ ] Continuous audits #1–#3 already green from prior sprints.
+- [x] Sprints 01–06 exit criteria met; full feature surface present.
+- [x] Continuous audits #1–#3 already green from prior sprints.
 
 ## Ticket Tracker
 | ID | Ticket | Status |
 | :--- | :--- | :--- |
-| S07-T01 | Serwist integration & RSC payload cache | ☐ |
-| S07-T02 | Manifest, icons & installability | ☐ |
-| S07-T03 | Prompt-mode update flow with loop guard | ☐ |
-| S07-T04 | Storage persistence bootstrap end-to-end | ☐ |
-| S07-T05 | Offline resilience E2E suite (audit #4) | ☐ |
-| S07-T06 | Multi-tab consistency smoke (audit #9) | ☐ |
-| S07-T07 | Accessibility sweep (audit #11) | ☐ |
-| S07-T08 | Performance certification on mid-tier profile (audits #7 + §8.1) | ☐ |
-| S07-T09 | Haptic degradation device-matrix run (audit #6) | ☐ |
-| S07-T10 | Full 12-audit sign-off & release candidate | ☐ |
+| S07-T01 | Serwist integration & RSC payload cache | ☑ |
+| S07-T02 | Manifest, icons & installability | ☑ |
+| S07-T03 | Prompt-mode update flow with loop guard | ☑ |
+| S07-T04 | Storage persistence bootstrap end-to-end | ☑ |
+| S07-T05 | Offline resilience E2E suite (audit #4) | ☑ |
+| S07-T06 | Multi-tab consistency smoke (audit #9) | ☑ |
+| S07-T07 | Accessibility sweep (audit #11) | ☑ |
+| S07-T08 | Performance certification on mid-tier profile (audits #7 + §8.1) | ☑ |
+| S07-T09 | Haptic degradation device-matrix run (audit #6) | ☑ |
+| S07-T10 | Full 12-audit sign-off & release candidate | ☑ |
 
 ---
 

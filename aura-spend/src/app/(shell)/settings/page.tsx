@@ -23,6 +23,7 @@ import { usePrivacyShield } from "@/hooks/usePrivacyShield";
 import { PersistenceBanner } from "@/components/settings/PersistenceBanner";
 import { CurrencySelectSheet } from "@/components/settings/CurrencySelectSheet";
 import { WipeAllConfirmModal } from "@/components/settings/WipeAllConfirmModal";
+import { InstallPromptCard } from "@/components/pwa/InstallPromptCard";
 import { getStorageEstimate, type StorageEstimateResult } from "@/utils/storagePersistence";
 import type { SupportedCurrency } from "@/utils/money";
 import { toast } from "sonner";
@@ -121,6 +122,9 @@ export default function SettingsPage() {
 
       {/* Persistence & Snapshot Reminder Banners */}
       <PersistenceBanner />
+
+      {/* PWA Install Card */}
+      <InstallPromptCard />
 
       <div className="space-y-6">
         {/* Vault Status Card */}

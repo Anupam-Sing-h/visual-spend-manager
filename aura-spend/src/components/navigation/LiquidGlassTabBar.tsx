@@ -86,7 +86,6 @@ export function LiquidGlassTabBar() {
               href={tab.href}
               role="tab"
               aria-selected={active}
-              aria-controls="shell-content"
               aria-current={active ? "page" : undefined}
               data-testid={`tab-${tab.label.toLowerCase()}`}
               className={cn(

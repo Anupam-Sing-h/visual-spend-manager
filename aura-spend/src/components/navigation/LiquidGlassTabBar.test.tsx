@@ -23,7 +23,6 @@ describe("LiquidGlassTabBar (S01-T04)", () => {
       // ≥44pt touch targets (PRD §8.4) via utility classes.
       expect(tab.className).toContain("min-h-11");
       expect(tab.className).toContain("min-w-11");
-      expect(tab.getAttribute("aria-controls")).toBe("shell-content");
     }
   });
 

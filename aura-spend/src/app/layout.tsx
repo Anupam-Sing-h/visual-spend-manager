@@ -4,6 +4,7 @@ import { PWAProvider } from "@/components/providers/PWAProvider";
 import { StorageProvider } from "@/components/providers/StorageProvider";
 import { AppToaster } from "@/components/providers/AppToaster";
 import { PrivacyShieldOverlay } from "@/components/settings/PrivacyShieldOverlay";
+import { UpdateToast } from "@/components/pwa/UpdateToast";
 import {
   DEFAULT_THEME,
   THEMES,
@@ -15,6 +16,21 @@ export const metadata: Metadata = {
   title: "AuraSpend",
   description:
     "Calendar-centric personal expense management & tactile financial health PWA. 100% offline-first.",
+  manifest: "/manifest.webmanifest",
+  appleWebApp: {
+    capable: true,
+    statusBarStyle: "black-translucent",
+    title: "AuraSpend",
+  },
+  icons: {
+    icon: [
+      { url: "/icons/icon-192.png", sizes: "192x192", type: "image/png" },
+      { url: "/icons/icon-512.png", sizes: "512x512", type: "image/png" },
+    ],
+    apple: [
+      { url: "/icons/apple-touch-icon.png", sizes: "180x180", type: "image/png" },
+    ],
+  },
 };
 
 // viewportFit=cover exposes env(safe-area-inset-*) for the glass chrome.
@@ -22,6 +38,7 @@ export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
   viewportFit: "cover",
+  themeColor: "#007AFF",
 };
 
 /**
@@ -54,6 +71,7 @@ export default function RootLayout({
             <StorageProvider>
               {children}
               <PrivacyShieldOverlay />
+              <UpdateToast />
               <AppToaster />
             </StorageProvider>
           </PWAProvider>

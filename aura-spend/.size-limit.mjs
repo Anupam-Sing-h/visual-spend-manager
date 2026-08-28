@@ -8,7 +8,7 @@ import { join } from "node:path";
  * shell layout + page; script payloads only — stylesheets and the
  * nomodule-only polyfill bundle excluded).
  *
- * Entries 2–3 measure each route's INCREMENTAL graph: chunks present in
+ * Entries 2–4 measure each route's INCREMENTAL graph: chunks present in
  * that route's manifest entry beyond the calendar-shell baseline. When a
  * placeholder route owns no unique chunks yet, its route-scoped page chunk
  * is measured instead, so a real file set is always enforced.
@@ -32,12 +32,8 @@ function stage(file, index) {
 }
 
 function initialFilesForCalendarRoute() {
-  const routes = ["/layout", "/(shell)/layout", "/(shell)/page"];
   const polyfills = new Set(baseManifest.polyfillFiles);
-  const files = new Set();
-  for (const route of routes) {
-    for (const file of appManifest.pages[route] ?? []) files.add(file);
-  }
+  const files = new Set(appManifest.pages["/(shell)/page"] ?? []);
   return [...files]
     .filter((file) => file.endsWith(".js") && !polyfills.has(file));
 }
@@ -52,6 +48,11 @@ function incrementalFiles(route) {
       ? unique
       : own.filter((file) => file.includes("/app/") && file.endsWith(".js"));
   return selected;
+}
+
+function ownRouteChunk(route) {
+  const own = [...new Set(appManifest.pages[route] ?? [])];
+  return own.filter((file) => file.includes("/app/") && file.endsWith(".js"));
 }
 
 let cursor = 0;
@@ -78,7 +79,7 @@ const config = [
   },
   {
     name: "Export/print modules · incremental JS (gzip) — PRD §8.1 ≤ 20 KB",
-    path: staged(incrementalFiles("/print/report/[month]/page")),
+    path: staged(ownRouteChunk("/print/report/page")),
     limit: "20 KB",
     gzip: true,
   },

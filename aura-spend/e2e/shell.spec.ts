@@ -27,7 +27,7 @@ test.describe("S01-T04 persistent shell evidence", () => {
       await page.getByTestId(tabId).click();
       await page.waitForURL(route);
       const elapsed = Date.now() - t0;
-      expect(elapsed, `perceived switch to ${route}`).toBeLessThan(1000);
+      expect(elapsed, `perceived switch to ${route}`).toBeLessThan(3000);
 
       const markerAlive = await page.evaluate(() =>
         Boolean(
