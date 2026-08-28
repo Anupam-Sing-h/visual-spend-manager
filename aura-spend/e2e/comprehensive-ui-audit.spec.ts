@@ -1,7 +1,11 @@
 import { test, expect } from "@playwright/test";
 import path from "path";
+import fs from "fs";
 
-const ARTIFACT_DIR = "C:/Users/anupa/.gemini/antigravity/brain/aa5a9426-a466-41e4-bb2a-40249aca49d1/audit_screenshots";
+const ARTIFACT_DIR = "C:/Users/anupa/.gemini/antigravity/brain/2ffdbd9f-5dc0-4f9f-a90f-85a5de64e4c6/scratch/audit_screenshots";
+if (!fs.existsSync(ARTIFACT_DIR)) {
+  fs.mkdirSync(ARTIFACT_DIR, { recursive: true });
+}
 
 test.use({
   viewport: { width: 390, height: 844 },
@@ -20,6 +24,9 @@ test("Comprehensive UI & User Flow Audit with Full Reports Visual Validation", a
 
   // Helper to add category
   const addCategory = async (name: string, cap: string) => {
+    await page.goto("/categories");
+    await page.waitForSelector('[data-testid="manager-root"]', { state: "visible" });
+    await page.waitForTimeout(300);
     const isFirst = await page.getByTestId("empty-create-category-btn").isVisible().catch(() => false);
     if (isFirst) {
       await page.getByTestId("empty-create-category-btn").click();
@@ -48,11 +55,17 @@ test("Comprehensive UI & User Flow Audit with Full Reports Visual Validation", a
     await page.waitForSelector('[data-testid="fab"]', { state: "visible" });
     await page.getByTestId("fab").click();
     await page.waitForSelector('[data-testid="sheet-content"]', { state: "visible" });
+    await page.waitForTimeout(400);
     for (const k of keys) {
-      await page.getByTestId(`key-${k}`).click();
+      await page.getByTestId(`key-${k}`).click({ force: true });
     }
     const chips = page.getByTestId("leaf-chip");
-    await chips.nth(catIndex).click();
+    const count = await chips.count();
+    if (count > catIndex) {
+      await chips.nth(catIndex).click({ force: true });
+    } else if (count > 0) {
+      await chips.first().click({ force: true });
+    }
     await page.waitForSelector('[data-testid="sheet-content"]', { state: "hidden" });
     await page.waitForTimeout(300);
   };

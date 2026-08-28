@@ -13,6 +13,7 @@ test.describe("PRD Audit #9 — Multi-Tab Consistency (S07-T06)", () => {
   test("dual-tab reactive live query sync under 500ms without reload", async ({
     browser,
   }) => {
+    test.setTimeout(60_000);
     // Shared storage context across tabs (same browser storage origin)
     const context = await browser.newContext();
     const pageA = await context.newPage();
@@ -28,9 +29,16 @@ test.describe("PRD Audit #9 — Multi-Tab Consistency (S07-T06)", () => {
     // 2. Tab A creates a category first so taxonomy exists
     await pageA.getByTestId("tab-categories").click();
     await pageA.waitForURL((url) => url.pathname === "/categories");
-    await pageA.getByTestId("add-category").click();
+    await expect(pageA.getByTestId("manager-root")).toBeVisible();
+    const isFirst = await pageA.getByTestId("empty-create-category-btn").isVisible().catch(() => false);
+    if (isFirst) {
+      await pageA.getByTestId("empty-create-category-btn").click();
+    } else {
+      await pageA.getByTestId("add-category").click();
+    }
     await expect(pageA.getByTestId("category-edit-drawer")).toBeVisible();
     await pageA.getByTestId("drawer-name").fill("MultiTab Coffee");
+    await pageA.waitForTimeout(200);
     await pageA.getByTestId("drawer-save").click();
     await expect(pageA.getByTestId("category-edit-drawer")).toBeHidden({ timeout: 5000 });
 
@@ -44,15 +52,16 @@ test.describe("PRD Audit #9 — Multi-Tab Consistency (S07-T06)", () => {
     await pageA.getByTestId("tab-calendar").click();
     await pageA.waitForURL((url) => url.pathname === "/");
     await expect(pageA.getByTestId("calendar-grid")).toBeVisible();
-    await pageA.getByTestId("fab").click();
+    await pageA.getByTestId("fab").click({ force: true });
     await expect(pageA.getByTestId("sheet-content")).toBeVisible();
     await expect(pageA.getByTestId("numpad")).toBeVisible();
+    await pageA.waitForTimeout(400);
 
     // Wait for keypad to be interactable and enter 75.00
     const key7 = pageA.getByTestId("key-7");
     await key7.waitFor({ state: "visible" });
-    await key7.click();
-    await pageA.getByTestId("key-5").click();
+    await key7.click({ force: true });
+    await pageA.getByTestId("key-5").click({ force: true });
 
     // Select category: top chip or browse taxonomy
     try {
