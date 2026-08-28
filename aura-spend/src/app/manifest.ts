@@ -1,5 +1,7 @@
 import type { MetadataRoute } from "next";
 
+export const dynamic = "force-static";
+
 /**
  * Web App Manifest (Sprint 07 · TECH §9.3 · PRD Capability Matrix).
  * Defines standalone installability, branding tokens, and maskable/any icon sets.

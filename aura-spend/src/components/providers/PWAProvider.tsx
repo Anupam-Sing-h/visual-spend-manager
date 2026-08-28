@@ -53,9 +53,29 @@ export function PWAProvider({ children }: { children: React.ReactNode }) {
   const [deferredPrompt, setDeferredPrompt] = useState<BeforeInstallPromptEvent | null>(null);
   const [isInstalled, setIsInstalled] = useState<boolean>(false);
 
-  // 1. Online / Offline listeners & Storage Persistence Bootstrap (I09)
+  // 1. Online / Offline listeners & Storage Persistence Bootstrap (I09) & RSC Cache Warming (I08)
   useEffect(() => {
     bootstrapStoragePersistence().catch(() => {});
+
+    // Warm next-rsc-payloads cache in the background for instant offline navigation
+    if (typeof window !== "undefined" && "caches" in window && navigator.onLine) {
+      const payloads = [
+        "/index.txt",
+        "/categories.txt",
+        "/reports.txt",
+        "/settings.txt",
+        "/ledger.txt",
+      ];
+      caches.open("next-rsc-payloads").then((cache) => {
+        payloads.forEach((url) => {
+          fetch(url)
+            .then((res) => {
+              if (res.ok) cache.put(url, res);
+            })
+            .catch(() => {});
+        });
+      }).catch(() => {});
+    }
 
     const goOnline = () => setIsOnline(true);
     const goOffline = () => setIsOnline(false);
