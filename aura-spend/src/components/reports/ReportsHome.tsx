@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import dynamic from "next/dynamic";
 import { ChevronLeft, ChevronRight, Download } from "lucide-react";
 import { useAppStore, hydrateViewPrefs, type ReportsTab } from "@/stores/useAppStore";
@@ -16,7 +16,7 @@ import { cn } from "@/lib/cn";
  *  - Once loaded a section STAYS MOUNTED — switching sub-tabs only toggles
  *    the `hidden` attribute, so the shell never remounts, live queries never
  *    refetch unchanged month data, and per-tab UI state survives round-trips.
- *  - Charts are mounted exclusively inside these sections (I21).
+ *  - Supports both click/tap and horizontal swipe navigation (sliding between tabs).
  */
 const OverviewSection = dynamic(
   () => import("./OverviewSection").then((m) => m.OverviewSection),
@@ -70,6 +70,36 @@ export function ReportsHome() {
     return new Set<ReportsTab>([useAppStore.getState().reportsTab]);
   });
 
+  // Horizontal swipe gestures between tabs (Overview <-> Categories <-> Trends)
+  const touchStartRef = useRef<{ x: number; y: number } | null>(null);
+
+  const onTouchStart = (e: React.TouchEvent) => {
+    if (e.touches.length !== 1) return;
+    touchStartRef.current = {
+      x: e.touches[0]!.clientX,
+      y: e.touches[0]!.clientY,
+    };
+  };
+
+  const onTouchEnd = (e: React.TouchEvent) => {
+    if (!touchStartRef.current || e.changedTouches.length !== 1) return;
+    const deltaX = e.changedTouches[0]!.clientX - touchStartRef.current.x;
+    const deltaY = e.changedTouches[0]!.clientY - touchStartRef.current.y;
+    touchStartRef.current = null;
+
+    // Must be predominantly horizontal swipe and exceed 45px threshold
+    if (Math.abs(deltaX) > Math.abs(deltaY) && Math.abs(deltaX) > 45) {
+      const currentIndex = TABS.findIndex((t) => t.id === activeTab);
+      if (deltaX < 0 && currentIndex < TABS.length - 1) {
+        // Swipe Left: Next tab
+        openTab(TABS[currentIndex + 1]!.id);
+      } else if (deltaX > 0 && currentIndex > 0) {
+        // Swipe Right: Previous tab
+        openTab(TABS[currentIndex - 1]!.id);
+      }
+    }
+  };
+
   // Ensure activeMonth is hydrated on direct navigation/refresh
   useEffect(() => {
     if (!activeMonth) {
@@ -108,7 +138,11 @@ export function ReportsHome() {
   };
 
   return (
-    <div className="p-container-margin max-w-lg mx-auto pb-44">
+    <div
+      className="p-container-margin max-w-lg mx-auto pb-44"
+      onTouchStart={onTouchStart}
+      onTouchEnd={onTouchEnd}
+    >
       <header className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <h1 className="text-headline text-text-primary">Reports</h1>
         <div className="flex items-center justify-between gap-2 sm:justify-end">
@@ -156,7 +190,7 @@ export function ReportsHome() {
         role="tablist"
         aria-label="Report sections"
         onKeyDown={onTablistKeyDown}
-        className="mt-stack-gap flex rounded-full border border-hairline bg-card p-1"
+        className="mt-stack-gap flex rounded-full border border-hairline bg-card p-1 shadow-sm"
       >
         {TABS.map((tab) => (
           <button
@@ -172,7 +206,7 @@ export function ReportsHome() {
             className={cn(
               "flex-1 rounded-full py-2 text-body font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent",
               activeTab === tab.id
-                ? "bg-accent text-white"
+                ? "bg-accent text-white shadow-sm"
                 : "text-text-secondary hover:text-text-primary"
             )}
           >
@@ -188,6 +222,7 @@ export function ReportsHome() {
             role="tabpanel"
             aria-labelledby="reports-tab-overview"
             hidden={activeTab !== "overview"}
+            className="transition-opacity duration-150"
           >
             <OverviewSection />
           </div>
@@ -199,6 +234,7 @@ export function ReportsHome() {
             role="tabpanel"
             aria-labelledby="reports-tab-categories"
             hidden={activeTab !== "categories"}
+            className="transition-opacity duration-150"
           >
             <CategoriesSection />
           </div>
@@ -210,6 +246,7 @@ export function ReportsHome() {
             role="tabpanel"
             aria-labelledby="reports-tab-trends"
             hidden={activeTab !== "trends"}
+            className="transition-opacity duration-150"
           >
             <TrendsSection />
           </div>

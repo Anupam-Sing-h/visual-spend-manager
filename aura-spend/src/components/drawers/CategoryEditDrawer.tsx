@@ -294,10 +294,10 @@ export function CategoryEditDrawer({
                 role="radiogroup"
                 aria-label="Accent color"
                 data-testid="palette-group"
-                className="flex items-center gap-2 rounded-card border border-hairline bg-card p-card-padding"
+                className="grid grid-cols-6 gap-2 rounded-card border border-hairline bg-card p-3"
               >
                 {CATEGORY_PALETTE.map((swatch) => {
-                  const selected = swatch.hex === colorHex;
+                  const selected = swatch.hex.toUpperCase() === colorHex.toUpperCase();
                   return (
                     <button
                       key={swatch.id}
@@ -308,13 +308,13 @@ export function CategoryEditDrawer({
                       onClick={() => setColorHex(swatch.hex)}
                       data-testid={`swatch-${swatch.id}`}
                       className={cn(
-                        "relative m-1 flex h-10 w-10 items-center justify-center rounded-full p-2 transition-transform",
-                        selected && "scale-110 ring-2 ring-accent ring-offset-2 ring-offset-transparent"
+                        "relative mx-auto flex h-10 w-10 items-center justify-center rounded-full transition-transform",
+                        selected && "scale-110 ring-2 ring-accent ring-offset-2 ring-offset-card"
                       )}
                       style={{ backgroundColor: swatch.hex }}
                     >
                       {selected && (
-                        <Check size={14} strokeWidth={2} className="text-white" />
+                        <Check size={14} strokeWidth={2.5} className="text-white drop-shadow-sm" />
                       )}
                     </button>
                   );

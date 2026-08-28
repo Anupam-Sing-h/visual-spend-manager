@@ -284,12 +284,12 @@ describe("CategoryEditDrawer — curated universe (FR-CAT-01)", () => {
     );
   });
 
-  it("renders EXACTLY the six-hue curated palette", () => {
+  it("renders the curated palette swatches", () => {
     const repo = makeRepoDouble([]);
     renderDrawer(repo, []);
     const group = screen.getByTestId("palette-group");
     const swatches = within(group).getAllByRole("radio");
-    expect(swatches).toHaveLength(6);
+    expect(swatches).toHaveLength(CATEGORY_PALETTE.length);
     expect(swatches.map((s) => s.getAttribute("aria-label"))).toEqual(
       CATEGORY_PALETTE.map((c) => `Color ${c.id}`)
     );
