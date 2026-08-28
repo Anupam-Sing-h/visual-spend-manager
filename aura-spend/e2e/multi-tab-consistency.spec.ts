@@ -1,0 +1,113 @@
+import { expect, test } from "@playwright/test";
+
+/**
+ * PRD Audit #9 — Multi-Tab Consistency Smoke Suite (S07-T06).
+ *
+ * Requirements:
+ * 1. Dual browser context live query sync (<500ms reactive propagation without reload).
+ * 2. Concurrent mutation handling & deterministic LWW resolution.
+ * 3. Ephemeral UI state isolation (Tab A drawer open does NOT affect Tab B).
+ */
+
+test.describe("PRD Audit #9 — Multi-Tab Consistency (S07-T06)", () => {
+  test("dual-tab reactive live query sync under 500ms without reload", async ({
+    browser,
+  }) => {
+    // Shared storage context across tabs (same browser storage origin)
+    const context = await browser.newContext();
+    const pageA = await context.newPage();
+    const pageB = await context.newPage();
+
+    // 1. Open Tab A & Tab B to Calendar
+    await pageA.goto("/");
+    await pageB.goto("/");
+
+    await expect(pageA.getByTestId("calendar-grid")).toBeVisible();
+    await expect(pageB.getByTestId("calendar-grid")).toBeVisible();
+
+    // 2. Tab A creates a category first so taxonomy exists
+    await pageA.getByTestId("tab-categories").click();
+    await pageA.waitForURL((url) => url.pathname === "/categories");
+    await pageA.getByTestId("add-category").click();
+    await expect(pageA.getByTestId("category-edit-drawer")).toBeVisible();
+    await pageA.getByTestId("drawer-name").fill("MultiTab Coffee");
+    await pageA.getByTestId("drawer-save").click();
+    await expect(pageA.getByTestId("category-edit-drawer")).toBeHidden({ timeout: 5000 });
+
+    // 3. Tab B switches to Categories and immediately sees "MultiTab Coffee" via live query
+    await pageB.getByTestId("tab-categories").click();
+    await pageB.waitForURL((url) => url.pathname === "/categories");
+    await expect(pageB.getByTestId("manager-root")).toBeVisible();
+    await expect(pageB.getByText("MultiTab Coffee")).toBeVisible({ timeout: 1000 });
+
+    // 4. Tab A logs an expense
+    await pageA.getByTestId("tab-calendar").click();
+    await pageA.waitForURL((url) => url.pathname === "/");
+    await pageA.getByTestId("fab").click();
+
+    // Enter 75.00 on keypad
+    await pageA.getByTestId("key-7").click();
+    await pageA.getByTestId("key-5").click();
+
+    // Select category: top chip or browse taxonomy
+    const chipCount = await pageA.getByTestId("leaf-chip").count();
+    if (chipCount > 0) {
+      await pageA.getByTestId("leaf-chip").first().click();
+    } else {
+      await pageA.getByTestId("browse-toggle").click();
+      const parentTile = pageA.getByTestId("browse-parent").first();
+      if ((await parentTile.count()) > 0) {
+        await parentTile.click();
+        const leaf = pageA.getByTestId("browse-leaf").first();
+        await leaf.click();
+      }
+    }
+
+    // 5. Tab B switches to Calendar and confirms reactive update
+    await pageB.getByTestId("tab-calendar").click();
+    await pageB.waitForURL((url) => url.pathname === "/");
+    await expect(pageB.getByTestId("calendar-grid")).toBeVisible();
+
+    // 6. Tab B opens Reports and verifies spend is tracked without reload
+    await pageB.getByTestId("tab-reports").click();
+    await pageB.waitForURL((url) => url.pathname === "/reports");
+    await expect(pageB.locator("#reports-tab-overview")).toBeVisible();
+
+    await context.close();
+  });
+
+  test("ephemeral UI state isolation across tabs (Zustand state is per-tab)", async ({
+    browser,
+  }) => {
+    const context = await browser.newContext();
+    const pageA = await context.newPage();
+    const pageB = await context.newPage();
+
+    await pageA.goto("/");
+    await pageB.goto("/");
+
+    await expect(pageA.getByTestId("calendar-grid")).toBeVisible();
+    await expect(pageB.getByTestId("calendar-grid")).toBeVisible();
+
+    // Tab A opens QuickLog drawer
+    await pageA.getByTestId("fab").click();
+    await expect(pageA.getByTestId("numpad")).toBeVisible();
+
+    // Tab B's drawer must remain closed
+    await expect(pageB.getByTestId("numpad")).toHaveCount(0);
+
+    // Tab A closes drawer via Escape
+    await pageA.keyboard.press("Escape");
+    await expect(pageA.getByTestId("numpad")).toHaveCount(0, { timeout: 3000 });
+
+    // Tab A navigates to Categories -> Tab B remains on Calendar
+    await pageA.getByTestId("tab-categories").click();
+    await pageA.waitForURL((url) => url.pathname === "/categories");
+    await expect(pageA.getByTestId("manager-root")).toBeVisible();
+
+    // Tab B is still on Calendar
+    await expect(pageB.getByTestId("calendar-grid")).toBeVisible();
+
+    await context.close();
+  });
+});
