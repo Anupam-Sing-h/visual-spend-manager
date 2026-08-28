@@ -221,12 +221,17 @@ export function CumulativeLine({
           }}
         />
       </svg>
+      <div className="mt-2 flex items-center justify-between text-[11px] tabular text-text-secondary">
+        <span>Day 1</span>
+        <span>{capCents ? `Cap: ${formatCents(capCents, currency)}` : "No Cap"}</span>
+        <span>Day {series.length || 30}</span>
+      </div>
       {activePoint ? (
         <div
           role="status"
           aria-live="polite"
           data-testid={`${testId}-scrub-tooltip`}
-          className="pointer-events-none absolute left-1/2 top-1 -translate-x-1/2 rounded-card border border-hairline bg-card px-2 py-1 text-body tabular text-text-primary shadow-md"
+          className="pointer-events-none absolute left-1/2 top-1 -translate-x-1/2 rounded-card border border-hairline bg-card px-2.5 py-1 text-body font-medium tabular text-text-primary shadow-md"
         >
           {activePoint.isoDate} · {formatCents(activePoint.cumulativeCents, currency)}
         </div>

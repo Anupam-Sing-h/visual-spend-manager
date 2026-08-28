@@ -96,7 +96,7 @@ export function DonutChart({
         aria-label={a11ySummary}
         data-testid={testId}
         viewBox={`0 0 ${SIZE} ${SIZE}`}
-        className="mx-auto block max-w-64"
+        className="mx-auto block w-full max-w-[210px] aspect-square"
       >
       {/* Track / empty-state ring */}
       <circle
@@ -155,9 +155,17 @@ export function DonutChart({
       )}
       <text
         x={CX}
-        y={isEmpty ? CY + 2 : CY - 4}
+        y={isEmpty ? CY + 4 : CY - 2}
         textAnchor="middle"
-        className="fill-current text-currency tabular text-text-primary"
+        style={{
+          fontSize:
+            centerLabel.length > 11
+              ? "12.5px"
+              : centerLabel.length > 8
+              ? "14px"
+              : "16px",
+        }}
+        className="fill-current font-bold tabular tracking-tight text-text-primary"
         data-testid={`${testId}-center-label`}
       >
         {isEmpty ? "—" : centerLabel}
@@ -166,7 +174,8 @@ export function DonutChart({
         x={CX}
         y={CY + 14}
         textAnchor="middle"
-        className="fill-current text-body text-text-secondary"
+        style={{ fontSize: "9px" }}
+        className="fill-current uppercase font-semibold tracking-wider text-text-secondary"
         data-testid={`${testId}-center-sublabel`}
       >
         {isEmpty ? "No expenses" : (centerSublabel ?? "Total Outflow")}

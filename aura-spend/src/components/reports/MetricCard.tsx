@@ -33,15 +33,15 @@ export function MetricCard({
       data-testid={testId}
       className="min-w-0 flex-1 rounded-card border border-hairline bg-card p-card-padding"
     >
-      <h3 className="text-label uppercase text-text-secondary">{label}</h3>
+      <h3 className="text-label uppercase text-text-secondary truncate">{label}</h3>
       <p
         data-testid={testId ? `${testId}-value` : undefined}
-        className={cn("mt-1 text-currency tabular currency-sensitive text-text-primary", valueClass)}
+        className={cn("mt-1 text-[17px] sm:text-currency font-semibold tabular currency-sensitive truncate text-text-primary", valueClass)}
       >
         {value}
       </p>
       {detail !== undefined ? (
-        <div className="mt-1 text-body text-text-secondary" data-testid={testId ? `${testId}-detail` : undefined}>
+        <div className="mt-1 text-[12px] sm:text-body text-text-secondary" data-testid={testId ? `${testId}-detail` : undefined}>
           {detail}
         </div>
       ) : null}

@@ -64,13 +64,13 @@ export function VelocityBars({
           isActive ? "border-accent bg-accent/10" : "border-hairline bg-card"
         )}
       >
-        <span className="text-label uppercase text-text-secondary">{label}</span>
-        <span className="text-body tabular text-text-primary" data-testid={`${testId}-value-${id}`}>
+        <span className="text-label uppercase text-text-secondary text-center truncate max-w-full">{label}</span>
+        <span className="text-[13px] sm:text-body font-medium tabular text-text-primary text-center" data-testid={`${testId}-value-${id}`}>
           {formatCents(avgCents, currency)}/day
         </span>
         <div
           aria-hidden="true"
-          className="flex h-24 w-full items-end justify-center overflow-hidden rounded bg-hairline"
+          className="flex h-20 w-full items-end justify-center overflow-hidden rounded bg-hairline"
           data-testid={`${testId}-track-${id}`}
         >
           <div

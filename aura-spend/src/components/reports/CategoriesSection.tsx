@@ -167,7 +167,7 @@ export function CategoriesSection() {
             role="list"
             aria-label="Category legend"
             data-testid="donut-legend"
-            className="mt-stack-gap flex flex-wrap gap-2"
+            className="mt-stack-gap flex flex-wrap justify-center gap-1.5"
           >
             {ranked.map((row) => {
               const isActive = activeSegmentId === row.categoryId;
@@ -182,18 +182,21 @@ export function CategoriesSection() {
                   onClick={() =>
                     setActiveSegment(isActive ? null : row.categoryId)
                   }
-                  className={`flex min-h-11 items-center gap-1.5 rounded-full border px-3 text-body ${
+                  className={`flex min-h-8 items-center gap-1.5 rounded-full border px-2.5 py-1 text-[12px] font-medium transition-colors ${
                     isActive
-                      ? "border-accent bg-accent text-white"
-                      : "border-hairline bg-card text-text-secondary"
+                      ? "border-accent bg-accent text-white shadow-sm"
+                      : "border-hairline bg-card/60 text-text-secondary hover:text-text-primary"
                   }`}
                 >
                   <span
                     aria-hidden="true"
-                    className="h-2 w-2 rounded-full"
+                    className="h-2 w-2 rounded-full shrink-0"
                     style={{ backgroundColor: row.colorHex }}
                   />
-                  {row.name} {row.shareBp === null ? "—" : `${(row.shareBp / 100).toFixed(1)}%`}
+                  <span className="truncate max-w-[140px]">{row.name}</span>
+                  <span className="tabular opacity-90">
+                    {row.shareBp === null ? "—" : `${(row.shareBp / 100).toFixed(1)}%`}
+                  </span>
                 </button>
               );
             })}

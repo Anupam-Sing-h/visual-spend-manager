@@ -74,7 +74,7 @@ export function RankedCategoryList({
               <span className="text-body tabular text-text-secondary" data-testid={`ranked-share-${row.id}`}>
                 {row.shareBp === null ? "—" : formatBpAsPercent(row.shareBp)}
               </span>
-              <span className="w-24 text-right text-body tabular text-text-primary">
+              <span className="shrink-0 text-right text-body tabular text-text-primary">
                 {formatCents(row.cents, currency)}
               </span>
             </button>

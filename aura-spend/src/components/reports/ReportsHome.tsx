@@ -100,7 +100,7 @@ export function ReportsHome() {
   };
 
   return (
-    <div className="p-container-margin pb-32">
+    <div className="p-container-margin max-w-lg mx-auto pb-44">
       <header className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <h1 className="text-headline text-text-primary">Reports</h1>
         <div className="flex items-center justify-between gap-2 sm:justify-end">
