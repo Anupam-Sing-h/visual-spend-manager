@@ -43,24 +43,26 @@ test.describe("PRD Audit #9 — Multi-Tab Consistency (S07-T06)", () => {
     // 4. Tab A logs an expense
     await pageA.getByTestId("tab-calendar").click();
     await pageA.waitForURL((url) => url.pathname === "/");
+    await expect(pageA.getByTestId("calendar-grid")).toBeVisible();
     await pageA.getByTestId("fab").click();
+    await expect(pageA.getByTestId("sheet-content")).toBeVisible();
+    await expect(pageA.getByTestId("numpad")).toBeVisible();
 
     // Enter 75.00 on keypad
     await pageA.getByTestId("key-7").click();
     await pageA.getByTestId("key-5").click();
 
     // Select category: top chip or browse taxonomy
-    const chipCount = await pageA.getByTestId("leaf-chip").count();
-    if (chipCount > 0) {
+    try {
+      await pageA.getByTestId("leaf-chip").first().waitFor({ state: "visible", timeout: 4000 });
       await pageA.getByTestId("leaf-chip").first().click();
-    } else {
+    } catch {
       await pageA.getByTestId("browse-toggle").click();
-      const parentTile = pageA.getByTestId("browse-parent").first();
-      if ((await parentTile.count()) > 0) {
-        await parentTile.click();
-        const leaf = pageA.getByTestId("browse-leaf").first();
-        await leaf.click();
-      }
+      const enabledParent = pageA.locator('[data-testid="browse-parent"]:not([disabled])').first();
+      await enabledParent.waitFor({ state: "visible", timeout: 4000 });
+      await enabledParent.click();
+      await pageA.getByTestId("browse-leaf").first().waitFor({ state: "visible", timeout: 4000 });
+      await pageA.getByTestId("browse-leaf").first().click();
     }
 
     // 5. Tab B switches to Calendar and confirms reactive update

@@ -95,22 +95,22 @@ export function ReportsHome() {
   };
 
   return (
-    <div className="p-container-margin">
-      <header className="flex items-center justify-between gap-2">
+    <div className="p-container-margin pb-32">
+      <header className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <h1 className="text-headline text-text-primary">Reports</h1>
-        <div className="flex items-center gap-2">
+        <div className="flex items-center justify-between gap-2 sm:justify-end">
           <div className="flex items-center rounded-full border border-hairline bg-card">
             <button
               type="button"
               onClick={() => stepMonth(-1)}
               aria-label="Previous month"
-              className="flex min-h-11 min-w-11 items-center justify-center rounded-full text-text-secondary hover:text-text-primary"
+              className="flex min-h-10 min-w-10 items-center justify-center rounded-full text-text-secondary hover:text-text-primary"
             >
               <ChevronLeft size={18} strokeWidth={1.5} aria-hidden="true" />
             </button>
             <span
               data-testid="reports-month-label"
-              className="min-w-28 text-center text-body text-text-primary tabular"
+              className="min-w-24 text-center text-body text-text-primary tabular"
             >
               {activeMonth === null ? "…" : formatMonthLabel(activeMonth)}
             </span>
@@ -118,7 +118,7 @@ export function ReportsHome() {
               type="button"
               onClick={() => stepMonth(1)}
               aria-label="Next month"
-              className="flex min-h-11 min-w-11 items-center justify-center rounded-full text-text-secondary hover:text-text-primary"
+              className="flex min-h-10 min-w-10 items-center justify-center rounded-full text-text-secondary hover:text-text-primary"
             >
               <ChevronRight size={18} strokeWidth={1.5} aria-hidden="true" />
             </button>
@@ -131,9 +131,9 @@ export function ReportsHome() {
                 activeMonth || new Date().toISOString().slice(0, 7);
               openPrintReport(targetMonth);
             }}
-            className="flex min-h-11 items-center gap-1.5 rounded-full border border-hairline bg-card px-3 text-body text-accent hover:bg-hairline/40 transition-colors"
+            className="flex min-h-10 items-center gap-1.5 rounded-full border border-hairline bg-card px-3.5 text-body font-medium text-accent hover:bg-hairline/40 transition-colors"
           >
-            <Download size={16} strokeWidth={1.5} aria-hidden="true" />
+            <Download size={15} strokeWidth={1.5} aria-hidden="true" />
             Export
           </button>
         </div>
@@ -154,9 +154,10 @@ export function ReportsHome() {
             aria-selected={activeTab === tab.id}
             aria-controls={`reports-panel-${tab.id}`}
             tabIndex={activeTab === tab.id ? 0 : -1}
+            data-testid={`reports-tab-${tab.id}`}
             onClick={() => openTab(tab.id)}
             className={cn(
-              "min-h-9 flex-1 rounded-full px-3 text-body transition-colors",
+              "flex-1 rounded-full py-2 text-body font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent",
               activeTab === tab.id
                 ? "bg-accent text-white"
                 : "text-text-secondary hover:text-text-primary"
@@ -167,22 +168,40 @@ export function ReportsHome() {
         ))}
       </div>
 
-      {TABS.map((tab) =>
-        openedTabs.has(tab.id) ? (
-          <section
-            key={tab.id}
-            id={`reports-panel-${tab.id}`}
+      <div className="mt-stack-gap">
+        {openedTabs.has("overview") && (
+          <div
+            id="reports-panel-overview"
             role="tabpanel"
-            aria-labelledby={`reports-tab-${tab.id}`}
-            hidden={activeTab !== tab.id}
-            className="mt-stack-gap"
+            aria-labelledby="reports-tab-overview"
+            hidden={activeTab !== "overview"}
           >
-            {tab.id === "overview" ? <OverviewSection /> : null}
-            {tab.id === "categories" ? <CategoriesSection /> : null}
-            {tab.id === "trends" ? <TrendsSection /> : null}
-          </section>
-        ) : null
-      )}
+            <OverviewSection />
+          </div>
+        )}
+
+        {openedTabs.has("categories") && (
+          <div
+            id="reports-panel-categories"
+            role="tabpanel"
+            aria-labelledby="reports-tab-categories"
+            hidden={activeTab !== "categories"}
+          >
+            <CategoriesSection />
+          </div>
+        )}
+
+        {openedTabs.has("trends") && (
+          <div
+            id="reports-panel-trends"
+            role="tabpanel"
+            aria-labelledby="reports-tab-trends"
+            hidden={activeTab !== "trends"}
+          >
+            <TrendsSection />
+          </div>
+        )}
+      </div>
     </div>
   );
 }
