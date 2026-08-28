@@ -1,10 +1,12 @@
 "use client";
 
-import { useCallback, useMemo, useState } from "react";
-import { TrendingDown, TrendingUp } from "lucide-react";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { ChevronLeft, ChevronRight, TrendingDown, TrendingUp } from "lucide-react";
+import { motion, useReducedMotion } from "motion/react";
 import {
   useLiveBudgetForMonth,
   useLiveDailySpend,
+  useLiveDailySpendForMonths,
   useLiveSettings,
   useLiveTransactionsByMonth,
 } from "@/services/storage/live";
@@ -19,6 +21,7 @@ import {
   projectEom,
   shiftYearMonth,
 } from "@/utils/projection";
+import { addIsoDays, weekDatesFor } from "@/utils/weekDates";
 import {
   buildCumulativeSeries,
   computePeakDays,
@@ -33,6 +36,29 @@ import { cn } from "@/lib/cn";
 
 const DAY_INITIALS = ["S", "M", "T", "W", "T", "F", "S"];
 
+export function formatWeekRange(dates: string[]): string {
+  if (!dates.length) return "";
+  const start = dates[0]!;
+  const end = dates[dates.length - 1]!;
+  const [sy, sm, sd] = start.split("-").map(Number);
+  const [ey, em, ed] = end.split("-").map(Number);
+  const startMonthName = new Date(Date.UTC(sy!, sm! - 1, sd)).toLocaleString("en-US", {
+    month: "short",
+    timeZone: "UTC",
+  });
+  const endMonthName = new Date(Date.UTC(ey!, em! - 1, ed)).toLocaleString("en-US", {
+    month: "short",
+    timeZone: "UTC",
+  });
+  if (sm === em && sy === ey) {
+    return `${startMonthName} ${sd} – ${ed}, ${sy}`;
+  }
+  if (sy === ey) {
+    return `${startMonthName} ${sd} – ${endMonthName} ${ed}, ${sy}`;
+  }
+  return `${startMonthName} ${sd}, ${sy} – ${endMonthName} ${ed}, ${ey}`;
+}
+
 /**
  * Trends sub-tab — 3-card structure matching reference UI:
  * Card 1: Spending Velocity (Weekday vs Weekend)
@@ -41,6 +67,8 @@ const DAY_INITIALS = ["S", "M", "T", "W", "T", "F", "S"];
  */
 export function TrendsSection() {
   const activeMonth = useAppStore((s) => s.activeMonth);
+  const setActiveMonth = useAppStore((s) => s.setActiveMonth);
+  const reduceMotion = useReducedMotion();
   const dailySpend = useLiveDailySpend(activeMonth ?? "");
   const budget = useLiveBudgetForMonth(activeMonth ?? "");
   const settings = useLiveSettings();
@@ -55,6 +83,50 @@ export function TrendsSection() {
   const [activeBucket, setActiveBucket] = useState<VelocityBucketId | null>(null);
   const [activePeakDate, setActivePeakDate] = useState<string | null>(null);
   const [paceViewMode, setPaceViewMode] = useState<"bars" | "cumulative">("bars");
+  const [selectedWeekAnchor, setSelectedWeekAnchor] = useState<string>(() => currentIsoDate());
+
+  const weekDates = useMemo(() => weekDatesFor(selectedWeekAnchor), [selectedWeekAnchor]);
+  const weekMonths = useMemo(
+    () => Array.from(new Set(weekDates.map((d) => d.slice(0, 7)))),
+    [weekDates]
+  );
+  const weekSpend = useLiveDailySpendForMonths(weekMonths);
+
+  const handlePrevWeek = useCallback(() => {
+    setSelectedWeekAnchor((prev) => {
+      const next = addIsoDays(prev, -7);
+      const nextMonth = next.slice(0, 7);
+      if (nextMonth !== useAppStore.getState().activeMonth) {
+        useAppStore.getState().setActiveMonth(nextMonth);
+      }
+      return next;
+    });
+  }, []);
+
+  const handleNextWeek = useCallback(() => {
+    setSelectedWeekAnchor((prev) => {
+      const next = addIsoDays(prev, 7);
+      const nextMonth = next.slice(0, 7);
+      if (nextMonth !== useAppStore.getState().activeMonth) {
+        useAppStore.getState().setActiveMonth(nextMonth);
+      }
+      return next;
+    });
+  }, []);
+
+  // Synchronize week anchor when activeMonth changes from header or month navigator
+  useEffect(() => {
+    if (!activeMonth) return;
+    const currentAnchorMonth = selectedWeekAnchor.slice(0, 7);
+    if (currentAnchorMonth !== activeMonth && !weekMonths.includes(activeMonth)) {
+      const today = currentIsoDate();
+      if (today.slice(0, 7) === activeMonth) {
+        setSelectedWeekAnchor(today);
+      } else {
+        setSelectedWeekAnchor(`${activeMonth}-01`);
+      }
+    }
+  }, [activeMonth, weekMonths, selectedWeekAnchor]);
 
   const derived = useMemo(() => {
     if (!dailySpend || activeMonth === null) return null;
@@ -67,18 +139,17 @@ export function TrendsSection() {
     const buckets = computeVelocityBuckets(dailySpend, activeMonth);
     const peakDays = computePeakDays(dailySpend, 5);
 
-    // Build last 7 days points for DailyBarChart
-    const allDays = Object.keys(dailySpend).sort();
-    const recent7Days = allDays.slice(-7);
-    const sevenDayPoints: DailyBarPoint[] = recent7Days.map((iso) => {
+    // Build 7-day points for the selected week (reactive to weekSpend)
+    const sevenDayPoints: DailyBarPoint[] = weekDates.map((iso) => {
       const [y, m, d] = iso.split("-").map(Number);
       const dateObj = new Date(Date.UTC(y!, m! - 1, d));
       const dayInitial = DAY_INITIALS[dateObj.getUTCDay()] ?? "D";
+      const cents = weekSpend ? (weekSpend[iso] ?? 0) : (dailySpend?.[iso] ?? 0);
       return {
         dayLabel: dayInitial,
         dateLabel: `${m}/${d}`,
         isoDate: iso,
-        cents: dailySpend[iso] ?? 0,
+        cents,
       };
     });
     const avg7DayCents =
@@ -90,7 +161,7 @@ export function TrendsSection() {
         : 0;
 
     return { series, cap, projected, buckets, peakDays, sevenDayPoints, avg7DayCents };
-  }, [dailySpend, activeMonth, budget]);
+  }, [dailySpend, activeMonth, budget, weekDates, weekSpend]);
 
   // Month over Month category velocity
   const momCategories = useMemo(() => {
@@ -231,35 +302,124 @@ export function TrendsSection() {
         data-testid="trends-cumulative-card"
         className="rounded-card border border-hairline bg-card p-card-padding max-w-full overflow-hidden"
       >
-        <div className="flex items-start justify-between">
-          <div>
+        <div className="flex items-start justify-between gap-3">
+          <div className="min-w-0 flex-1">
             <h3 className="text-title text-text-primary">Daily Pace</h3>
-            <p className="text-body text-text-secondary">
-              {paceViewMode === "bars" ? "Last 7 days" : "Cumulative spend vs budget ceiling"}
+            <p className="text-body text-text-secondary min-h-[20px]">
+              {paceViewMode === "bars" ? "Weekly activity & daily averages" : "Cumulative spend vs budget ceiling"}
             </p>
           </div>
-          <div className="flex rounded-full border border-hairline bg-canvas/80 p-0.5 text-[11px] font-medium">
+          <div
+            role="tablist"
+            aria-label="Daily pace view"
+            className="relative flex shrink-0 items-center overflow-hidden rounded-full border border-hairline bg-card p-1 text-label font-medium shadow-sm"
+          >
             <button
               type="button"
+              role="tab"
+              aria-selected={paceViewMode === "bars"}
               onClick={() => setPaceViewMode("bars")}
+              data-testid="pace-mode-7days"
               className={cn(
-                "rounded-full px-2.5 py-1 transition-colors",
-                paceViewMode === "bars" ? "bg-card text-text-primary shadow-sm" : "text-text-secondary"
+                "relative z-10 flex h-7 min-w-[62px] shrink-0 items-center justify-center rounded-full px-2.5 text-center text-[12px] font-medium whitespace-nowrap transition-colors focus-visible:outline-2 focus-visible:outline-accent",
+                paceViewMode === "bars"
+                  ? "text-white font-semibold"
+                  : "text-text-secondary hover:text-text-primary"
               )}
             >
-              7 Days
+              {paceViewMode === "bars" && (
+                <motion.span
+                  layoutId="pace-mode-segment-pill"
+                  className="absolute inset-0 rounded-full bg-accent shadow-sm"
+                  transition={
+                    reduceMotion
+                      ? { duration: 0 }
+                      : { type: "spring", stiffness: 350, damping: 28 }
+                  }
+                />
+              )}
+              <span className="relative z-10">7 Days</span>
             </button>
             <button
               type="button"
+              role="tab"
+              aria-selected={paceViewMode === "cumulative"}
               onClick={() => setPaceViewMode("cumulative")}
+              data-testid="pace-mode-month"
               className={cn(
-                "rounded-full px-2.5 py-1 transition-colors",
-                paceViewMode === "cumulative" ? "bg-card text-text-primary shadow-sm" : "text-text-secondary"
+                "relative z-10 flex h-7 min-w-[62px] shrink-0 items-center justify-center rounded-full px-2.5 text-center text-[12px] font-medium whitespace-nowrap transition-colors focus-visible:outline-2 focus-visible:outline-accent",
+                paceViewMode === "cumulative"
+                  ? "text-white font-semibold"
+                  : "text-text-secondary hover:text-text-primary"
               )}
             >
-              Month
+              {paceViewMode === "cumulative" && (
+                <motion.span
+                  layoutId="pace-mode-segment-pill"
+                  className="absolute inset-0 rounded-full bg-accent shadow-sm"
+                  transition={
+                    reduceMotion
+                      ? { duration: 0 }
+                      : { type: "spring", stiffness: 350, damping: 28 }
+                  }
+                />
+              )}
+              <span className="relative z-10">Month</span>
             </button>
           </div>
+        </div>
+
+        {/* Date Navigator Strip (Week switcher or Month switcher) */}
+        <div className="mt-3 flex items-center justify-between rounded-lg border border-hairline bg-card/60 px-2 py-1 text-body">
+          {paceViewMode === "bars" ? (
+            <>
+              <button
+                type="button"
+                onClick={handlePrevWeek}
+                aria-label="Previous week"
+                data-testid="pace-prev-week"
+                className="flex h-7 w-7 items-center justify-center rounded-full text-text-secondary hover:bg-card hover:text-text-primary active:scale-95 transition-all"
+              >
+                <ChevronLeft size={16} />
+              </button>
+              <span className="font-medium text-text-primary text-[12px] sm:text-[13px] select-none">
+                {formatWeekRange(weekDates)}
+              </span>
+              <button
+                type="button"
+                onClick={handleNextWeek}
+                aria-label="Next week"
+                data-testid="pace-next-week"
+                className="flex h-7 w-7 items-center justify-center rounded-full text-text-secondary hover:bg-card hover:text-text-primary active:scale-95 transition-all"
+              >
+                <ChevronRight size={16} />
+              </button>
+            </>
+          ) : (
+            <>
+              <button
+                type="button"
+                onClick={() => activeMonth && setActiveMonth(shiftYearMonth(activeMonth, -1))}
+                aria-label="Previous month"
+                data-testid="pace-prev-month"
+                className="flex h-7 w-7 items-center justify-center rounded-full text-text-secondary hover:bg-card hover:text-text-primary active:scale-95 transition-all"
+              >
+                <ChevronLeft size={16} />
+              </button>
+              <span className="font-medium text-text-primary text-[12px] sm:text-[13px] select-none">
+                {activeMonth ? formatMonthLabel(activeMonth) : ""}
+              </span>
+              <button
+                type="button"
+                onClick={() => activeMonth && setActiveMonth(shiftYearMonth(activeMonth, 1))}
+                aria-label="Next month"
+                data-testid="pace-next-month"
+                className="flex h-7 w-7 items-center justify-center rounded-full text-text-secondary hover:bg-card hover:text-text-primary active:scale-95 transition-all"
+              >
+                <ChevronRight size={16} />
+              </button>
+            </>
+          )}
         </div>
 
         <div className="mt-stack-gap">

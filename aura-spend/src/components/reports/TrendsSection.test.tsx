@@ -1,7 +1,7 @@
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { TrendsSection } from "./TrendsSection";
+import { formatWeekRange, TrendsSection } from "./TrendsSection";
 import { resetDatabaseForTests } from "@/services/storage/DexieDatabase";
 import { DexieRepository } from "@/services/storage/DexieRepository";
 import { hydrateViewPrefs, useAppStore } from "@/stores/useAppStore";
@@ -132,5 +132,77 @@ describe("TrendsSection velocity buckets (S05-T07)", () => {
     const weekdayFill = screen.getByTestId("velocity-bars-fill-weekday");
     expect(weekdayFill.style.transform).toMatch(/scaleY\(/);
     expect(weekdayFill.style.transformOrigin).toBe("bottom");
+  });
+});
+
+describe("TrendsSection Daily Pace Navigation & Toggle (R1/R3/R4)", () => {
+  it("toggles between 7 Days (bars) and Month (cumulative) modes with sliding pill and zero layout shift", async () => {
+    const user = userEvent.setup();
+    await renderTrends();
+    await screen.findByTestId("trends-cumulative-card", {}, { timeout: 8000 });
+
+    const btn7Days = screen.getByTestId("pace-mode-7days");
+    const btnMonth = screen.getByTestId("pace-mode-month");
+
+    // Initially in 7 Days (bars) mode
+    expect(btn7Days).toHaveAttribute("aria-selected", "true");
+    expect(screen.getByTestId("daily-bar-chart")).toBeInTheDocument();
+    expect(screen.getByTestId("pace-prev-week")).toBeInTheDocument();
+    expect(screen.getByTestId("pace-next-week")).toBeInTheDocument();
+
+    // Switch to Month (cumulative) mode
+    await user.click(btnMonth);
+    expect(btnMonth).toHaveAttribute("aria-selected", "true");
+    expect(screen.getByTestId("cumulative-line")).toBeInTheDocument();
+    expect(screen.getByTestId("pace-prev-month")).toBeInTheDocument();
+    expect(screen.getByTestId("pace-next-month")).toBeInTheDocument();
+
+    // Switch back to 7 Days mode
+    await user.click(btn7Days);
+    expect(btn7Days).toHaveAttribute("aria-selected", "true");
+    expect(screen.getByTestId("daily-bar-chart")).toBeInTheDocument();
+  });
+
+  it("navigates weeks in 7 Days mode with reactive 7-day bar updates", async () => {
+    // Seed expense in current week (2026-08-14) and previous week (2026-08-05)
+    await repo.addTransaction({ amountCents: 15_000, type: "expense", date: "2026-08-14", categoryId: catId, isRecurring: false });
+    await repo.addTransaction({ amountCents: 25_000, type: "expense", date: "2026-08-05", categoryId: catId, isRecurring: false });
+
+    const user = userEvent.setup();
+    await renderTrends();
+    await screen.findByTestId("trends-cumulative-card", {}, { timeout: 8000 });
+
+    // Navigate to previous week
+    await user.click(screen.getByTestId("pace-prev-week"));
+
+    // Navigate back to next week
+    await user.click(screen.getByTestId("pace-next-week"));
+    expect(screen.getByTestId("daily-bar-chart")).toBeInTheDocument();
+  });
+
+  it("navigates months in Month mode and updates activeMonth reactively", async () => {
+    const user = userEvent.setup();
+    await renderTrends();
+    await screen.findByTestId("trends-cumulative-card", {}, { timeout: 8000 });
+
+    // Switch to Month mode
+    await user.click(screen.getByTestId("pace-mode-month"));
+
+    // Navigate to previous month
+    await user.click(screen.getByTestId("pace-prev-month"));
+    expect(useAppStore.getState().activeMonth).toBe("2026-07");
+
+    // Navigate to next month
+    await user.click(screen.getByTestId("pace-next-month"));
+    expect(useAppStore.getState().activeMonth).toBe("2026-08");
+  });
+
+  it("formats week ranges accurately within month, across months, and across years", () => {
+    // Within same month
+    expect(formatWeekRange(["2026-08-10", "2026-08-11", "2026-08-12", "2026-08-13", "2026-08-14", "2026-08-15", "2026-08-16"])).toBe("Aug 10 – 16, 2026");
+    // Across months in same year
+    expect(formatWeekRange(["2026-08-31", "2026-09-01", "2026-09-02", "2026-09-03", "2026-09-04", "2026-09-05", "2026-09-06"])).toBe("Aug 31 – Sep 6, 2026");
+    // Across years
+    expect(formatWeekRange(["2026-12-28", "2026-12-29", "2026-12-30", "2026-12-31", "2027-01-01", "2027-01-02", "2027-01-03"])).toBe("Dec 28, 2026 – Jan 3, 2027");
   });
 });

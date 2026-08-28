@@ -144,14 +144,17 @@ export function LinearTreeGraph({
 
       <div
         data-testid="tree-canvas"
+        data-no-swipe="true"
         role="tree"
         aria-label="Category tree"
-        className="relative overflow-hidden rounded-card border border-hairline bg-card"
+        className="relative overflow-hidden rounded-card border border-hairline bg-card select-none touch-none"
         style={{ height: 380 }}
         onPointerDown={onPointerDown}
         onPointerMove={onPointerMove}
         onPointerUp={endDrag}
         onPointerLeave={endDrag}
+        onTouchStart={(e) => e.stopPropagation()}
+        onTouchEnd={(e) => e.stopPropagation()}
       >
         <div
           ref={panRef}

@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo } from "react";
+import { useCallback, useMemo, useRef, useState } from "react";
 import { formatCents, type SupportedCurrency } from "@/utils/money";
 import { ChartA11ySummary, ChartDataTable } from "./ChartA11y";
 
@@ -32,6 +32,10 @@ export function DailyBarChart({
   testId = "daily-bar-chart",
   ariaLabel = "Daily spending for the last 7 days",
 }: DailyBarChartProps) {
+  const [activeIdx, setActiveIdx] = useState<number | null>(null);
+  const containerRef = useRef<HTMLDivElement>(null);
+  const isDraggingRef = useRef(false);
+
   const maxCents = useMemo(() => {
     const highest = Math.max(...points.map((p) => p.cents), avgCents, 100);
     return Math.ceil(highest * 1.15); // 15% headroom
@@ -42,19 +46,80 @@ export function DailyBarChart({
   const n = points.length;
   const gap = n > 1 ? (WIDTH - n * BAR_WIDTH) / (n + 1) : 0;
 
+  const getIndexFromClientX = useCallback(
+    (clientX: number): number | null => {
+      const rect = containerRef.current?.getBoundingClientRect();
+      if (!rect || rect.width === 0 || n === 0) return null;
+      const relX = clientX - rect.left;
+      const svgX = (relX / rect.width) * WIDTH;
+      let closestIdx = 0;
+      let closestDist = Infinity;
+      points.forEach((_, idx) => {
+        const barCenterX = gap + idx * (BAR_WIDTH + gap) + BAR_WIDTH / 2;
+        const dist = Math.abs(svgX - barCenterX);
+        if (dist < closestDist) {
+          closestDist = dist;
+          closestIdx = idx;
+        }
+      });
+      return closestIdx;
+    },
+    [points, gap, n]
+  );
+
+  const onPointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
+    e.stopPropagation();
+    isDraggingRef.current = true;
+    (e.currentTarget as Element).setPointerCapture?.(e.pointerId);
+    const idx = getIndexFromClientX(e.clientX);
+    if (idx !== null) setActiveIdx(idx);
+  };
+
+  const onPointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (!isDraggingRef.current) return;
+    e.stopPropagation();
+    const idx = getIndexFromClientX(e.clientX);
+    if (idx !== null) setActiveIdx(idx);
+  };
+
+  const onPointerUp = (e: React.PointerEvent<HTMLDivElement>) => {
+    e.stopPropagation();
+    isDraggingRef.current = false;
+    (e.currentTarget as Element).releasePointerCapture?.(e.pointerId);
+  };
+
+  const onPointerCancel = () => {
+    isDraggingRef.current = false;
+  };
+
   const a11ySummary = `${ariaLabel}. Average daily spend is ${formatCents(
     avgCents,
     currency
   )}/day.`;
 
+  const activePoint = activeIdx !== null ? points[activeIdx] ?? null : null;
+
   return (
-    <div className="relative w-full max-w-full overflow-hidden" data-testid={testId}>
+    <div
+      ref={containerRef}
+      className="relative w-full max-w-full overflow-hidden select-none touch-none"
+      data-testid={testId}
+      data-no-swipe="true"
+      style={{ touchAction: "none", userSelect: "none", WebkitUserSelect: "none" }}
+      onPointerDown={onPointerDown}
+      onPointerMove={onPointerMove}
+      onPointerUp={onPointerUp}
+      onPointerCancel={onPointerCancel}
+      onTouchStart={(e) => e.stopPropagation()}
+      onTouchMove={(e) => e.stopPropagation()}
+      onTouchEnd={(e) => e.stopPropagation()}
+    >
       <svg
         role="img"
         aria-label={a11ySummary}
         viewBox={`0 0 ${WIDTH} ${HEIGHT}`}
-        className="mx-auto block w-full text-text-secondary"
-        style={{ overflow: "visible" }}
+        className="mx-auto block w-full text-text-secondary cursor-pointer"
+        style={{ overflow: "visible", touchAction: "none" }}
       >
         {/* Average dashed guideline */}
         {avgCents > 0 && avgY > 0 && avgY < CHART_HEIGHT && (
@@ -86,9 +151,23 @@ export function DailyBarChart({
           const barH = Math.max(3, (point.cents / maxCents) * CHART_HEIGHT);
           const y = CHART_HEIGHT - barH;
           const isAboveAvg = point.cents >= avgCents && avgCents > 0;
+          const isSelected = activeIdx === index;
 
           return (
-            <g key={point.isoDate} data-testid={`${testId}-bar-${index}`}>
+            <g
+              key={point.isoDate}
+              data-testid={`${testId}-bar-${index}`}
+              onClick={() => setActiveIdx((prev) => (prev === index ? null : index))}
+              className="cursor-pointer"
+            >
+              {/* Invisible touch-expansion hit area */}
+              <rect
+                x={x - 4}
+                y={0}
+                width={BAR_WIDTH + 8}
+                height={HEIGHT}
+                fill="transparent"
+              />
               <rect
                 x={x}
                 y={y}
@@ -96,16 +175,22 @@ export function DailyBarChart({
                 height={barH}
                 rx={4}
                 className={
-                  isAboveAvg
-                    ? "fill-accent transition-colors"
-                    : "fill-accent/35 transition-colors"
+                  isSelected
+                    ? "fill-accent stroke-white stroke-2"
+                    : isAboveAvg
+                    ? "fill-accent transition-colors hover:brightness-110"
+                    : "fill-accent/35 transition-colors hover:fill-accent/55"
                 }
               />
               <text
                 x={x + BAR_WIDTH / 2}
                 y={HEIGHT - 6}
                 textAnchor="middle"
-                className="fill-text-secondary text-[11px] font-medium"
+                className={
+                  isSelected
+                    ? "fill-text-primary text-[11px] font-bold"
+                    : "fill-text-secondary text-[11px] font-medium"
+                }
               >
                 {point.dayLabel}
               </text>
@@ -113,6 +198,17 @@ export function DailyBarChart({
           );
         })}
       </svg>
+
+      {activePoint ? (
+        <div
+          role="status"
+          aria-live="polite"
+          data-testid={`${testId}-bar-tooltip`}
+          className="pointer-events-none absolute left-1/2 top-1 -translate-x-1/2 rounded-card border border-hairline bg-card px-2.5 py-1 text-body font-medium tabular text-text-primary shadow-md"
+        >
+          {activePoint.isoDate} · {formatCents(activePoint.cents, currency)}
+        </div>
+      ) : null}
 
       <ChartA11ySummary summary={a11ySummary} testId={`${testId}-a11y-summary`} />
       <ChartDataTable

@@ -3,6 +3,7 @@
 import { useState, useEffect, useRef } from "react";
 import dynamic from "next/dynamic";
 import { ChevronLeft, ChevronRight, Download } from "lucide-react";
+import { motion, useReducedMotion } from "motion/react";
 import { useAppStore, hydrateViewPrefs, type ReportsTab } from "@/stores/useAppStore";
 import { shiftYearMonth } from "@/utils/projection";
 import { openPrintReport } from "@/services/export/printReport";
@@ -64,6 +65,8 @@ export function ReportsHome() {
   const activeTab = useAppStore((s) => s.reportsTab);
   const setReportsTab = useAppStore((s) => s.setReportsTab);
 
+  const reduceMotion = useReducedMotion();
+
   // Lazy section mounting: a section renders on FIRST activation, then stays
   // alive for the rest of the session (mount-once, keep-alive switching).
   const [openedTabs, setOpenedTabs] = useState<ReadonlySet<ReportsTab>>(() => {
@@ -74,6 +77,17 @@ export function ReportsHome() {
   const touchStartRef = useRef<{ x: number; y: number } | null>(null);
 
   const onTouchStart = (e: React.TouchEvent) => {
+    const target = e.target as HTMLElement | null;
+    if (
+      target?.closest('[data-no-swipe="true"]') ||
+      target?.closest("svg") ||
+      target?.closest("canvas") ||
+      target?.closest("button") ||
+      target?.closest("input")
+    ) {
+      touchStartRef.current = null;
+      return;
+    }
     if (e.touches.length !== 1) return;
     touchStartRef.current = {
       x: e.touches[0]!.clientX,
@@ -83,6 +97,15 @@ export function ReportsHome() {
 
   const onTouchEnd = (e: React.TouchEvent) => {
     if (!touchStartRef.current || e.changedTouches.length !== 1) return;
+    const target = e.target as HTMLElement | null;
+    if (
+      target?.closest('[data-no-swipe="true"]') ||
+      target?.closest("svg") ||
+      target?.closest("canvas")
+    ) {
+      touchStartRef.current = null;
+      return;
+    }
     const deltaX = e.changedTouches[0]!.clientX - touchStartRef.current.x;
     const deltaY = e.changedTouches[0]!.clientY - touchStartRef.current.y;
     touchStartRef.current = null;
@@ -142,6 +165,9 @@ export function ReportsHome() {
       className="p-container-margin max-w-lg mx-auto pb-44"
       onTouchStart={onTouchStart}
       onTouchEnd={onTouchEnd}
+      onTouchCancel={() => {
+        touchStartRef.current = null;
+      }}
     >
       <header className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <h1 className="text-headline text-text-primary">Reports</h1>
@@ -190,29 +216,43 @@ export function ReportsHome() {
         role="tablist"
         aria-label="Report sections"
         onKeyDown={onTablistKeyDown}
-        className="mt-stack-gap flex rounded-full border border-hairline bg-card p-1 shadow-sm"
+        className="relative mt-stack-gap flex overflow-hidden rounded-full border border-hairline bg-card p-1 shadow-sm"
       >
-        {TABS.map((tab) => (
-          <button
-            key={tab.id}
-            id={`reports-tab-${tab.id}`}
-            type="button"
-            role="tab"
-            aria-selected={activeTab === tab.id}
-            aria-controls={`reports-panel-${tab.id}`}
-            tabIndex={activeTab === tab.id ? 0 : -1}
-            data-testid={`reports-tab-${tab.id}`}
-            onClick={() => openTab(tab.id)}
-            className={cn(
-              "flex-1 rounded-full py-2 text-body font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent",
-              activeTab === tab.id
-                ? "bg-accent text-white shadow-sm"
-                : "text-text-secondary hover:text-text-primary"
-            )}
-          >
-            {tab.label}
-          </button>
-        ))}
+        {TABS.map((tab) => {
+          const active = activeTab === tab.id;
+          return (
+            <button
+              key={tab.id}
+              id={`reports-tab-${tab.id}`}
+              type="button"
+              role="tab"
+              aria-selected={active}
+              aria-controls={`reports-panel-${tab.id}`}
+              tabIndex={active ? 0 : -1}
+              data-testid={`reports-tab-${tab.id}`}
+              onClick={() => openTab(tab.id)}
+              className={cn(
+                "relative z-10 flex-1 rounded-full py-2 text-body font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent",
+                active
+                  ? "text-white font-semibold"
+                  : "text-text-secondary hover:text-text-primary"
+              )}
+            >
+              {active && (
+                <motion.span
+                  layoutId="reports-active-tab-pill"
+                  className="absolute inset-0 rounded-full bg-accent shadow-sm"
+                  transition={
+                    reduceMotion
+                      ? { duration: 0 }
+                      : { type: "spring", stiffness: 350, damping: 28 }
+                  }
+                />
+              )}
+              <span className="relative z-10">{tab.label}</span>
+            </button>
+          );
+        })}
       </div>
 
       <div className="mt-stack-gap">

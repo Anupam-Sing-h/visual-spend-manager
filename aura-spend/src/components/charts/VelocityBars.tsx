@@ -35,7 +35,7 @@ export function VelocityBars({
   const weekdayScale = weekdayAvgCents / maxAvg;
   const weekendScale = weekendAvgCents / maxAvg;
 
-  const Bar = ({
+    const Bar = ({
     id,
     label,
     avgCents,
@@ -57,24 +57,24 @@ export function VelocityBars({
         data-active={isActive ? "true" : "false"}
         onClick={() => onSelect(isActive ? null : id)}
         className={cn(
-          "flex flex-1 flex-col items-center gap-2 rounded-card border p-3 transition-all",
+          "flex flex-1 min-w-0 flex-col items-center gap-1 sm:gap-2 rounded-card border p-2 sm:p-3 transition-all overflow-hidden select-none touch-none",
           isActive
             ? "border-accent bg-accent/10 ring-1 ring-accent"
             : "border-hairline bg-card/60 hover:bg-card"
         )}
       >
-        <span className="text-label uppercase tracking-wider text-text-secondary text-center truncate max-w-full">
+        <span className="text-[10px] min-[360px]:text-[11px] sm:text-label font-medium uppercase tracking-tight min-[360px]:tracking-wider text-text-secondary text-center leading-tight min-h-[26px] flex items-center justify-center">
           {label}
         </span>
         <span
-          className="text-[15px] font-semibold tabular text-text-primary text-center"
+          className="text-[12px] min-[360px]:text-[13px] sm:text-title font-semibold tabular text-text-primary text-center leading-tight"
           data-testid={`${testId}-value-${id}`}
         >
           {formatCents(avgCents, currency)}/day
         </span>
         <div
           aria-hidden="true"
-          className="flex h-20 w-full items-end justify-center overflow-hidden rounded-lg bg-hairline/60"
+          className="flex h-16 sm:h-20 w-full items-end justify-center overflow-hidden rounded-lg bg-hairline/60"
           data-testid={`${testId}-track-${id}`}
         >
           <div
@@ -99,9 +99,10 @@ export function VelocityBars({
     <>
       <div
         data-testid={testId}
+        data-no-swipe="true"
         role="group"
         aria-label={summary}
-        className="flex gap-stack-gap"
+        className="flex gap-2 sm:gap-stack-gap select-none touch-none"
       >
         <Bar
           id="weekday"
