@@ -20,7 +20,7 @@ import {
 import { useRepository } from "@/components/providers/StorageProvider";
 import { useAppStore } from "@/stores/useAppStore";
 import { useHapticFeedback } from "@/hooks/useHapticFeedback";
-import { parseAmountToCents } from "@/utils/money";
+import { formatCents, parseAmountToCents, type SupportedCurrency } from "@/utils/money";
 import { cn } from "@/lib/cn";
 
 function currentIsoDate(): string {
@@ -254,32 +254,41 @@ export function QuickLogDrawer() {
         )}
 
         {/* Explicit Save Button when details are open or a category is chosen */}
-        {(detailsOpen || selectedCategoryId !== null) && (
-          <div className="w-full">
-            <button
-              type="button"
-              data-testid="quick-log-save-button"
-              onClick={() => {
-                const targetCat = selectedCategoryId || (chips && chips.length > 0 ? chips[0].id : null);
-                if (targetCat) {
-                  void saveWithCategory(targetCat);
-                } else {
-                  haptics.error();
+        {(detailsOpen || selectedCategoryId !== null) && (() => {
+          const displayCents = parseAmountToCents(display);
+          const formattedSaveAmount =
+            displayCents !== null && displayCents > 0
+              ? formatCents(displayCents, (settings?.currencyCode ?? "USD") as SupportedCurrency)
+              : null;
+          return (
+            <div className="w-full">
+              <button
+                type="button"
+                data-testid="quick-log-save-button"
+                onClick={() => {
+                  const targetCat = selectedCategoryId || (chips && chips.length > 0 ? chips[0].id : null);
+                  if (targetCat) {
+                    void saveWithCategory(targetCat);
+                  } else {
+                    haptics.error();
+                  }
+                }}
+                disabled={
+                  displayCents === null ||
+                  displayCents <= 0 ||
+                  detailsInvalid
                 }
-              }}
-              disabled={
-                parseAmountToCents(display) === null ||
-                (parseAmountToCents(display) ?? 0) <= 0 ||
-                detailsInvalid
-              }
-              className="flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-accent px-4 text-body font-semibold text-white shadow-md transition-all active:scale-[0.98] disabled:opacity-40"
-            >
-              Save Expense {display !== "0" && `(${symbol}${display})`}
-            </button>
-          </div>
-        )}
+                className="flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-accent px-4 text-body font-semibold text-white shadow-md transition-all active:scale-[0.98] disabled:opacity-40"
+              >
+                Save Expense {formattedSaveAmount ? `(${formattedSaveAmount})` : ""}
+              </button>
+            </div>
+          );
+        })()}
 
-        <NumpadKeypad display={display} onDisplayChange={setDisplay} />
+        <div className="pb-8">
+          <NumpadKeypad display={display} onDisplayChange={setDisplay} />
+        </div>
       </div>
     </SheetShell>
   );

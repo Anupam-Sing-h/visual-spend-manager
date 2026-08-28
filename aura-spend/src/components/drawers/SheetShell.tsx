@@ -63,7 +63,9 @@ export function SheetShell({
             className="mx-auto mt-2 h-1 w-9 shrink-0 rounded-full bg-hairline"
           />
 
-          {children}
+          <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain">
+            {children}
+          </div>
         </Drawer.Content>
       </Drawer.Portal>
     </Drawer.Root>

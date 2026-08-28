@@ -129,7 +129,7 @@ export function TransactionEditSheet() {
       }}
       title="Edit transaction"
     >
-      <div className="flex flex-col gap-stack-gap overflow-y-auto px-container-margin pb-4 pt-2">
+      <div className="flex flex-col gap-stack-gap px-container-margin pb-10 pt-2">
         {transaction === null ? (
           <p className="py-6 text-center text-body text-text-secondary">
             This transaction no longer exists.
