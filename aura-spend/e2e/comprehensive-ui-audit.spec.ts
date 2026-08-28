@@ -20,7 +20,7 @@ test("Comprehensive UI & User Flow Audit with Full Reports Visual Validation", a
 
   // Helper to add category
   const addCategory = async (name: string, cap: string) => {
-    const isFirst = await page.getByTestId("empty-create-category-btn").isVisible();
+    const isFirst = await page.getByTestId("empty-create-category-btn").isVisible().catch(() => false);
     if (isFirst) {
       await page.getByTestId("empty-create-category-btn").click();
     } else {
@@ -29,6 +29,7 @@ test("Comprehensive UI & User Flow Audit with Full Reports Visual Validation", a
     await page.waitForSelector('[data-testid="category-edit-drawer"]', { state: "visible" });
     await page.getByTestId("drawer-name").fill(name);
     await page.getByTestId("drawer-cap").fill(cap);
+    await page.waitForTimeout(300);
     await page.getByTestId("drawer-save").click();
     await page.waitForSelector('[data-testid="category-edit-drawer"]', { state: "hidden" });
     await page.waitForTimeout(300);

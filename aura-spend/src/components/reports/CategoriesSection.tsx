@@ -143,11 +143,11 @@ export function CategoriesSection() {
     drilledItem !== null && drilledItem.children.length > 0;
 
   return (
-    <div data-testid="categories-section" className="flex flex-col gap-stack-gap">
+    <div data-testid="categories-section" className="flex flex-col gap-stack-gap max-w-full overflow-hidden">
       <section
         aria-label="Spending distribution"
         data-testid="categories-donut-card"
-        className="rounded-card border border-hairline bg-card p-card-padding"
+        className="rounded-card border border-hairline bg-card p-card-padding max-w-full overflow-hidden"
       >
         <DonutChart
           segments={segments}

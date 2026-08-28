@@ -3,7 +3,7 @@
 import { useState, useEffect } from "react";
 import dynamic from "next/dynamic";
 import { ChevronLeft, ChevronRight, Download } from "lucide-react";
-import { useAppStore, type ReportsTab } from "@/stores/useAppStore";
+import { useAppStore, hydrateViewPrefs, type ReportsTab } from "@/stores/useAppStore";
 import { shiftYearMonth } from "@/utils/projection";
 import { openPrintReport } from "@/services/export/printReport";
 import { cn } from "@/lib/cn";
@@ -69,6 +69,14 @@ export function ReportsHome() {
   const [openedTabs, setOpenedTabs] = useState<ReadonlySet<ReportsTab>>(() => {
     return new Set<ReportsTab>([useAppStore.getState().reportsTab]);
   });
+
+  // Ensure activeMonth is hydrated on direct navigation/refresh
+  useEffect(() => {
+    if (!activeMonth) {
+      const now = new Date().toISOString().slice(0, 10);
+      hydrateViewPrefs(now);
+    }
+  }, [activeMonth]);
 
   // Ensure openedTabs updates whenever activeTab changes (e.g. "See All ->" click)
   useEffect(() => {

@@ -23,7 +23,25 @@ export function ChartA11ySummary({
   testId?: string;
 }) {
   return (
-    <p className="sr-only" role="note" data-testid={testId}>
+    <p
+      className="sr-only"
+      role="note"
+      data-testid={testId}
+      style={{
+        position: "absolute",
+        top: 0,
+        left: 0,
+        width: "1px",
+        height: "1px",
+        padding: 0,
+        margin: "-1px",
+        overflow: "hidden",
+        clip: "rect(0, 0, 0, 0)",
+        clipPath: "inset(50%)",
+        whiteSpace: "nowrap",
+        border: 0,
+      }}
+    >
       {summary}
     </p>
   );
@@ -46,12 +64,15 @@ export function ChartDataTable({
       data-testid={testId}
       style={{
         position: "absolute",
+        top: 0,
+        left: 0,
         width: "1px",
         height: "1px",
         padding: 0,
         margin: "-1px",
         overflow: "hidden",
         clip: "rect(0, 0, 0, 0)",
+        clipPath: "inset(50%)",
         whiteSpace: "nowrap",
         border: 0,
       }}

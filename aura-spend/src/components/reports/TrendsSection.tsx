@@ -94,11 +94,11 @@ export function TrendsSection() {
   const { series, cap, projected, buckets, peakDays } = derived;
 
   return (
-    <div data-testid="trends-section" className="flex flex-col gap-stack-gap">
+    <div data-testid="trends-section" className="flex flex-col gap-stack-gap max-w-full overflow-hidden">
       <section
         aria-label="Daily pace"
         data-testid="trends-cumulative-card"
-        className="rounded-card border border-hairline bg-card p-card-padding"
+        className="rounded-card border border-hairline bg-card p-card-padding max-w-full overflow-hidden"
       >
         <h3 className="text-title text-text-primary">Daily Pace</h3>
         <p className="text-body text-text-secondary">
@@ -120,7 +120,7 @@ export function TrendsSection() {
       <section
         aria-label="Spending velocity"
         data-testid="trends-velocity-card"
-        className="rounded-card border border-hairline bg-card p-card-padding"
+        className="rounded-card border border-hairline bg-card p-card-padding max-w-full overflow-hidden"
       >
         <h3 className="text-title text-text-primary">Weekday vs Weekend</h3>
         <div className="mt-stack-gap">

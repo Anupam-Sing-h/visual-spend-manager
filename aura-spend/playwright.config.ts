@@ -1,6 +1,6 @@
 import { defineConfig, devices } from "@playwright/test";
 
-const PORT = 3000;
+const PORT = 3005;
 const baseURL = `http://localhost:${PORT}`;
 
 export default defineConfig({
@@ -20,9 +20,9 @@ export default defineConfig({
     },
   ],
   webServer: {
-    command: "npm run serve",
-    url: baseURL,
+    command: "npx serve out -l 3005",
+    port: 3005,
     reuseExistingServer: !process.env.CI,
-    timeout: 60_000,
+    timeout: 120_000,
   },
 });
