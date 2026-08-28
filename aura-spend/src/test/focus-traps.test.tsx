@@ -63,8 +63,8 @@ describe("Focus Trap & Modal A11y Discipline (S07-T07 · Audit #11)", () => {
       renderWithProviders(
         <WipeAllConfirmModal
           isOpen={true}
+          onSuccess={vi.fn()}
           onClose={vi.fn()}
-          onConfirmWipe={vi.fn()}
         />
       );
 
@@ -82,7 +82,7 @@ describe("Focus Trap & Modal A11y Discipline (S07-T07 · Audit #11)", () => {
         <CurrencySelectSheet
           isOpen={true}
           currentCurrency="USD"
-          onSelectCurrency={vi.fn()}
+          onSelect={vi.fn()}
           onClose={vi.fn()}
         />
       );

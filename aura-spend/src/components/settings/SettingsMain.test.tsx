@@ -3,9 +3,20 @@ import { render, screen, fireEvent, waitFor } from "@testing-library/react";
 import SettingsPage from "@/app/(shell)/settings/page";
 import { ThemeProvider } from "@/components/providers/ThemeProvider";
 import { StorageProvider } from "@/components/providers/StorageProvider";
+import { PWAProvider } from "@/components/providers/PWAProvider";
 import { resetDatabaseForTests } from "@/services/storage/DexieDatabase";
 import { DexieRepository } from "@/services/storage/DexieRepository";
 import { useThemeStore } from "@/stores/useThemeStore";
+
+function renderWithProviders(ui: React.ReactElement) {
+  return render(
+    <PWAProvider>
+      <StorageProvider>
+        <ThemeProvider>{ui}</ThemeProvider>
+      </StorageProvider>
+    </PWAProvider>
+  );
+}
 
 describe("Settings Main Screen & Toggle Wiring (S06-T01)", () => {
   beforeEach(async () => {
@@ -21,13 +32,7 @@ describe("Settings Main Screen & Toggle Wiring (S06-T01)", () => {
   });
 
   it("renders all grouped settings sections and controls", async () => {
-    render(
-      <StorageProvider>
-        <ThemeProvider>
-          <SettingsPage />
-        </ThemeProvider>
-      </StorageProvider>
-    );
+    renderWithProviders(<SettingsPage />);
 
     expect(screen.getByTestId("settings-vault-card")).toBeInTheDocument();
     expect(screen.getByTestId("settings-theme-link")).toBeInTheDocument();
@@ -41,13 +46,7 @@ describe("Settings Main Screen & Toggle Wiring (S06-T01)", () => {
   });
 
   it("toggles privacy shield and writes through to database and document dataset", async () => {
-    render(
-      <StorageProvider>
-        <ThemeProvider>
-          <SettingsPage />
-        </ThemeProvider>
-      </StorageProvider>
-    );
+    renderWithProviders(<SettingsPage />);
 
     const toggle = screen.getByTestId("settings-privacy-shield-toggle");
     expect(toggle).not.toBeChecked();
@@ -60,13 +59,7 @@ describe("Settings Main Screen & Toggle Wiring (S06-T01)", () => {
   });
 
   it("changes currency via CurrencySelectSheet without conversion", async () => {
-    render(
-      <StorageProvider>
-        <ThemeProvider>
-          <SettingsPage />
-        </ThemeProvider>
-      </StorageProvider>
-    );
+    renderWithProviders(<SettingsPage />);
 
     expect(screen.getByTestId("settings-current-currency")).toHaveTextContent("USD ($)");
 
@@ -82,13 +75,7 @@ describe("Settings Main Screen & Toggle Wiring (S06-T01)", () => {
   });
 
   it("toggles haptics master switch and updates database", async () => {
-    render(
-      <StorageProvider>
-        <ThemeProvider>
-          <SettingsPage />
-        </ThemeProvider>
-      </StorageProvider>
-    );
+    renderWithProviders(<SettingsPage />);
 
     const toggle = screen.getByTestId("settings-haptics-toggle");
     expect(toggle).toBeChecked();

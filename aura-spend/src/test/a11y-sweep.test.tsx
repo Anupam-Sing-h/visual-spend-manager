@@ -79,7 +79,7 @@ describe("Comprehensive Axe-Core A11y Sweep (S07-T07 · Audit #11)", () => {
       <CurrencySelectSheet
         isOpen={true}
         currentCurrency="USD"
-        onSelectCurrency={vi.fn()}
+        onSelect={vi.fn()}
         onClose={vi.fn()}
       />
     );
@@ -91,8 +91,8 @@ describe("Comprehensive Axe-Core A11y Sweep (S07-T07 · Audit #11)", () => {
     const { container } = renderWithProviders(
       <WipeAllConfirmModal
         isOpen={true}
+        onSuccess={vi.fn()}
         onClose={vi.fn()}
-        onConfirmWipe={vi.fn()}
       />
     );
     const { violations } = await scanA11y(container);
@@ -117,8 +117,11 @@ describe("Comprehensive Axe-Core A11y Sweep (S07-T07 · Audit #11)", () => {
             icon: "coffee",
             colorHex: "#007AFF",
             parentId: null,
-            order: 0,
+            orderIndex: 0,
             isArchived: false,
+            isDeleted: false,
+            syncStatus: "synced",
+            version: 1,
             createdAt: new Date().toISOString(),
             updatedAt: new Date().toISOString(),
           },

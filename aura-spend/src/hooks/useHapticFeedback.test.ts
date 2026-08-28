@@ -3,6 +3,7 @@ import { describe, expect, it, vi, beforeEach, afterEach } from "vitest";
 import { useHapticFeedback } from "./useHapticFeedback";
 import { resetDatabaseForTests } from "@/services/storage/DexieDatabase";
 import * as liveModule from "@/services/storage/live";
+import type { AppSettingsRecord } from "@/types/models";
 
 describe("useHapticFeedback — Device Degradation & Tactile Matrix (S07-T09 · Audit #6)", () => {
   const originalVibrate = navigator.vibrate;
@@ -25,8 +26,9 @@ describe("useHapticFeedback — Device Degradation & Tactile Matrix (S07-T09 · 
     beforeEach(() => {
       navigator.vibrate = vi.fn().mockReturnValue(true);
       vi.spyOn(liveModule, "useLiveSettings").mockReturnValue({
+        id: "app-settings",
         hapticFeedbackEnabled: true,
-      } as unknown as liveModule.LiveSettings);
+      } as unknown as AppSettingsRecord);
     });
 
     it("reports vibrationSupported: true when navigator.vibrate exists", () => {
@@ -65,8 +67,9 @@ describe("useHapticFeedback — Device Degradation & Tactile Matrix (S07-T09 · 
       // @ts-expect-error simulate iOS Safari / Desktop environment without navigator.vibrate
       delete navigator.vibrate;
       vi.spyOn(liveModule, "useLiveSettings").mockReturnValue({
+        id: "app-settings",
         hapticFeedbackEnabled: true,
-      } as unknown as liveModule.LiveSettings);
+      } as unknown as AppSettingsRecord);
     });
 
     it("gracefully sets vibrationSupported: false and safely no-ops without throwing", () => {
@@ -87,8 +90,9 @@ describe("useHapticFeedback — Device Degradation & Tactile Matrix (S07-T09 · 
     beforeEach(() => {
       navigator.vibrate = vi.fn().mockReturnValue(true);
       vi.spyOn(liveModule, "useLiveSettings").mockReturnValue({
+        id: "app-settings",
         hapticFeedbackEnabled: false,
-      } as unknown as liveModule.LiveSettings);
+      } as unknown as AppSettingsRecord);
     });
 
     it("suppresses all vibration calls when hapticFeedbackEnabled is false", () => {
