@@ -113,7 +113,7 @@ export function CategoryManagerView() {
     : "…";
 
   return (
-    <div data-testid="manager-root" className="flex flex-col gap-stack-gap">
+    <div data-testid="manager-root" className="flex flex-col gap-stack-gap pb-32">
       {/* Header */}
       <section className="flex items-start justify-between gap-3">
         <div>
