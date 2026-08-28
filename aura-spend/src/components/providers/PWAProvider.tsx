@@ -8,6 +8,7 @@ import {
   useMemo,
   useState,
 } from "react";
+import { bootstrapStoragePersistence } from "@/utils/storagePersistence";
 
 export interface BeforeInstallPromptEvent extends Event {
   readonly platforms: string[];
@@ -52,8 +53,10 @@ export function PWAProvider({ children }: { children: React.ReactNode }) {
   const [deferredPrompt, setDeferredPrompt] = useState<BeforeInstallPromptEvent | null>(null);
   const [isInstalled, setIsInstalled] = useState<boolean>(false);
 
-  // 1. Online / Offline listeners
+  // 1. Online / Offline listeners & Storage Persistence Bootstrap (I09)
   useEffect(() => {
+    bootstrapStoragePersistence().catch(() => {});
+
     const goOnline = () => setIsOnline(true);
     const goOffline = () => setIsOnline(false);
     window.addEventListener("online", goOnline);
