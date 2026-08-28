@@ -1,4 +1,4 @@
-import { readFileSync, mkdirSync, copyFileSync, rmSync } from "node:fs";
+import { readFileSync, mkdirSync, copyFileSync } from "node:fs";
 import { join } from "node:path";
 
 /**
