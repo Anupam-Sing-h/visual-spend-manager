@@ -82,8 +82,8 @@ export function RestoreModal({
       if (
         typeof parsed === "object" &&
         parsed !== null &&
-        "format" in parsed &&
-        (parsed as { format?: unknown }).format === "auraspend-vault"
+        "ciphertext" in parsed &&
+        "kdf" in parsed
       ) {
         setStep("password");
       } else {
