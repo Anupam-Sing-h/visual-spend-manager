@@ -1,11 +1,18 @@
 import type { NextConfig } from "next";
 import bundleAnalyzer from "@next/bundle-analyzer";
+import withSerwistInit from "@serwist/next";
 
 const withBundleAnalyzer = bundleAnalyzer({
   enabled: process.env.ANALYZE === "true",
   openAnalyzer: false,
-  // Static reports land in .next/analyze/ — uploaded as CI artifacts (T07).
   analyzerMode: "static",
+});
+
+const withSerwist = withSerwistInit({
+  swSrc: "src/app/sw.ts",
+  swDest: "public/sw.js",
+  disable: process.env.NODE_ENV === "development",
+  reloadOnOnline: true,
 });
 
 const nextConfig: NextConfig = {
@@ -13,12 +20,10 @@ const nextConfig: NextConfig = {
   // I05 — Static Export Mandate (Phase 1). Removed ONLY at Sprint 08.
   output: "export",
   experimental: {
-    // A15 intent — barreled-package tree-shaking. TECH §9.1 shows this
-    // top-level ("stable since Next 15"), but next@15.5 only accepts it
-    // under experimental; deviation logged in the sprint report.
+    // A15 intent — barreled-package tree-shaking.
     optimizePackageImports: ["lucide-react", "date-fns", "motion"],
   },
 };
 
 // G3 decision (Sprint 01): root-domain CDN hosting → no basePath / assetPrefix.
-export default withBundleAnalyzer(nextConfig);
+export default withBundleAnalyzer(withSerwist(nextConfig));
