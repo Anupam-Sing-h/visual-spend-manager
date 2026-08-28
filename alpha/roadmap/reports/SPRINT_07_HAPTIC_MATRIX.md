@@ -13,7 +13,7 @@
 | Tier | Mechanism | Target Platform | Behavioral Specification |
 |---|---|---|---|
 | **Tier 1: Vibration Patterns** | `navigator.vibrate` API | Android Chromium | Feature-detected at call time. Fires precise millisecond vibration pulses. Silently no-ops on unsupported environments. |
-| **Tier 2: Spring Press Physics** | Motion Primitives (`framer-motion` / CSS springs) | All Platforms (Universal) | Micro-interaction physical feedback on touch down / release across keypad buttons, chips, FAB, and tab items. |
+| **Tier 2: Spring Press Physics** | Motion Primitives (`motion` / `motion/react` v13 / CSS springs) | All Platforms (Universal) | Micro-interaction physical feedback on touch down / release across keypad buttons, chips, FAB, and tab items. |
 | **Tier 3: Master Toggle Control** | `hapticFeedbackEnabled` (Settings Store) | All Platforms (User Controlled) | Instant master killswitch in Settings (`/settings`). Suppresses all vibration calls when toggled off. |
 
 ---
