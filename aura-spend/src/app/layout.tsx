@@ -4,6 +4,7 @@ import { PWAProvider } from "@/components/providers/PWAProvider";
 import { StorageProvider } from "@/components/providers/StorageProvider";
 import { AppToaster } from "@/components/providers/AppToaster";
 import { PrivacyShieldOverlay } from "@/components/settings/PrivacyShieldOverlay";
+import { UpdateToast } from "@/components/pwa/UpdateToast";
 import {
   DEFAULT_THEME,
   THEMES,
@@ -70,6 +71,7 @@ export default function RootLayout({
             <StorageProvider>
               {children}
               <PrivacyShieldOverlay />
+              <UpdateToast />
               <AppToaster />
             </StorageProvider>
           </PWAProvider>
