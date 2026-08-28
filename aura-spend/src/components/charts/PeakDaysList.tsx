@@ -1,5 +1,6 @@
 "use client";
 
+import { format, parseISO } from "date-fns";
 import { formatCents, type SupportedCurrency } from "@/utils/money";
 import { cn } from "@/lib/cn";
 
@@ -53,7 +54,9 @@ export function PeakDaysList({
                 isActive && "rounded-card bg-accent/10 px-2"
               )}
             >
-              <span className="text-body text-text-primary">{day.isoDate}</span>
+              <span className="text-body text-text-primary" suppressHydrationWarning>
+                {format(parseISO(day.isoDate), "EEE, MMM d, yyyy")}
+              </span>
               <span className="text-body tabular text-text-primary" data-testid={`${testId}-value-${day.isoDate}`}>
                 {formatCents(day.cents, currency)}
               </span>

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import dynamic from "next/dynamic";
 import { ChevronLeft, ChevronRight, Download } from "lucide-react";
 import { useAppStore, type ReportsTab } from "@/stores/useAppStore";
@@ -69,6 +69,11 @@ export function ReportsHome() {
   const [openedTabs, setOpenedTabs] = useState<ReadonlySet<ReportsTab>>(() => {
     return new Set<ReportsTab>([useAppStore.getState().reportsTab]);
   });
+
+  // Ensure openedTabs updates whenever activeTab changes (e.g. "See All ->" click)
+  useEffect(() => {
+    setOpenedTabs((prev) => (prev.has(activeTab) ? prev : new Set(prev).add(activeTab)));
+  }, [activeTab]);
 
   const openTab = (tab: ReportsTab): void => {
     setReportsTab(tab);

@@ -134,7 +134,10 @@ export function TrendsSection() {
             peakDays={peakDays}
           />
         </div>
-        <div className="mt-stack-gap">
+        <div className="mt-stack-gap border-t border-hairline pt-4">
+          <h4 className="mb-2 text-label uppercase tracking-wider text-text-secondary">
+            Peak Spending Days
+          </h4>
           <PeakDaysList
             days={peakDays}
             activeDate={activePeakDate}
