@@ -109,6 +109,11 @@ export function CumulativeLine({
   const onPointerUp = useCallback((event: React.PointerEvent<SVGRectElement>) => {
     scrubbingRef.current = false;
     (event.currentTarget as Element).releasePointerCapture?.(event.pointerId);
+    setTimeout(() => {
+      if (!scrubbingRef.current) {
+        setActiveIndex(null);
+      }
+    }, 2000);
   }, []);
 
   const onKeyDown = useCallback(
@@ -218,6 +223,7 @@ export function CumulativeLine({
           onPointerUp={onPointerUp}
           onPointerLeave={() => {
             scrubbingRef.current = false;
+            setActiveIndex(null);
           }}
         />
       </svg>
