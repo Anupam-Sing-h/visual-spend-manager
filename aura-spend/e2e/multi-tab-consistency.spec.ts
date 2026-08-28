@@ -48,8 +48,10 @@ test.describe("PRD Audit #9 — Multi-Tab Consistency (S07-T06)", () => {
     await expect(pageA.getByTestId("sheet-content")).toBeVisible();
     await expect(pageA.getByTestId("numpad")).toBeVisible();
 
-    // Enter 75.00 on keypad
-    await pageA.getByTestId("key-7").click();
+    // Wait for keypad to be interactable and enter 75.00
+    const key7 = pageA.getByTestId("key-7");
+    await key7.waitFor({ state: "visible" });
+    await key7.click();
     await pageA.getByTestId("key-5").click();
 
     // Select category: top chip or browse taxonomy
