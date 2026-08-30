@@ -12,11 +12,14 @@ import {
   type RepositoryError,
 } from "@/services/storage/DexieRepository";
 import {
+  useLiveAllTransactions,
   useLiveCategoryReferenceCount,
   useLiveCategoryTree,
   useLiveDailySpend,
+  useLiveDailySpendForMonths,
   useLiveLeafShortcuts,
   useLiveSettings,
+  useLiveTransactionById,
   useLiveTransactionsByDate,
   useLiveTransactionsByMonth,
 } from "@/services/storage/live";
@@ -226,6 +229,70 @@ describe("live-query seam (I10/I11)", () => {
       useLiveCategoryReferenceCount(null)
     );
     await waitFor(() => expect(count.result.current).toBe(0));
+  });
+
+  it("useLiveTransactionsByDate: empty string returns []", async () => {
+    const hook = renderHook(() => useLiveTransactionsByDate(""));
+    await waitFor(() => expect(hook.result.current).toEqual([]));
+  });
+
+  it("useLiveTransactionsByMonth: empty string returns []", async () => {
+    const hook = renderHook(() => useLiveTransactionsByMonth(""));
+    await waitFor(() => expect(hook.result.current).toEqual([]));
+  });
+
+  it("useLiveDailySpendForMonths: empty array returns {}", async () => {
+    const hook = renderHook(() => useLiveDailySpendForMonths([]));
+    await waitFor(() => expect(hook.result.current).toEqual({}));
+  });
+
+  it("useLiveDailySpendForMonths: skips empty month strings", async () => {
+    const hook = renderHook(() => useLiveDailySpendForMonths(["", "2026-08"]));
+    await waitFor(() => expect(hook.result.current).toEqual({})); // No valid data yet
+  });
+
+  it("useLiveAllTransactions: returns all non-deleted transactions", async () => {
+    const repo = new DexieRepository();
+    const hook = renderHook(() => useLiveAllTransactions());
+    await waitFor(() => expect(hook.result.current).toEqual([]));
+    let added!: Transaction;
+    await act(async () => {
+      added = await repo.addTransaction({
+        amountCents: 1000,
+        type: "expense",
+        date: "2026-08-10",
+        categoryId: "3f2504e0-4f89-11d3-9a0c-0305e82c3301",
+        isRecurring: false,
+      });
+    });
+    await waitFor(() => expect(hook.result.current).toHaveLength(1));
+    expect(hook.result.current![0]!.id).toBe(added.id);
+    await act(async () => {
+      await repo.deleteTransaction(added.id);
+    });
+    await waitFor(() => expect(hook.result.current).toEqual([]));
+  });
+
+  it("useLiveTransactionById: handles null, valid and deleted", async () => {
+    const repo = new DexieRepository();
+    const nullHook = renderHook(() => useLiveTransactionById(null));
+    await waitFor(() => expect(nullHook.result.current).toBeNull());
+    let added!: Transaction;
+    await act(async () => {
+      added = await repo.addTransaction({
+        amountCents: 500,
+        type: "expense",
+        date: "2026-08-11",
+        categoryId: "3f2504e0-4f89-11d3-9a0c-0305e82c3301",
+        isRecurring: false,
+      });
+    });
+    const validHook = renderHook(() => useLiveTransactionById(added.id));
+    await waitFor(() => expect(validHook.result.current?.id).toBe(added.id));
+    await act(async () => {
+      await repo.deleteTransaction(added.id);
+    });
+    await waitFor(() => expect(validHook.result.current).toBeNull());
   });
 
   it("typed error classes remain exported for UI error handling", () => {
