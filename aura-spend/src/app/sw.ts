@@ -20,13 +20,6 @@ const ROUTE_PRECACHE_ENTRIES: (PrecacheEntry | string)[] = [
   { url: "/settings", revision: "v4.0.0" },
   { url: "/settings/backup", revision: "v4.0.0" },
   { url: "/settings/theme", revision: "v4.0.0" },
-  { url: "/index.html", revision: "v4.0.0" },
-  { url: "/categories.html", revision: "v4.0.0" },
-  { url: "/ledger.html", revision: "v4.0.0" },
-  { url: "/reports.html", revision: "v4.0.0" },
-  { url: "/settings.html", revision: "v4.0.0" },
-  { url: "/settings/backup.html", revision: "v4.0.0" },
-  { url: "/settings/theme.html", revision: "v4.0.0" },
   { url: "/index.txt", revision: "v4.0.0" },
   { url: "/categories.txt", revision: "v4.0.0" },
   { url: "/ledger.txt", revision: "v4.0.0" },
@@ -55,7 +48,7 @@ const serwist = new Serwist({
   navigationPreload: true,
   precacheOptions: {
     cleanupOutdatedCaches: true,
-    navigateFallback: "/index.html",
+    navigateFallback: "/",
   },
   runtimeCaching: [
     {
