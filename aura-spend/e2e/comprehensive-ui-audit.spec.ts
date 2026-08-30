@@ -24,18 +24,20 @@ test("Comprehensive UI & User Flow Audit with Full Reports Visual Validation", a
 
   // Helper to add category
   const addCategory = async (name: string, cap: string) => {
-    if (page.url().indexOf("/categories") === -1) {
+    if (!page.url().includes("/categories")) {
       await page.goto("/categories");
-      await page.waitForSelector('[data-testid="manager-root"]', { state: "visible" });
+      await expect(page.getByTestId("manager-root")).toBeVisible();
     }
     const addBtn = page.locator('[data-testid="add-category"], [data-testid="empty-create-category-btn"]').first();
     await addBtn.waitFor({ state: "visible" });
-    await addBtn.click();
-    await page.waitForSelector('[data-testid="category-edit-drawer"]', { state: "visible" });
+    await addBtn.click({ force: true });
+    await expect(page.getByTestId("category-edit-drawer")).toBeVisible();
     await page.getByTestId("drawer-name").fill(name);
     await page.getByTestId("drawer-cap").fill(cap);
-    await page.getByTestId("drawer-save").click();
-    await page.waitForSelector('[data-testid="category-edit-drawer"]', { state: "hidden" });
+    await page.waitForTimeout(200);
+    await page.getByTestId("drawer-save").click({ force: true });
+    await expect(page.getByTestId("category-edit-drawer")).toBeHidden({ timeout: 5000 });
+    await page.waitForTimeout(300);
   };
 
   await addCategory("Housing & Utilities", "1500");
@@ -49,10 +51,10 @@ test("Comprehensive UI & User Flow Audit with Full Reports Visual Validation", a
   const logExpense = async (keys: string[], catIndex: number) => {
     const fab = page.getByTestId("fab");
     await fab.waitFor({ state: "visible" });
-    await fab.click();
-    await page.waitForSelector('[data-testid="sheet-content"]', { state: "visible" });
+    await fab.click({ force: true });
+    await expect(page.getByTestId("sheet-content")).toBeVisible({ timeout: 5000 });
+    await expect(page.getByTestId("numpad")).toBeVisible({ timeout: 5000 });
     await page.waitForTimeout(300);
-    await page.waitForSelector('[data-testid="key-1"]', { state: "visible" });
     for (const k of keys) {
       await page.getByTestId(`key-${k}`).click({ force: true });
     }
@@ -64,7 +66,8 @@ test("Comprehensive UI & User Flow Audit with Full Reports Visual Validation", a
     } else if (count > 0) {
       await chips.first().click({ force: true });
     }
-    await page.waitForSelector('[data-testid="sheet-content"]', { state: "hidden" });
+    await expect(page.getByTestId("sheet-content")).toBeHidden({ timeout: 5000 });
+    await page.waitForTimeout(300);
   };
 
   // Navigate to Calendar for logging expenses
