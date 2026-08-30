@@ -85,6 +85,23 @@ export function useLiveDailySpend(
   );
 }
 
+export function useLiveDailySpendForMonths(
+  yearMonths: readonly string[]
+): Record<string, Cents> | undefined {
+  const key = yearMonths.slice().sort().join(",");
+  return useLiveQuery(async () => {
+    if (!yearMonths.length) return {};
+    const db = getDatabase();
+    const result: Record<string, Cents> = {};
+    for (const ym of yearMonths) {
+      if (!ym) continue;
+      const spend = await summarizeDailySpend(db, ym);
+      Object.assign(result, spend);
+    }
+    return result;
+  }, [key]);
+}
+
 /** Single-row-per-month budget read (heatmap/KPI calibration source). */
 export function useLiveBudgetForMonth(
   yearMonth: string

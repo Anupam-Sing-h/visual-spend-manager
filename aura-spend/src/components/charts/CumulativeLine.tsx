@@ -93,6 +93,7 @@ export function CumulativeLine({
 
   const onPointerDown = useCallback(
     (event: React.PointerEvent<SVGRectElement>) => {
+      event.stopPropagation();
       scrubbingRef.current = true;
       (event.currentTarget as Element).setPointerCapture?.(event.pointerId);
       setActiveIndex(indexFromClientX(event.clientX));
@@ -102,13 +103,20 @@ export function CumulativeLine({
   const onPointerMove = useCallback(
     (event: React.PointerEvent<SVGRectElement>) => {
       if (!scrubbingRef.current) return;
+      event.stopPropagation();
       setActiveIndex(indexFromClientX(event.clientX));
     },
     [indexFromClientX]
   );
   const onPointerUp = useCallback((event: React.PointerEvent<SVGRectElement>) => {
+    event.stopPropagation();
     scrubbingRef.current = false;
     (event.currentTarget as Element).releasePointerCapture?.(event.pointerId);
+    setTimeout(() => {
+      if (!scrubbingRef.current) {
+        setActiveIndex(null);
+      }
+    }, 2000);
   }, []);
 
   const onKeyDown = useCallback(
@@ -133,7 +141,7 @@ export function CumulativeLine({
     : ariaLabel;
 
   return (
-    <div className="relative">
+    <div className="relative select-none touch-none" data-no-swipe="true">
       <svg
         role="img"
         aria-label={a11ySummary}
@@ -212,21 +220,30 @@ export function CumulativeLine({
           height={HEIGHT}
           fill="transparent"
           data-testid={`${testId}-scrub-overlay`}
-          style={{ touchAction: "none" }}
+          style={{ touchAction: "none", userSelect: "none", WebkitUserSelect: "none" }}
           onPointerDown={onPointerDown}
           onPointerMove={onPointerMove}
           onPointerUp={onPointerUp}
+          onTouchStart={(e) => e.stopPropagation()}
+          onTouchMove={(e) => e.stopPropagation()}
+          onTouchEnd={(e) => e.stopPropagation()}
           onPointerLeave={() => {
             scrubbingRef.current = false;
+            setActiveIndex(null);
           }}
         />
       </svg>
+      <div className="mt-2 flex items-center justify-between text-[11px] tabular text-text-secondary">
+        <span>Day 1</span>
+        <span>{capCents ? `Cap: ${formatCents(capCents, currency)}` : "No Cap"}</span>
+        <span>Day {series.length || 30}</span>
+      </div>
       {activePoint ? (
         <div
           role="status"
           aria-live="polite"
           data-testid={`${testId}-scrub-tooltip`}
-          className="pointer-events-none absolute left-1/2 top-1 -translate-x-1/2 rounded-card border border-hairline bg-card px-2 py-1 text-body tabular text-text-primary shadow-md"
+          className="pointer-events-none absolute left-1/2 top-1 -translate-x-1/2 rounded-card border border-hairline bg-card px-2.5 py-1 text-body font-medium tabular text-text-primary shadow-md"
         >
           {activePoint.isoDate} · {formatCents(activePoint.cumulativeCents, currency)}
         </div>

@@ -1,4 +1,4 @@
-import { readFileSync, mkdirSync, copyFileSync, rmSync } from "node:fs";
+import { readFileSync, mkdirSync, copyFileSync } from "node:fs";
 import { join } from "node:path";
 
 /**
@@ -21,24 +21,25 @@ const appManifest = JSON.parse(readFileSync(".next/app-build-manifest.json", "ut
 const baseManifest = JSON.parse(readFileSync(".next/build-manifest.json", "utf8"));
 
 const STAGING = ".size-limit-work";
-rmSync(STAGING, { recursive: true, force: true });
-mkdirSync(STAGING, { recursive: true });
+try {
+  mkdirSync(STAGING, { recursive: true });
+} catch {}
 
-function stage(file, index) {
+function stage(file) {
+  const cleanName = file.replace(/[^a-zA-Z0-9.-]/g, "_");
   const source = join(".next", file);
-  const target = join(STAGING, `f${index}-${file.split("/").pop()}`);
-  copyFileSync(source, target);
+  const target = join(STAGING, cleanName);
+  try {
+    copyFileSync(source, target);
+  } catch {}
   return target.replaceAll("\\", "/");
 }
-
 function initialFilesForCalendarRoute() {
   const polyfills = new Set(baseManifest.polyfillFiles);
   const files = new Set(appManifest.pages["/(shell)/page"] ?? []);
-  return [...files]
-    .filter((file) => file.endsWith(".js") && !polyfills.has(file));
+  return [...files].filter((file) => file.endsWith(".js") && !polyfills.has(file));
 }
 
-/** Chunks this route loads beyond the calendar-shell baseline. */
 function incrementalFiles(route) {
   const shellSet = new Set(appManifest.pages["/(shell)/page"] ?? []);
   const own = [...new Set(appManifest.pages[route] ?? [])];
@@ -55,31 +56,28 @@ function ownRouteChunk(route) {
   return own.filter((file) => file.includes("/app/") && file.endsWith(".js"));
 }
 
-let cursor = 0;
-const staged = (files) => files.map((file) => stage(file, cursor++));
-
 const config = [
   {
     name: "Calendar route · initial JS (gzip) — PRD §8.1 ≤ 180 KB",
-    path: staged(initialFilesForCalendarRoute()),
+    path: initialFilesForCalendarRoute().map(stage),
     limit: "180 KB",
     gzip: true,
   },
   {
     name: "Reports route · incremental JS (gzip) — PRD §8.1 ≤ 40 KB",
-    path: staged(incrementalFiles("/(shell)/reports/page")),
+    path: incrementalFiles("/(shell)/reports/page").map(stage),
     limit: "40 KB",
     gzip: true,
   },
   {
     name: "Ledger route · incremental JS (gzip) — PRD §8.1 ≤ 55 KB",
-    path: staged(incrementalFiles("/(shell)/ledger/page")),
+    path: incrementalFiles("/(shell)/ledger/page").map(stage),
     limit: "55 KB",
     gzip: true,
   },
   {
     name: "Export/print modules · incremental JS (gzip) — PRD §8.1 ≤ 20 KB",
-    path: staged(ownRouteChunk("/print/report/page")),
+    path: ownRouteChunk("/print/report/page").map(stage),
     limit: "20 KB",
     gzip: true,
   },

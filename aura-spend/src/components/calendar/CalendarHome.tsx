@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import dynamic from "next/dynamic";
 import { format } from "date-fns";
 import { CalendarDrawers } from "@/components/drawers/CalendarDrawers";
@@ -48,26 +48,49 @@ function BlockSkeleton({ height }: { height: string }) {
 
 /**
  * Calendar Hub (screens 1–2 · PRD §7.1–7.2).
- *
- * Client component mounted under ClientOnly by the route: view prefs
- * hydrate from localStorage once post-mount, then every surface derives
- * synchronously from the same two store coordinates (activeMonth /
- * activeDate) and the live-query seam. `today` is captured exactly once
- * so all children agree on the same anchor day.
+ * Supports tap and horizontal swipe gestures (gallery-like sliding) between Month & Week.
  */
 export default function CalendarHome() {
   const activeMonth = useAppStore((s) => s.activeMonth);
   const activeDate = useAppStore((s) => s.activeDate);
   const viewMode = useAppStore((s) => s.viewMode);
+  const setViewMode = useAppStore((s) => s.setViewMode);
   const getRepository = useRepository();
   const [today, setToday] = useState<string | null>(null);
+
+  // Swipe gesture tracking
+  const touchStartRef = useRef<{ x: number; y: number } | null>(null);
+
+  const onTouchStart = (e: React.TouchEvent) => {
+    if (e.touches.length !== 1) return;
+    touchStartRef.current = {
+      x: e.touches[0]!.clientX,
+      y: e.touches[0]!.clientY,
+    };
+  };
+
+  const onTouchEnd = (e: React.TouchEvent) => {
+    if (!touchStartRef.current || e.changedTouches.length !== 1) return;
+    const deltaX = e.changedTouches[0]!.clientX - touchStartRef.current.x;
+    const deltaY = e.changedTouches[0]!.clientY - touchStartRef.current.y;
+    touchStartRef.current = null;
+
+    // Must be predominantly horizontal and exceed 45px threshold
+    if (Math.abs(deltaX) > Math.abs(deltaY) && Math.abs(deltaX) > 45) {
+      if (deltaX < 0 && viewMode === "month") {
+        // Swipe Left: Month -> Week
+        setViewMode("week");
+      } else if (deltaX > 0 && viewMode === "week") {
+        // Swipe Right: Week -> Month
+        setViewMode("month");
+      }
+    }
+  };
 
   useEffect(() => {
     const now = format(new Date(), "yyyy-MM-dd");
     hydrateViewPrefs(now);
     setToday(now);
-    // Auto-log catch-up (FR-BILL-02 opt-in): materialize past-due cycles of
-    // autoLog bills. Fire-and-forget — never blocks first paint (I20).
     void getRepository()
       .then((repo) => repo.materializeAutoLogBills(now))
       .catch(() => undefined);
@@ -85,7 +108,11 @@ export default function CalendarHome() {
   }
 
   return (
-    <div className="flex flex-col gap-stack-gap p-container-margin pb-32">
+    <div
+      className="flex flex-col gap-stack-gap p-container-margin pb-32"
+      onTouchStart={onTouchStart}
+      onTouchEnd={onTouchEnd}
+    >
       <MonthHeader />
 
       <CalendarModeToggle />
@@ -93,12 +120,14 @@ export default function CalendarHome() {
       {viewMode === "week" && <WeekStrip todayIso={today} />}
 
       {viewMode === "month" ? (
-        <>
+        <div className="flex flex-col gap-stack-gap transition-opacity duration-150">
           <KpiCard yearMonth={activeMonth} todayIso={activeDate} />
           <CalendarGrid yearMonth={activeMonth} todayIso={undefined} />
-        </>
+        </div>
       ) : (
-        <DayTimeline />
+        <div className="transition-opacity duration-150">
+          <DayTimeline />
+        </div>
       )}
 
       <CalendarDrawers />

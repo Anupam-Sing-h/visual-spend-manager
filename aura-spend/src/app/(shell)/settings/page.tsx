@@ -131,6 +131,7 @@ export default function SettingsPage() {
         <section aria-label="Vault Overview" className="stagger-reveal">
           <Link
             href="/settings/backup"
+            prefetch={false}
             data-testid="settings-vault-card"
             className="block rounded-hero border border-hairline bg-card p-card-padding hover:border-accent transition-all shadow-sm group"
           >
@@ -168,6 +169,7 @@ export default function SettingsPage() {
             {/* Theme Picker Navigation */}
             <Link
               href="/settings/theme"
+              prefetch={false}
               data-testid="settings-theme-link"
               className="flex items-center justify-between p-4 hover:bg-hairline/50 transition-colors"
             >
@@ -225,6 +227,7 @@ export default function SettingsPage() {
             {/* Backup & Restore */}
             <Link
               href="/settings/backup"
+              prefetch={false}
               data-testid="settings-backup-link"
               className="flex items-center justify-between p-4 hover:bg-hairline/50 transition-colors"
             >

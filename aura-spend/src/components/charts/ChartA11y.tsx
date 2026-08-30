@@ -14,7 +14,6 @@ import type { CumulativePoint } from "@/utils/reportAggregates";
  * buttons, scrub overlay) — this module owns the string builders.
  */
 
-/** Visually hidden but screen-reader accessible (Tailwind sr-only). */
 export function ChartA11ySummary({
   summary,
   testId,
@@ -23,9 +22,29 @@ export function ChartA11ySummary({
   testId?: string;
 }) {
   return (
-    <p className="sr-only" role="note" data-testid={testId}>
+    <div
+      className="sr-only"
+      role="note"
+      data-testid={testId}
+      style={{
+        position: "fixed",
+        top: 0,
+        left: 0,
+        width: "1px",
+        height: "1px",
+        padding: 0,
+        margin: "-1px",
+        overflow: "hidden",
+        clip: "rect(0, 0, 0, 0)",
+        clipPath: "inset(50%)",
+        whiteSpace: "normal",
+        wordBreak: "break-all",
+        border: 0,
+        pointerEvents: "none",
+      }}
+    >
       {summary}
-    </p>
+    </div>
   );
 }
 
@@ -41,27 +60,46 @@ export function ChartDataTable({
   testId?: string;
 }) {
   return (
-    <table className="sr-only" data-testid={testId}>
-      <caption>{caption}</caption>
-      <thead>
-        <tr>
-          {headers.map((h) => (
-            <th key={h} scope="col">
-              {h}
-            </th>
-          ))}
-        </tr>
-      </thead>
-      <tbody>
-        {rows.map((row, i) => (
-          <tr key={i}>
-            {row.map((cell, j) => (
-              <td key={j}>{cell}</td>
+    <div
+      className="sr-only"
+      data-testid={testId}
+      style={{
+        position: "fixed",
+        top: 0,
+        left: 0,
+        width: "1px",
+        height: "1px",
+        padding: 0,
+        margin: "-1px",
+        overflow: "hidden",
+        clip: "rect(0, 0, 0, 0)",
+        clipPath: "inset(50%)",
+        border: 0,
+        pointerEvents: "none",
+      }}
+    >
+      <table style={{ width: "1px", tableLayout: "fixed" }}>
+        <caption>{caption}</caption>
+        <thead>
+          <tr>
+            {headers.map((h) => (
+              <th key={h} scope="col">
+                {h}
+              </th>
             ))}
           </tr>
-        ))}
-      </tbody>
-    </table>
+        </thead>
+        <tbody>
+          {rows.map((row, i) => (
+            <tr key={i}>
+              {row.map((cell, j) => (
+                <td key={j}>{cell}</td>
+              ))}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
   );
 }
 

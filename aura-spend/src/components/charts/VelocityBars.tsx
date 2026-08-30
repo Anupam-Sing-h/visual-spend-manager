@@ -6,13 +6,8 @@ import { ChartA11ySummary, ChartDataTable, buildVelocitySummary } from "./ChartA
 
 /**
  * VelocityBars — weekday (Mon–Fri) vs weekend (Sat–Sun) average spend
- * paired bars (S05-T07 · PRD FR-RPT-03b · TECH §15 VelocityBars row).
- *
- * Bars animate height via transform: scaleY (compositor-friendly) with
- * tabular amounts (I16). Tap a bar → highlight linked peak-days entry
- * (parent wires the sync both directions).
+ * comparison bars with transform: scaleY animation and tabular amounts (I16).
  */
-
 export type VelocityBucketId = "weekday" | "weekend";
 
 interface VelocityBarsProps {
@@ -40,16 +35,18 @@ export function VelocityBars({
   const weekdayScale = weekdayAvgCents / maxAvg;
   const weekendScale = weekendAvgCents / maxAvg;
 
-  const Bar = ({
+    const Bar = ({
     id,
     label,
     avgCents,
     scale,
+    fillClass = "bg-accent",
   }: {
     id: VelocityBucketId;
     label: string;
     avgCents: number;
     scale: number;
+    fillClass?: string;
   }) => {
     const isActive = activeBucket === id;
     return (
@@ -60,22 +57,29 @@ export function VelocityBars({
         data-active={isActive ? "true" : "false"}
         onClick={() => onSelect(isActive ? null : id)}
         className={cn(
-          "flex flex-1 flex-col items-center gap-2 rounded-card border p-2",
-          isActive ? "border-accent bg-accent/10" : "border-hairline bg-card"
+          "flex flex-1 min-w-0 flex-col items-center gap-1 sm:gap-2 rounded-card border p-2 sm:p-3 transition-all overflow-hidden select-none touch-none",
+          isActive
+            ? "border-accent bg-accent/10 ring-1 ring-accent"
+            : "border-hairline bg-card/60 hover:bg-card"
         )}
       >
-        <span className="text-label uppercase text-text-secondary">{label}</span>
-        <span className="text-body tabular text-text-primary" data-testid={`${testId}-value-${id}`}>
+        <span className="text-[10px] min-[360px]:text-[11px] sm:text-label font-medium uppercase tracking-tight min-[360px]:tracking-wider text-text-secondary text-center leading-tight min-h-[26px] flex items-center justify-center">
+          {label}
+        </span>
+        <span
+          className="text-[12px] min-[360px]:text-[13px] sm:text-title font-semibold tabular text-text-primary text-center leading-tight"
+          data-testid={`${testId}-value-${id}`}
+        >
           {formatCents(avgCents, currency)}/day
         </span>
         <div
           aria-hidden="true"
-          className="flex h-24 w-full items-end justify-center overflow-hidden rounded bg-hairline"
+          className="flex h-16 sm:h-20 w-full items-end justify-center overflow-hidden rounded-lg bg-hairline/60"
           data-testid={`${testId}-track-${id}`}
         >
           <div
             data-testid={`${testId}-fill-${id}`}
-            className="w-full bg-accent transition-transform duration-500"
+            className={cn("w-full transition-transform duration-500 rounded-t", fillClass)}
             style={{
               height: "100%",
               transform: `scaleY(${scale})`,
@@ -95,12 +99,25 @@ export function VelocityBars({
     <>
       <div
         data-testid={testId}
+        data-no-swipe="true"
         role="group"
         aria-label={summary}
-        className="flex gap-stack-gap"
+        className="flex gap-2 sm:gap-stack-gap select-none touch-none"
       >
-        <Bar id="weekday" label="Weekday (Mon–Fri)" avgCents={weekdayAvgCents} scale={weekdayScale} />
-        <Bar id="weekend" label="Weekend (Sat–Sun)" avgCents={weekendAvgCents} scale={weekendScale} />
+        <Bar
+          id="weekday"
+          label="Weekday (Mon–Fri)"
+          avgCents={weekdayAvgCents}
+          scale={weekdayScale}
+          fillClass="bg-blue-500"
+        />
+        <Bar
+          id="weekend"
+          label="Weekend (Sat–Sun)"
+          avgCents={weekendAvgCents}
+          scale={weekendScale}
+          fillClass="bg-amber-500"
+        />
       </div>
       <ChartA11ySummary summary={summary} testId={`${testId}-a11y-summary`} />
       <ChartDataTable

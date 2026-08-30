@@ -223,32 +223,34 @@ export function CategoryEditDrawer({
             </div>
 
             {/* details group */}
-            <section aria-label="Category details" className="overflow-hidden rounded-card border border-hairline bg-card">
-              <div className="flex items-center border-b border-hairline px-card-padding py-2">
-                <label htmlFor="cat-name" className="w-1/3 text-body text-text-secondary">
-                  Name
+            <section aria-label="Category details" className="flex flex-col gap-3">
+              <div>
+                <label htmlFor="cat-name" className="mb-1.5 ml-1 block text-label uppercase text-text-secondary font-semibold">
+                  Category Name
                 </label>
                 <input
                   id="cat-name"
                   value={name}
                   onChange={(e) => setName(e.target.value)}
-                  placeholder="Category name"
+                  placeholder="e.g., Groceries, Dining, Rent"
                   data-testid="drawer-name"
                   aria-invalid={duplicateName || undefined}
-                  className="h-11 w-2/3 border-none bg-transparent text-right text-body text-text-primary focus:outline-none"
+                  autoFocus
+                  className="h-12 w-full rounded-card border border-hairline bg-card px-4 text-left text-body text-text-primary placeholder:text-text-secondary/50 focus:border-accent focus:outline-none focus:ring-1 focus:ring-accent"
                 />
               </div>
-              <div className="flex items-center px-card-padding py-2">
-                <span id="branch-label" className="w-1/3 text-body text-text-secondary">
-                  Branch
+
+              <div>
+                <span id="branch-label" className="mb-1.5 ml-1 block text-label uppercase text-text-secondary font-semibold">
+                  Parent Branch
                 </span>
                 {isEdit ? (
-                  <span
+                  <div
                     data-testid="branch-current"
-                    className="w-2/3 text-right text-body text-text-primary"
+                    className="flex h-12 w-full items-center rounded-card border border-hairline bg-card px-4 text-body text-text-primary"
                   >
                     {editing?.path ?? ""}
-                  </span>
+                  </div>
                 ) : (
                   <select
                     aria-labelledby="branch-label"
@@ -257,7 +259,7 @@ export function CategoryEditDrawer({
                       setParentId(e.target.value === "" ? null : e.target.value)
                     }
                     data-testid="drawer-parent"
-                    className="h-11 w-2/3 border-none bg-transparent text-right text-body text-text-primary focus:outline-none"
+                    className="h-12 w-full rounded-card border border-hairline bg-card px-3 text-left text-body text-text-primary focus:border-accent focus:outline-none focus:ring-1 focus:ring-accent"
                   >
                     {parentOptions.map((opt) => (
                       <option key={opt.id ?? "__root"} value={opt.id ?? ""}>
@@ -267,18 +269,19 @@ export function CategoryEditDrawer({
                   </select>
                 )}
               </div>
+
               {(duplicateName || error || capInvalid) && (
-                <p
+                <div
                   role="alert"
                   data-testid="drawer-error"
-                  className="border-t border-hairline bg-[var(--tint-coral-bg)] px-card-padding py-2 text-body text-[var(--tint-coral-fg)]"
+                  className="rounded-card border border-[var(--tint-coral-fg)]/30 bg-[var(--tint-coral-bg)] px-card-padding py-2.5 text-body text-[var(--tint-coral-fg)]"
                 >
                   {duplicateName
                     ? "A category with this name already exists in this branch."
                     : capInvalid
                       ? "Amount must look like 12, 12.5 or 12.55 (max 9 digits)."
                       : error}
-                </p>
+                </div>
               )}
             </section>
 
@@ -291,10 +294,10 @@ export function CategoryEditDrawer({
                 role="radiogroup"
                 aria-label="Accent color"
                 data-testid="palette-group"
-                className="flex items-center gap-2 rounded-card border border-hairline bg-card p-card-padding"
+                className="grid grid-cols-6 gap-2 rounded-card border border-hairline bg-card p-3"
               >
                 {CATEGORY_PALETTE.map((swatch) => {
-                  const selected = swatch.hex === colorHex;
+                  const selected = swatch.hex.toUpperCase() === colorHex.toUpperCase();
                   return (
                     <button
                       key={swatch.id}
@@ -305,13 +308,13 @@ export function CategoryEditDrawer({
                       onClick={() => setColorHex(swatch.hex)}
                       data-testid={`swatch-${swatch.id}`}
                       className={cn(
-                        "relative m-1 flex h-10 w-10 items-center justify-center rounded-full p-2 transition-transform",
-                        selected && "scale-110 ring-2 ring-accent ring-offset-2 ring-offset-transparent"
+                        "relative mx-auto flex h-10 w-10 items-center justify-center rounded-full transition-transform",
+                        selected && "scale-110 ring-2 ring-accent ring-offset-2 ring-offset-card"
                       )}
                       style={{ backgroundColor: swatch.hex }}
                     >
                       {selected && (
-                        <Check size={14} strokeWidth={2} className="text-white" />
+                        <Check size={14} strokeWidth={2.5} className="text-white drop-shadow-sm" />
                       )}
                     </button>
                   );
@@ -360,25 +363,28 @@ export function CategoryEditDrawer({
               <h3 className="mb-2 ml-1 text-label uppercase text-text-secondary">
                 Budget Cap
               </h3>
-              <div className="flex flex-col gap-2 rounded-card border border-hairline bg-card px-card-padding py-4">
-                <div className="flex items-center justify-between">
-                  <label htmlFor="cat-cap" className="text-body text-text-primary">
+              <div className="flex flex-col gap-2 rounded-card border border-hairline bg-card p-card-padding">
+                <div className="flex items-center justify-between gap-3">
+                  <label htmlFor="cat-cap" className="text-body font-medium text-text-primary">
                     Monthly Cap
                   </label>
-                  <div className="flex items-baseline">
+                  <div className="flex items-center gap-1 rounded-xl border border-hairline bg-canvas px-3 py-1.5 focus-within:border-accent">
+                    <span className="text-sm font-semibold text-text-secondary">
+                      {currency === "USD" ? "$" : currency === "EUR" ? "€" : currency === "GBP" ? "£" : "₹"}
+                    </span>
                     <input
                       id="cat-cap"
                       inputMode="decimal"
                       value={capInput}
                       onChange={(e) => setCapInput(e.target.value)}
-                      placeholder="No limit"
+                      placeholder="0.00"
                       data-testid="drawer-cap"
                       aria-invalid={capInvalid || undefined}
-                      className="h-11 w-28 border-none bg-transparent text-right text-currency tabular text-text-primary focus:outline-none"
+                      className="h-8 w-24 border-none bg-transparent text-right text-body font-semibold tabular text-text-primary focus:outline-none"
                     />
                   </div>
                 </div>
-                <p className="text-label normal-case text-text-secondary">
+                <p className="text-xs text-text-secondary">
                   {parsedCap !== null
                     ? `Stored exactly as ${parsedCap.toLocaleString("en-US")}¢`
                     : "Leave empty for no specific limit on this category."}

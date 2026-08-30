@@ -1,5 +1,6 @@
 "use client";
 
+import { useEffect } from "react";
 import { X, Check } from "lucide-react";
 import type { SupportedCurrency } from "@/utils/money";
 import { useRepository } from "@/components/providers/StorageProvider";
@@ -15,6 +16,7 @@ const CURRENCIES: Array<{
   code: SupportedCurrency;
   symbol: string;
   name: string;
+  localeHint?: string;
 }> = [
   { code: "USD", symbol: "$", name: "US Dollar" },
   { code: "EUR", symbol: "€", name: "Euro" },
@@ -29,6 +31,15 @@ export function CurrencySelectSheet({
   onSelect,
 }: CurrencySelectSheetProps) {
   const getRepository = useRepository();
+
+  useEffect(() => {
+    if (!isOpen) return;
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") onClose();
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [isOpen, onClose]);
 
   if (!isOpen) return null;
 
@@ -48,9 +59,15 @@ export function CurrencySelectSheet({
       role="dialog"
       aria-modal="true"
       aria-labelledby="currency-sheet-title"
+      onClick={(e) => {
+        if (e.target === e.currentTarget) onClose();
+      }}
       className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-black/60 backdrop-blur-sm animate-in fade-in duration-200"
     >
-      <div className="w-full sm:max-w-md rounded-t-hero sm:rounded-hero border border-hairline bg-card p-6 shadow-2xl animate-in slide-in-from-bottom-5 duration-200">
+      <div
+        onClick={(e) => e.stopPropagation()}
+        className="w-full sm:max-w-md rounded-t-hero sm:rounded-hero border border-hairline bg-card p-6 shadow-2xl animate-in slide-in-from-bottom-5 duration-200"
+      >
         <div className="flex items-center justify-between mb-4">
           <h2
             id="currency-sheet-title"

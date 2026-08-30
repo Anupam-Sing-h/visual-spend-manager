@@ -20,7 +20,7 @@ import {
 import { useRepository } from "@/components/providers/StorageProvider";
 import { useAppStore } from "@/stores/useAppStore";
 import { useHapticFeedback } from "@/hooks/useHapticFeedback";
-import { parseAmountToCents } from "@/utils/money";
+import { formatCents, parseAmountToCents, type SupportedCurrency } from "@/utils/money";
 import { cn } from "@/lib/cn";
 
 function currentIsoDate(): string {
@@ -81,6 +81,8 @@ export function QuickLogDrawer() {
   // close; the AMOUNT deliberately survives breadcrumb back-tracking.
   const [browseOpen, setBrowseOpen] = useState(false);
   const [openParentId, setOpenParentId] = useState<string | null>(null);
+  const [selectedCategoryId, setSelectedCategoryId] = useState<string | null>(null);
+
   // Details expander (S03-T10) — collapsed by default: the fast path never
   // requires a single extra tap.
   const [detailsOpen, setDetailsOpen] = useState(false);
@@ -100,6 +102,7 @@ export function QuickLogDrawer() {
       setDetailsOpen(false);
       setBrowseOpen(false);
       setOpenParentId(null);
+      setSelectedCategoryId(null);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open]);
@@ -150,6 +153,11 @@ export function QuickLogDrawer() {
     }
   }
 
+  const handleCategorySelection = (categoryId: string) => {
+    setSelectedCategoryId(categoryId);
+    void saveWithCategory(categoryId);
+  };
+
   return (
     <SheetShell
       open={open}
@@ -185,12 +193,13 @@ export function QuickLogDrawer() {
             tree={categoryTree}
             openParentId={openParentId}
             onOpenParent={setOpenParentId}
-            onSelectLeaf={(leafId) => void saveWithCategory(leafId)}
+            onSelectLeaf={(leafId) => handleCategorySelection(leafId)}
           />
         ) : (
           <SmartLeafChips
             chips={chips}
-            onSelect={(category) => void saveWithCategory(category.id)}
+            selectedId={selectedCategoryId}
+            onSelect={(category) => handleCategorySelection(category.id)}
           />
         )}
 
@@ -244,7 +253,42 @@ export function QuickLogDrawer() {
           />
         )}
 
-        <NumpadKeypad display={display} onDisplayChange={setDisplay} />
+        {/* Explicit Save Button when details are open or a category is chosen */}
+        {(detailsOpen || selectedCategoryId !== null) && (() => {
+          const displayCents = parseAmountToCents(display);
+          const formattedSaveAmount =
+            displayCents !== null && displayCents > 0
+              ? formatCents(displayCents, (settings?.currencyCode ?? "USD") as SupportedCurrency)
+              : null;
+          return (
+            <div className="w-full">
+              <button
+                type="button"
+                data-testid="quick-log-save-button"
+                onClick={() => {
+                  const targetCat = selectedCategoryId || (chips && chips.length > 0 ? chips[0].id : null);
+                  if (targetCat) {
+                    void saveWithCategory(targetCat);
+                  } else {
+                    haptics.error();
+                  }
+                }}
+                disabled={
+                  displayCents === null ||
+                  displayCents <= 0 ||
+                  detailsInvalid
+                }
+                className="flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-accent px-4 text-body font-semibold text-white shadow-md transition-all active:scale-[0.98] disabled:opacity-40"
+              >
+                Save Expense {formattedSaveAmount ? `(${formattedSaveAmount})` : ""}
+              </button>
+            </div>
+          );
+        })()}
+
+        <div className="pb-8">
+          <NumpadKeypad display={display} onDisplayChange={setDisplay} />
+        </div>
       </div>
     </SheetShell>
   );

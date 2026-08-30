@@ -89,10 +89,7 @@ describe("Details step + receipt attach (S03-T10)", () => {
     const note = screen.getByTestId("details-note");
 
     const exact500 = "a".repeat(500);
-    await act(async () => {
-      note.focus();
-      await user.keyboard(exact500);
-    });
+    fireEvent.change(note, { target: { value: exact500 } });
     expect(screen.getByTestId("note-counter")).toHaveTextContent("500/500");
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
 
@@ -114,10 +111,7 @@ describe("Details step + receipt attach (S03-T10)", () => {
     await user.click(screen.getByTestId("key-2"));
     await user.click(screen.getByTestId("details-toggle"));
     const note2 = screen.getByTestId("details-note");
-    await act(async () => {
-      note2.focus();
-      await user.keyboard("b".repeat(501));
-    });
+    fireEvent.change(note2, { target: { value: "b".repeat(501) } });
     expect(screen.getByTestId("note-counter")).toHaveTextContent("501/500");
     expect(screen.getByRole("alert")).toHaveTextContent(/exceeds 500/i);
 

@@ -143,11 +143,11 @@ export function CategoriesSection() {
     drilledItem !== null && drilledItem.children.length > 0;
 
   return (
-    <div data-testid="categories-section" className="flex flex-col gap-stack-gap">
+    <div data-testid="categories-section" className="flex flex-col gap-stack-gap max-w-full overflow-hidden">
       <section
         aria-label="Spending distribution"
         data-testid="categories-donut-card"
-        className="rounded-card border border-hairline bg-card p-card-padding"
+        className="rounded-card border border-hairline bg-card p-card-padding max-w-full overflow-hidden"
       >
         <DonutChart
           segments={segments}
@@ -167,7 +167,7 @@ export function CategoriesSection() {
             role="list"
             aria-label="Category legend"
             data-testid="donut-legend"
-            className="mt-stack-gap flex flex-wrap gap-2"
+            className="mt-4 grid grid-cols-2 gap-2"
           >
             {ranked.map((row) => {
               const isActive = activeSegmentId === row.categoryId;
@@ -182,18 +182,23 @@ export function CategoriesSection() {
                   onClick={() =>
                     setActiveSegment(isActive ? null : row.categoryId)
                   }
-                  className={`flex min-h-11 items-center gap-1.5 rounded-full border px-3 text-body ${
+                  className={`flex min-h-9 items-center justify-between gap-1.5 rounded-full border px-3 py-1.5 text-[12px] font-medium transition-all ${
                     isActive
-                      ? "border-accent bg-accent text-white"
-                      : "border-hairline bg-card text-text-secondary"
+                      ? "border-accent bg-accent text-white shadow-sm ring-1 ring-accent"
+                      : "border-hairline bg-card/60 text-text-secondary hover:text-text-primary hover:border-hairline/80"
                   }`}
                 >
-                  <span
-                    aria-hidden="true"
-                    className="h-2 w-2 rounded-full"
-                    style={{ backgroundColor: row.colorHex }}
-                  />
-                  {row.name} {row.shareBp === null ? "—" : `${(row.shareBp / 100).toFixed(1)}%`}
+                  <div className="flex items-center gap-1.5 min-w-0">
+                    <span
+                      aria-hidden="true"
+                      className="h-2.5 w-2.5 rounded-full shrink-0"
+                      style={{ backgroundColor: row.colorHex }}
+                    />
+                    <span className="truncate">{row.name}</span>
+                  </div>
+                  <span className="tabular text-[11px] font-semibold shrink-0 opacity-90 ml-1">
+                    {row.shareBp === null ? "—" : `${(row.shareBp / 100).toFixed(1)}%`}
+                  </span>
                 </button>
               );
             })}

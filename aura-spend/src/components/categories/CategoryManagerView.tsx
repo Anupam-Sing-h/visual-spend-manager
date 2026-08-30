@@ -1,7 +1,8 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { Pencil, Plus, Search, Tags, X } from "lucide-react";
+import { motion, useReducedMotion } from "motion/react";
 import { cn } from "@/lib/cn";
 import { useCategoryForest } from "@/hooks/useCategoryTree";
 import { useLiveSettings } from "@/services/storage/live";
@@ -70,6 +71,7 @@ export function CategoryManagerView() {
     useState<CategoryEditorTarget | null>(null);
   const [deleteFlowId, setDeleteFlowId] = useState<UUID | null>(null);
   const [moveFlowId, setMoveFlowId] = useState<UUID | null>(null);
+  const reduceMotion = useReducedMotion();
 
   const forest = useCategoryForest(monthKey);
   const settings = useLiveSettings();
@@ -106,6 +108,59 @@ export function CategoryManagerView() {
     });
   }
 
+  const touchStartRef = useRef<{ x: number; y: number } | null>(null);
+
+  const onTouchStart = (e: React.TouchEvent<HTMLDivElement>) => {
+    if (e.touches.length !== 1) {
+      touchStartRef.current = null;
+      return;
+    }
+    const target = e.target as HTMLElement | null;
+    if (
+      target?.closest('[data-no-swipe="true"]') ||
+      target?.closest('[role="tree"]') ||
+      target?.closest('[role="dialog"]') ||
+      target?.closest("input") ||
+      target?.closest("textarea")
+    ) {
+      touchStartRef.current = null;
+      return;
+    }
+    touchStartRef.current = {
+      x: e.touches[0]!.clientX,
+      y: e.touches[0]!.clientY,
+    };
+  };
+
+  const onTouchEnd = (e: React.TouchEvent<HTMLDivElement>) => {
+    if (!touchStartRef.current || e.changedTouches.length !== 1) {
+      touchStartRef.current = null;
+      return;
+    }
+    const target = e.target as HTMLElement | null;
+    if (
+      target?.closest('[data-no-swipe="true"]') ||
+      target?.closest('[role="tree"]') ||
+      target?.closest('[role="dialog"]') ||
+      target?.closest("input") ||
+      target?.closest("textarea")
+    ) {
+      touchStartRef.current = null;
+      return;
+    }
+    const deltaX = e.changedTouches[0]!.clientX - touchStartRef.current.x;
+    const deltaY = e.changedTouches[0]!.clientY - touchStartRef.current.y;
+    touchStartRef.current = null;
+
+    if (Math.abs(deltaX) > Math.abs(deltaY) && Math.abs(deltaX) > 45) {
+      if (deltaX < 0 && segment === "list") {
+        setSegment("tree");
+      } else if (deltaX > 0 && segment === "tree") {
+        setSegment("list");
+      }
+    }
+  };
+
   const countsLabel = forest
     ? `${forest.roots.length} parents · ${
         forest.flat.length - forest.roots.length
@@ -113,7 +168,15 @@ export function CategoryManagerView() {
     : "…";
 
   return (
-    <div data-testid="manager-root" className="flex flex-col gap-stack-gap">
+    <div
+      data-testid="manager-root"
+      onTouchStart={onTouchStart}
+      onTouchEnd={onTouchEnd}
+      onTouchCancel={() => {
+        touchStartRef.current = null;
+      }}
+      className="flex flex-col gap-stack-gap pb-32"
+    >
       {/* Header */}
       <section className="flex items-start justify-between gap-3">
         <div>
@@ -129,38 +192,40 @@ export function CategoryManagerView() {
           <div
             role="tablist"
             aria-label="Categories view"
-            className="flex overflow-hidden rounded-full border border-hairline"
+            className="relative flex min-h-11 overflow-hidden rounded-full border border-hairline bg-card p-1 shadow-sm"
           >
-            <button
-              type="button"
-              role="tab"
-              aria-selected={segment === "list"}
-              data-testid="segment-list"
-              onClick={() => setSegment("list")}
-              className={cn(
-                "min-h-11 px-4 text-body font-medium transition-colors",
-                segment === "list"
-                  ? "bg-accent/10 text-accent"
-                  : "text-text-secondary"
-              )}
-            >
-              List
-            </button>
-            <button
-              type="button"
-              role="tab"
-              aria-selected={segment === "tree"}
-              data-testid="segment-tree"
-              onClick={() => setSegment("tree")}
-              className={cn(
-                "min-h-11 px-4 text-body font-medium transition-colors",
-                segment === "tree"
-                  ? "bg-accent/10 text-accent"
-                  : "text-text-secondary"
-              )}
-            >
-              Tree
-            </button>
+            {(["list", "tree"] as const).map((seg) => {
+              const active = segment === seg;
+              return (
+                <button
+                  key={seg}
+                  type="button"
+                  role="tab"
+                  aria-selected={active}
+                  data-testid={`segment-${seg}`}
+                  onClick={() => setSegment(seg)}
+                  className={cn(
+                    "relative z-10 flex min-h-11 min-w-16 items-center justify-center rounded-full px-4 text-body font-medium transition-colors focus-visible:outline-2 focus-visible:outline-accent",
+                    active
+                      ? "text-white font-semibold"
+                      : "text-text-secondary hover:text-text-primary"
+                  )}
+                >
+                  {active && (
+                    <motion.span
+                      layoutId="category-manager-segment-pill"
+                      className="absolute inset-0 rounded-full bg-accent shadow-sm"
+                      transition={
+                        reduceMotion
+                          ? { duration: 0 }
+                          : { type: "spring", stiffness: 350, damping: 28 }
+                      }
+                    />
+                  )}
+                  <span className="relative z-10 capitalize">{seg}</span>
+                </button>
+              );
+            })}
           </div>
           <AddCategoryButton onAdd={() => setEditorTarget({ editingId: null, initialParentId: null })} />
         </div>
@@ -221,6 +286,9 @@ export function CategoryManagerView() {
             money={money}
             onEditNode={(id: UUID) =>
               setEditorTarget({ editingId: id, initialParentId: null })
+            }
+            onAddCategory={() =>
+              setEditorTarget({ editingId: null, initialParentId: null })
             }
           />
           {archivedNodes.length > 0 && !searching && (
@@ -347,6 +415,7 @@ interface ListSegmentProps {
   onToggle: (id: string) => void;
   money: (cents: number) => string;
   onEditNode: (id: UUID) => void;
+  onAddCategory: () => void;
 }
 
 function ListSegment({
@@ -358,6 +427,7 @@ function ListSegment({
   onToggle,
   money,
   onEditNode,
+  onAddCategory,
 }: ListSegmentProps) {
   if (!forest) {
     return (
@@ -385,6 +455,17 @@ function ListSegment({
         icon
         title="No categories yet"
         body="Create your first parent category to start organizing spending."
+        action={
+          <button
+            type="button"
+            data-testid="empty-create-category-btn"
+            onClick={onAddCategory}
+            className="mt-2 flex items-center gap-1.5 rounded-xl bg-accent px-4 py-2.5 text-body font-semibold text-white shadow-md transition-all active:scale-95"
+          >
+            <Plus size={16} strokeWidth={2} />
+            Create Category
+          </button>
+        }
       />
     );
   }
@@ -411,11 +492,13 @@ function EmptyBlock({
   title,
   body,
   icon = false,
+  action,
 }: {
   testId: string;
   title: string;
   body: string;
   icon?: boolean;
+  action?: React.ReactNode;
 }) {
   return (
     <div
@@ -427,6 +510,7 @@ function EmptyBlock({
       )}
       <p className="text-title text-text-primary">{title}</p>
       <p className="max-w-xs text-body text-text-secondary">{body}</p>
+      {action}
     </div>
   );
 }

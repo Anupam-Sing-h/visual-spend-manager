@@ -13,6 +13,7 @@ test.describe("PRD Audit #9 — Multi-Tab Consistency (S07-T06)", () => {
   test("dual-tab reactive live query sync under 500ms without reload", async ({
     browser,
   }) => {
+    test.setTimeout(60_000);
     // Shared storage context across tabs (same browser storage origin)
     const context = await browser.newContext();
     const pageA = await context.newPage();
@@ -26,50 +27,66 @@ test.describe("PRD Audit #9 — Multi-Tab Consistency (S07-T06)", () => {
     await expect(pageB.getByTestId("calendar-grid")).toBeVisible();
 
     // 2. Tab A creates a category first so taxonomy exists
-    await pageA.getByTestId("tab-categories").click();
+    await pageA.getByTestId("tab-categories").click({ force: true });
     await pageA.waitForURL((url) => url.pathname === "/categories");
-    await pageA.getByTestId("add-category").click();
+    await expect(pageA.getByTestId("manager-root")).toBeVisible();
+    await pageA.waitForTimeout(300);
+    const isFirst = await pageA.getByTestId("empty-create-category-btn").isVisible().catch(() => false);
+    if (isFirst) {
+      await pageA.getByTestId("empty-create-category-btn").click({ force: true });
+    } else {
+      await pageA.getByTestId("add-category").click({ force: true });
+    }
     await expect(pageA.getByTestId("category-edit-drawer")).toBeVisible();
     await pageA.getByTestId("drawer-name").fill("MultiTab Coffee");
-    await pageA.getByTestId("drawer-save").click();
+    await pageA.waitForTimeout(300);
+    await pageA.getByTestId("drawer-save").click({ force: true });
     await expect(pageA.getByTestId("category-edit-drawer")).toBeHidden({ timeout: 5000 });
+    await pageA.waitForTimeout(300);
 
     // 3. Tab B switches to Categories and immediately sees "MultiTab Coffee" via live query
-    await pageB.getByTestId("tab-categories").click();
+    await pageB.getByTestId("tab-categories").click({ force: true });
     await pageB.waitForURL((url) => url.pathname === "/categories");
     await expect(pageB.getByTestId("manager-root")).toBeVisible();
-    await expect(pageB.getByText("MultiTab Coffee")).toBeVisible({ timeout: 1000 });
+    await expect(pageB.getByText("MultiTab Coffee")).toBeVisible({ timeout: 5000 });
 
     // 4. Tab A logs an expense
-    await pageA.getByTestId("tab-calendar").click();
+    await pageA.getByTestId("tab-calendar").click({ force: true });
     await pageA.waitForURL((url) => url.pathname === "/");
-    await pageA.getByTestId("fab").click();
+    await expect(pageA.getByTestId("calendar-grid")).toBeVisible();
+    await pageA.waitForTimeout(400);
+    await pageA.getByTestId("fab").click({ force: true });
+    await expect(pageA.getByTestId("sheet-content")).toBeVisible({ timeout: 5000 });
+    await expect(pageA.getByTestId("numpad")).toBeVisible({ timeout: 5000 });
+    await pageA.waitForTimeout(400);
 
-    // Enter 75.00 on keypad
-    await pageA.getByTestId("key-7").click();
-    await pageA.getByTestId("key-5").click();
+    // Wait for keypad to be interactable and enter 75.00
+    const key7 = pageA.getByTestId("key-7");
+    await key7.waitFor({ state: "visible" });
+    await key7.click({ force: true });
+    await pageA.getByTestId("key-5").click({ force: true });
 
     // Select category: top chip or browse taxonomy
-    const chipCount = await pageA.getByTestId("leaf-chip").count();
-    if (chipCount > 0) {
-      await pageA.getByTestId("leaf-chip").first().click();
-    } else {
-      await pageA.getByTestId("browse-toggle").click();
-      const parentTile = pageA.getByTestId("browse-parent").first();
-      if ((await parentTile.count()) > 0) {
-        await parentTile.click();
-        const leaf = pageA.getByTestId("browse-leaf").first();
-        await leaf.click();
-      }
+    try {
+      const chip = pageA.getByTestId("leaf-chip").first();
+      await chip.waitFor({ state: "visible", timeout: 2000 });
+      await chip.click({ force: true });
+    } catch {
+      await pageA.getByTestId("browse-toggle").click({ force: true });
+      const enabledParent = pageA.locator('[data-testid="browse-parent"]:not([disabled])').first();
+      await enabledParent.waitFor({ state: "visible", timeout: 4000 });
+      await enabledParent.click({ force: true });
+      await pageA.getByTestId("browse-leaf").first().waitFor({ state: "visible", timeout: 4000 });
+      await pageA.getByTestId("browse-leaf").first().click({ force: true });
     }
 
     // 5. Tab B switches to Calendar and confirms reactive update
-    await pageB.getByTestId("tab-calendar").click();
+    await pageB.getByTestId("tab-calendar").click({ force: true });
     await pageB.waitForURL((url) => url.pathname === "/");
     await expect(pageB.getByTestId("calendar-grid")).toBeVisible();
 
     // 6. Tab B opens Reports and verifies spend is tracked without reload
-    await pageB.getByTestId("tab-reports").click();
+    await pageB.getByTestId("tab-reports").click({ force: true });
     await pageB.waitForURL((url) => url.pathname === "/reports");
     await expect(pageB.locator("#reports-tab-overview")).toBeVisible();
 

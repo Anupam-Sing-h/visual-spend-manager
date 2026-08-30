@@ -140,6 +140,7 @@ export function PersistenceBanner() {
               <div className="flex items-center gap-3">
                 <Link
                   href="/settings/backup"
+                  prefetch={false}
                   data-testid="reminder-backup-link"
                   className="inline-flex items-center text-xs font-semibold text-accent hover:underline"
                 >

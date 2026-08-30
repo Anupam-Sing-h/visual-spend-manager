@@ -101,7 +101,7 @@ export function GaugeArc({
         aria-label={a11ySummary}
         data-testid={testId}
         viewBox={`0 0 ${SIZE} ${SIZE - 30}`}
-        className="mx-auto block max-w-56 text-text-secondary"
+        className="mx-auto block w-full max-w-[200px] text-text-secondary"
       >
       <path
         d={geo.trackPath}
@@ -144,9 +144,10 @@ export function GaugeArc({
       />
       <text
         x={CX}
-        y={CY - 6}
+        y={CY - 2}
         textAnchor="middle"
-        className={cn("fill-current text-currency tabular", KPI_STATUS_CLASS[status])}
+        style={{ fontSize: "22px" }}
+        className={cn("fill-current font-bold tabular tracking-tight", KPI_STATUS_CLASS[status])}
         data-testid={`${testId}-label`}
       >
         {label}
@@ -154,9 +155,10 @@ export function GaugeArc({
       {sublabel !== undefined ? (
         <text
           x={CX}
-          y={CY + 16}
+          y={CY + 15}
           textAnchor="middle"
-          className="fill-current text-body"
+          style={{ fontSize: sublabel.length > 18 ? "9px" : "10.5px" }}
+          className="fill-current uppercase font-medium tracking-wider text-text-secondary"
           data-testid={`${testId}-sublabel`}
         >
           {sublabel}

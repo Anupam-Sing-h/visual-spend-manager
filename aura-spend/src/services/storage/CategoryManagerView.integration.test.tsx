@@ -1,4 +1,4 @@
-import { act, render, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it } from "vitest";
 import { CategoryManagerView } from "@/components/categories/CategoryManagerView";
@@ -188,5 +188,78 @@ describe("CategoryManagerView (S04-T02)", () => {
   it("empty taxonomy renders the calm empty state (FR-X-02)", async () => {
     renderManager();
     expect(await screen.findByTestId("empty-state")).toBeInTheDocument();
+  });
+
+  it("horizontal swipe switches between List and Tree segments while isolating Tree canvas", async () => {
+    await seedStandardTaxonomy();
+    renderManager();
+
+    const root = await screen.findByTestId("manager-root");
+    expect(screen.getByTestId("segment-list")).toHaveAttribute("aria-selected", "true");
+
+    // Swipe left (deltaX = -80) on root switches to tree mode
+    fireEvent.touchStart(root, {
+      touches: [{ clientX: 200, clientY: 100 }],
+    });
+    fireEvent.touchEnd(root, {
+      changedTouches: [{ clientX: 120, clientY: 100 }],
+    });
+
+    await waitFor(() => {
+      expect(screen.getByTestId("segment-tree")).toHaveAttribute("aria-selected", "true");
+    });
+
+    // Swiping right on tree canvas (data-no-swipe="true") does NOT switch segment
+    const treeCanvas = await screen.findByTestId("tree-canvas");
+    fireEvent.touchStart(treeCanvas, {
+      touches: [{ clientX: 100, clientY: 100 }],
+    });
+    fireEvent.touchEnd(treeCanvas, {
+      changedTouches: [{ clientX: 200, clientY: 100 }],
+    });
+
+    expect(screen.getByTestId("segment-tree")).toHaveAttribute("aria-selected", "true");
+
+    // Swiping right on manager root (outside tree canvas) switches back to list mode
+    fireEvent.touchStart(root, {
+      touches: [{ clientX: 100, clientY: 50 }],
+    });
+    fireEvent.touchEnd(root, {
+      changedTouches: [{ clientX: 200, clientY: 50 }],
+    });
+
+    await waitFor(() => {
+      expect(screen.getByTestId("segment-list")).toHaveAttribute("aria-selected", "true");
+    });
+  });
+
+  it("multi-finger touch and touch cancellation do not trigger segment switching", async () => {
+    await seedStandardTaxonomy();
+    renderManager();
+
+    const root = await screen.findByTestId("manager-root");
+    expect(screen.getByTestId("segment-list")).toHaveAttribute("aria-selected", "true");
+
+    // Multi-finger gesture (2 touches) is ignored
+    fireEvent.touchStart(root, {
+      touches: [
+        { clientX: 200, clientY: 100 },
+        { clientX: 250, clientY: 100 },
+      ],
+    });
+    fireEvent.touchEnd(root, {
+      changedTouches: [{ clientX: 100, clientY: 100 }],
+    });
+    expect(screen.getByTestId("segment-list")).toHaveAttribute("aria-selected", "true");
+
+    // Touch canceled resets state cleanly
+    fireEvent.touchStart(root, {
+      touches: [{ clientX: 200, clientY: 100 }],
+    });
+    fireEvent.touchCancel(root);
+    fireEvent.touchEnd(root, {
+      changedTouches: [{ clientX: 100, clientY: 100 }],
+    });
+    expect(screen.getByTestId("segment-list")).toHaveAttribute("aria-selected", "true");
   });
 });

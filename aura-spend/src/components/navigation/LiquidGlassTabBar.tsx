@@ -89,8 +89,8 @@ export function LiquidGlassTabBar() {
               aria-current={active ? "page" : undefined}
               data-testid={`tab-${tab.label.toLowerCase()}`}
               className={cn(
-                "relative flex min-h-11 min-w-11 flex-1 flex-col items-center justify-center gap-0.5 rounded-xl px-2 py-1.5 text-label uppercase transition-colors focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-accent",
-                active ? "text-accent" : "text-text-secondary"
+                "relative flex min-h-11 min-w-11 flex-1 flex-col items-center justify-center gap-0.5 rounded-xl px-1 py-1.5 text-[11px] font-medium tracking-tight normal-case transition-colors focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-accent",
+                active ? "text-accent font-semibold" : "text-text-secondary hover:text-text-primary"
               )}
             >
               {active && (
@@ -105,8 +105,8 @@ export function LiquidGlassTabBar() {
                   }
                 />
               )}
-              <Icon size={22} strokeWidth={1.5} />
-              <span className="relative">{tab.label}</span>
+              <Icon size={20} strokeWidth={active ? 2 : 1.75} />
+              <span className="relative z-10 truncate text-[11px] leading-tight">{tab.label}</span>
             </Link>
           );
         })}

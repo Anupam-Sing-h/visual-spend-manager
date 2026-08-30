@@ -1,40 +1,46 @@
 import type { LucideIcon } from "lucide-react";
 import {
+  Baby,
+  BookOpen,
+  Briefcase,
   Bus,
   Car,
   Coffee,
   CreditCard,
+  Dog,
+  Dumbbell,
   Film,
+  Fuel,
   Gamepad2,
   Gift,
+  GraduationCap,
   Heart,
   HeartPulse,
   Home,
+  Music,
   PiggyBank,
+  Pill,
   Plane,
+  Receipt,
+  Shield,
+  Shirt,
   ShoppingBag,
   ShoppingCart,
+  Smartphone,
   Sparkles,
   Tag,
   Tags,
   Utensils,
   Wifi,
+  Wrench,
   Zap,
 } from "lucide-react";
 
 /**
- * Curated category-icon registry — the UNION of the Sprint-03 (badge/leaf
- * consumers) and Sprint-04 (manager/editor grid) vocabularies. A fixed
- * lucide subset — uniform 1.5px stroke, no saturated novelty — is the
- * entire selectable universe for the icon grid; free-form strings from
- * older snapshots resolve to a neutral fallback so nothing crashes.
- *
- * Static named imports keep lucide-react fully tree-shaken — a dynamic
- * `icons[name]` lookup would drag the entire icon set into every consuming
- * route (I21/I22 budget discipline).
+ * Curated category-icon registry.
+ * Static named imports keep lucide-react fully tree-shaken.
  */
 export const CATEGORY_ICONS = {
-  // Sprint-04 editor grid order (canonical curated sequence)
   utensils: Utensils,
   coffee: Coffee,
   "shopping-cart": ShoppingCart,
@@ -47,9 +53,6 @@ export const CATEGORY_ICONS = {
   "piggy-bank": PiggyBank,
   gift: Gift,
   tag: Tags,
-  // Sprint-03 badge vocabulary (aliases + extras)
-  cart: ShoppingCart,
-  bag: ShoppingBag,
   bus: Bus,
   wifi: Wifi,
   zap: Zap,
@@ -57,26 +60,85 @@ export const CATEGORY_ICONS = {
   gamepad: Gamepad2,
   card: CreditCard,
   sparkles: Sparkles,
+  book: BookOpen,
+  school: GraduationCap,
+  fitness: Dumbbell,
+  health: Pill,
+  tools: Wrench,
+  music: Music,
+  apparel: Shirt,
+  shield: Shield,
+  work: Briefcase,
+  baby: Baby,
+  pet: Dog,
+  fuel: Fuel,
+  phone: Smartphone,
+  receipt: Receipt,
 } as const satisfies Record<string, LucideIcon>;
 
 export type CategoryIconId = keyof typeof CATEGORY_ICONS;
 
-/** Stable insertion order = grid order in the edit drawer. */
-export const CATEGORY_ICON_IDS = Object.keys(CATEGORY_ICONS) as CategoryIconId[];
+/** Stable, deduplicated list of selectable icons for the edit drawer grid. */
+export const CATEGORY_ICON_IDS: readonly CategoryIconId[] = [
+  "utensils",
+  "coffee",
+  "shopping-cart",
+  "shopping-bag",
+  "car",
+  "home",
+  "plane",
+  "film",
+  "heart-pulse",
+  "piggy-bank",
+  "gift",
+  "tag",
+  "bus",
+  "wifi",
+  "zap",
+  "heart",
+  "gamepad",
+  "card",
+  "sparkles",
+  "book",
+  "school",
+  "fitness",
+  "health",
+  "tools",
+  "music",
+  "apparel",
+  "shield",
+  "work",
+  "baby",
+  "pet",
+  "fuel",
+  "phone",
+  "receipt",
+] as const;
 
-/** Wide lookup surface for arbitrary-string indexing (Sprint-03 consumers). */
-const ICON_LOOKUP: Record<string, LucideIcon> = CATEGORY_ICONS;
+/** Alias mappings for legacy IDs */
+const ALIASES: Record<string, LucideIcon> = {
+  cart: ShoppingCart,
+  bag: ShoppingBag,
+  tags: Tags,
+  "book-open": BookOpen,
+  "credit-card": CreditCard,
+};
 
 export function isCuratedIconId(value: string): value is CategoryIconId {
   return Object.hasOwn(CATEGORY_ICONS, value);
 }
 
-/** Sprint-04 API: typed curated id → icon, neutral `Tags` fallback. */
+/** Typed curated id → icon, neutral `Tags` fallback. */
 export function resolveCategoryIcon(icon: string): LucideIcon {
-  return isCuratedIconId(icon) ? CATEGORY_ICONS[icon] : Tags;
+  if (isCuratedIconId(icon)) return CATEGORY_ICONS[icon];
+  if (icon in ALIASES) return ALIASES[icon]!;
+  return Tags;
 }
 
-/** Sprint-03 API: arbitrary/legacy icon name → icon, neutral `Tag` fallback. */
+/** Arbitrary/legacy icon name → icon, neutral `Tag` fallback. */
 export function categoryIcon(name: string | undefined): LucideIcon {
-  return (name !== undefined && ICON_LOOKUP[name]) || Tag;
+  if (!name) return Tag;
+  if (isCuratedIconId(name)) return CATEGORY_ICONS[name];
+  if (name in ALIASES) return ALIASES[name]!;
+  return Tag;
 }

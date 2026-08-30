@@ -1,6 +1,8 @@
 "use client";
 
 import { memo } from "react";
+import Link from "next/link";
+import { Plus } from "lucide-react";
 import type { CategoryNode } from "@/types/models";
 import { categoryIcon } from "@/lib/categoryIcons";
 import { cn } from "@/lib/cn";
@@ -8,6 +10,7 @@ import { cn } from "@/lib/cn";
 interface SmartLeafChipsProps {
   chips: CategoryNode[] | undefined;
   onSelect: (category: CategoryNode) => void;
+  selectedId?: string | null;
 }
 
 /**
@@ -22,10 +25,11 @@ interface SmartLeafChipsProps {
 export const SmartLeafChips = memo(function SmartLeafChips({
   chips,
   onSelect,
+  selectedId,
 }: SmartLeafChipsProps) {
   return (
     <div className="w-full px-container-margin">
-      <p className="mb-2 text-label uppercase text-text-secondary">
+      <p className="mb-2 text-label uppercase text-text-secondary font-semibold">
         Quick categories
       </p>
       {chips === undefined ? (
@@ -35,9 +39,19 @@ export const SmartLeafChips = memo(function SmartLeafChips({
           ))}
         </div>
       ) : chips.length === 0 ? (
-        <p className="text-body text-text-secondary">
-          No categories yet — create one to start logging.
-        </p>
+        <div className="flex flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-hairline bg-card/40 p-4 text-center">
+          <p className="text-body text-text-secondary">
+            No categories yet — create one to start logging.
+          </p>
+          <Link
+            href="/categories"
+            data-testid="create-first-category-link"
+            className="flex min-h-10 items-center gap-1.5 rounded-full bg-accent px-4 text-body font-semibold text-white shadow-sm transition-transform active:scale-95"
+          >
+            <Plus size={16} strokeWidth={2} />
+            Create Category
+          </Link>
+        </div>
       ) : (
         <div
           role="group"
@@ -47,6 +61,7 @@ export const SmartLeafChips = memo(function SmartLeafChips({
         >
           {chips.map((category) => {
             const Icon = categoryIcon(category.icon);
+            const isSelected = selectedId === category.id;
             return (
               <button
                 key={category.id}
@@ -54,7 +69,12 @@ export const SmartLeafChips = memo(function SmartLeafChips({
                 data-testid="leaf-chip"
                 data-category-id={category.id}
                 onClick={() => onSelect(category)}
-                className="flex min-h-16 w-[76px] shrink-0 flex-col items-center justify-center gap-1 rounded-card border border-hairline bg-card transition-colors active:bg-hairline"
+                className={cn(
+                  "flex min-h-16 w-[76px] shrink-0 flex-col items-center justify-center gap-1 rounded-card border transition-all active:scale-95",
+                  isSelected
+                    ? "border-accent bg-accent/15 ring-2 ring-accent"
+                    : "border-hairline bg-card hover:border-hairline/80"
+                )}
               >
                 <span
                   aria-hidden="true"

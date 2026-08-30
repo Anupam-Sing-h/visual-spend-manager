@@ -1,5 +1,6 @@
 "use client";
 
+import { motion, useReducedMotion } from "motion/react";
 import { useAppStore, type CalendarViewMode } from "@/stores/useAppStore";
 import { cn } from "@/lib/cn";
 
@@ -9,20 +10,19 @@ const MODES: Array<{ value: CalendarViewMode; label: string }> = [
 ];
 
 /**
- * iOS-style segmented control (stitch screens 1–2): month ⇄ week toggle.
- * The choice lives in the store (persisted via view prefs — FR-CAL-06);
- * switching re-renders only the view slot, never the shell (I14).
+ * Segmented control matching the Reports tab bar: Month ⇄ Week toggle.
  */
 export function CalendarModeToggle() {
   const viewMode = useAppStore((s) => s.viewMode);
   const setViewMode = useAppStore((s) => s.setViewMode);
+  const reduceMotion = useReducedMotion();
 
   return (
     <div
       role="tablist"
       aria-label="Calendar mode"
       data-testid="mode-toggle"
-      className="mx-auto mb-stack-gap flex w-full max-w-56 rounded-lg border border-hairline bg-hairline/40 p-1"
+      className="relative mx-auto mb-stack-gap flex w-full max-w-xs overflow-hidden rounded-full border border-hairline bg-card p-1 shadow-sm"
     >
       {MODES.map((mode) => {
         const active = viewMode === mode.value;
@@ -35,13 +35,24 @@ export function CalendarModeToggle() {
             data-testid={`mode-${mode.value}`}
             onClick={() => setViewMode(mode.value)}
             className={cn(
-              "min-h-9 flex-1 rounded-md px-3 text-label font-semibold uppercase transition-colors",
+              "relative z-10 flex-1 rounded-full py-2 text-body font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent",
               active
-                ? "bg-card text-text-primary shadow-sm"
+                ? "text-white font-semibold"
                 : "text-text-secondary hover:text-text-primary"
             )}
           >
-            {mode.label}
+            {active && (
+              <motion.span
+                layoutId="calendar-mode-toggle-pill"
+                className="absolute inset-0 rounded-full bg-accent shadow-sm"
+                transition={
+                  reduceMotion
+                    ? { duration: 0 }
+                    : { type: "spring", stiffness: 350, damping: 28 }
+                }
+              />
+            )}
+            <span className="relative z-10">{mode.label}</span>
           </button>
         );
       })}

@@ -65,7 +65,7 @@ export default function BackupVaultPage() {
     : "Never";
 
   return (
-    <div className="p-container-margin max-w-lg mx-auto pb-32">
+    <div className="p-container-margin max-w-lg mx-auto pb-40">
       {/* Top bar */}
       <header className="mb-6 flex items-center justify-between">
         <Link

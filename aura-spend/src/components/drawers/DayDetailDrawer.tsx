@@ -63,13 +63,13 @@ export function DayDetailDrawer() {
           <span className="rounded-full border border-hairline bg-card px-3 py-1 text-body tabular text-text-primary">
             Spent {formatCents(breakdown.expenseTotalCents, currencyCode)}
           </span>
-          <span className="text-[12px] text-text-secondary" suppressHydrationWarning>
-            {format(parseISO(date), "MMMM d")}
+          <span className="text-[12px] text-text-secondary">
+            {transactions?.length ?? 0} {(transactions?.length ?? 0) === 1 ? "transaction" : "transactions"}
           </span>
         </div>
       </div>
 
-      <div className="overflow-y-auto px-container-margin pb-4">
+      <div className="px-container-margin pb-8">
         {breakdown.expenseGroups.length === 0 &&
         breakdown.incomeGroups.length === 0 ? (
           <p className="py-6 text-center text-body text-text-secondary">

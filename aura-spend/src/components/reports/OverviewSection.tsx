@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo } from "react";
+import { format, parseISO } from "date-fns";
 import { ArrowRight, TrendingDown, TrendingUp } from "lucide-react";
 import {
   useLiveBudgetForMonth,
@@ -204,7 +205,7 @@ export function OverviewSection() {
           detail={
             peakDay === null
               ? "No expenses logged"
-              : `${peakDay.isoDate} · ${peakTxCount} tx`
+              : `${format(parseISO(peakDay.isoDate), "MMM d")} · ${peakTxCount} tx`
           }
         />
       </div>
@@ -285,7 +286,7 @@ export function OverviewSection() {
                 <span className="text-body tabular text-text-secondary" data-testid="overview-top3-share">
                   {entry.shareBp === null ? "—" : formatBpAsPercent(entry.shareBp)}
                 </span>
-                <span className="w-20 text-right text-body tabular text-text-primary">
+                <span className="shrink-0 text-right text-body tabular text-text-primary">
                   {formatCents(entry.totalCents, currency)}
                 </span>
               </li>

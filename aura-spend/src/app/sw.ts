@@ -25,11 +25,15 @@ const ROUTE_PRECACHE_ENTRIES: (PrecacheEntry | string)[] = [
   { url: "/ledger.html", revision: "v4.0.0" },
   { url: "/reports.html", revision: "v4.0.0" },
   { url: "/settings.html", revision: "v4.0.0" },
+  { url: "/settings/backup.html", revision: "v4.0.0" },
+  { url: "/settings/theme.html", revision: "v4.0.0" },
   { url: "/index.txt", revision: "v4.0.0" },
   { url: "/categories.txt", revision: "v4.0.0" },
   { url: "/ledger.txt", revision: "v4.0.0" },
   { url: "/reports.txt", revision: "v4.0.0" },
   { url: "/settings.txt", revision: "v4.0.0" },
+  { url: "/settings/backup.txt", revision: "v4.0.0" },
+  { url: "/settings/theme.txt", revision: "v4.0.0" },
 ];
 
 /**
@@ -79,12 +83,31 @@ const serwist = new Serwist({
               if (cachedResponse) return cachedResponse;
               const precached = await serwist.matchPrecache(request);
               if (precached) return precached;
-              // Fallback to route URL
+              // Fallback to route URL variants
               const url = new URL(request.url);
-              if (url.pathname.endsWith(".txt")) {
-                const htmlPath = url.pathname.replace(/\.txt$/, ".html");
-                const htmlMatch = await serwist.matchPrecache(htmlPath);
-                if (htmlMatch) return htmlMatch;
+              const path = url.pathname;
+              if (path.endsWith(".txt")) {
+                const candidates = [
+                  path.replace(/\.txt$/, "/index.txt"),
+                  path.replace(/\.txt$/, "/index.html"),
+                  path.replace(/\.txt$/, ".html"),
+                  path.replace(/\.txt$/, "/"),
+                  path.replace(/\.txt$/, ""),
+                ];
+                for (const candidate of candidates) {
+                  const match = await serwist.matchPrecache(candidate);
+                  if (match) return match;
+                }
+              }
+              const routeCandidates = [
+                path,
+                path.endsWith(".html") ? path : `${path}.html`,
+                path.endsWith("/") ? path.slice(0, -1) : `${path}/`,
+                path.endsWith("/") ? `${path}index.html` : `${path}/index.html`,
+              ];
+              for (const candidate of routeCandidates) {
+                const match = await serwist.matchPrecache(candidate);
+                if (match) return match;
               }
               return undefined;
             },
