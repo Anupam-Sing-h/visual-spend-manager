@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { openQuickLogDrawer } from "./helpers";
 
 declare global {
   interface Window {
@@ -54,8 +55,9 @@ test.describe("S03 — Calendar Hub", () => {
     // every per-run maximum is attached as evidence.
     const runs: number[] = [];
     for (let attempt = 0; attempt < 3; attempt++) {
-      await page.goto("/");
-      await expect(page.getByTestId("calendar-grid")).toBeVisible();
+      await page.goto("/", { waitUntil: "networkidle" });
+      await expect(page.getByTestId("calendar-grid")).toBeVisible({ timeout: 15000 });
+      await page.waitForTimeout(300);
       runs.push(
         (await page.evaluate(() =>
           Math.max(0, ...(window.__longTasks as number[]))
@@ -73,18 +75,15 @@ test.describe("S03 — Calendar Hub", () => {
   test("2-Tap flow: FAB → type amount → tap chip ⇒ persisted and visible after reload", async ({
     page,
   }, testInfo) => {
-    await page.goto("/");
+    await page.goto("/", { waitUntil: "networkidle" });
     await expect(page.getByTestId("calendar-grid")).toBeVisible();
     await expect(page.getByTestId("fab")).toBeVisible();
 
     // First run needs at least one category: create it via the browse picker
     // inside Quick-Log itself — proving the fallback path end-to-end too.
     const started = Date.now();
-    await page.getByTestId("fab").click({ force: true });
-    await expect(page.getByTestId("numpad")).toBeVisible();
-    await page.waitForTimeout(400);
+    await openQuickLogDrawer(page);
     const key4 = page.getByTestId("key-4");
-    await key4.waitFor({ state: "visible" });
     await key4.click({ force: true });
     await page.getByTestId("key-5").click({ force: true });
     await page.getByTestId("key-0").click({ force: true });
@@ -123,7 +122,7 @@ test.describe("S03 — Calendar Hub", () => {
   });
 
   test("mode toggle persists across reload (FR-CAL-06)", async ({ page }) => {
-    await page.goto("/");
+    await page.goto("/", { waitUntil: "networkidle" });
     await expect(page.getByTestId("mode-toggle")).toBeVisible();
 
     await page.getByTestId("mode-week").click({ force: true });
@@ -140,15 +139,13 @@ test.describe("S03 — Calendar Hub", () => {
   test("day cell opens Day Detail with grouped rows and Log-on-this-Day prefill", async ({
     page,
   }) => {
-    await page.goto("/");
+    await page.goto("/", { waitUntil: "networkidle" });
     await expect(page.getByTestId("calendar-grid")).toBeVisible();
 
     // Log something first so groups have content (reuse quick path).
-    await page.getByTestId("fab").click({ force: true });
-    await expect(page.getByTestId("numpad")).toBeVisible();
-    await page.waitForTimeout(400);
+    await openQuickLogDrawer(page);
     const key2 = page.getByTestId("key-2");
-    await key2.waitFor({ state: "visible" });
+    // Helper already verified keys - click directly
     await key2.click({ force: true });
     await page.getByTestId("browse-toggle").click({ force: true });
     const parentTile = page.locator('[data-testid="browse-parent"]:not([disabled])').first();

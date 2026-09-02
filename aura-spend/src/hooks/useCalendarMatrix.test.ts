@@ -2,6 +2,7 @@ import { renderHook } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import {
   buildCalendarMatrix,
+  currentIsoDate,
   useCalendarMatrix,
   type CalendarCell,
 } from "@/hooks/useCalendarMatrix";
@@ -125,10 +126,12 @@ describe("useCalendarMatrix hook", () => {
   });
 
   it("isToday reflects the real clock exactly once in the grid", () => {
-    const { result } = renderHook(() => useCalendarMatrix("2026-08"));
+    const today = currentIsoDate();
+    const currentMonth = today.slice(0, 7);
+    const { result } = renderHook(() => useCalendarMatrix(currentMonth));
     const todays = result.current.flat().filter((c) => c.isToday);
     expect(todays).toHaveLength(1);
-    expect(todays[0]!.isoDate).toMatch(/^\d{4}-\d{2}-\d{2}$/);
-    expect(todays[0]!.inMonth).toBe(true); // test runs while Aug 2026 is current
+    expect(todays[0]!.isoDate).toBe(today);
+    expect(todays[0]!.inMonth).toBe(true);
   });
 });

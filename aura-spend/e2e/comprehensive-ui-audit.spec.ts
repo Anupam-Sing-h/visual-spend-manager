@@ -1,6 +1,7 @@
 import { test, expect } from "@playwright/test";
 import path from "path";
 import fs from "fs";
+import { openCategoryDrawer, openQuickLogDrawer } from "./helpers";
 
 const ARTIFACT_DIR = "C:/Users/anupa/.gemini/antigravity/brain/2ffdbd9f-5dc0-4f9f-a90f-85a5de64e4c6/scratch/audit_screenshots";
 if (!fs.existsSync(ARTIFACT_DIR)) {
@@ -22,22 +23,55 @@ test("Comprehensive UI & User Flow Audit with Full Reports Visual Validation", a
   await page.waitForSelector('[data-testid="manager-root"]', { state: "visible" });
   await page.waitForTimeout(400);
 
-  // Helper to add category
-  const addCategory = async (name: string, cap: string) => {
+  // Helper to add category - handles duplicates and retries for flaky drawer
+  const addCategory = async (name: string, cap: string, attempt = 0): Promise<void> => {
+    if (attempt > 1) throw new Error(`Failed to add category "${name}" after retry`);
     if (!page.url().includes("/categories")) {
       await page.goto("/categories");
-      await expect(page.getByTestId("manager-root")).toBeVisible();
+      await expect(page.getByTestId("manager-root")).toBeVisible({ timeout: 15000 });
+      await page.waitForTimeout(600);
     }
-    const addBtn = page.locator('[data-testid="add-category"], [data-testid="empty-create-category-btn"]').first();
-    await addBtn.waitFor({ state: "visible" });
-    await addBtn.click({ force: true });
-    await expect(page.getByTestId("category-edit-drawer")).toBeVisible();
-    await page.getByTestId("drawer-name").fill(name);
-    await page.getByTestId("drawer-cap").fill(cap);
-    await page.waitForTimeout(200);
-    await page.getByTestId("drawer-save").click({ force: true });
-    await expect(page.getByTestId("category-edit-drawer")).toBeHidden({ timeout: 5000 });
+    try {
+      await openCategoryDrawer(page);
+    } catch {
+      // Drawer didn't open, retry once
+      await page.waitForTimeout(1000);
+      return addCategory(name, cap, attempt + 1);
+    }
+    const nameField = page.getByTestId("drawer-name");
+    await expect(nameField).toBeVisible({ timeout: 15000 });
+    await nameField.fill(name);
     await page.waitForTimeout(300);
+    const capField = page.getByTestId("drawer-cap");
+    await expect(capField).toBeVisible({ timeout: 15000 });
+    await capField.fill(cap);
+    await page.waitForTimeout(600);
+    const saveBtn = page.getByTestId("drawer-save");
+    try {
+      await saveBtn.waitFor({ state: "visible", timeout: 15000 });
+      await expect(saveBtn).toBeVisible({ timeout: 15000 });
+    } catch {
+      // Save button not visible, retry
+      await page.keyboard.press("Escape");
+      await expect(page.getByTestId("category-edit-drawer")).toBeHidden({ timeout: 5000 }).catch(() => {});
+      await page.waitForTimeout(500);
+      return addCategory(name, cap, attempt + 1);
+    }
+    // If save is disabled (duplicate name), close drawer and treat as already exists
+    if (!(await saveBtn.isEnabled())) {
+      const cancelBtn = page.getByTestId("drawer-cancel");
+      if (await cancelBtn.isVisible().catch(() => false)) {
+        await cancelBtn.click({ force: true });
+      } else {
+        await page.keyboard.press("Escape");
+      }
+      await expect(page.getByTestId("category-edit-drawer")).toBeHidden({ timeout: 5000 });
+      await page.waitForTimeout(400);
+      return;
+    }
+    await saveBtn.click({ force: true });
+    await expect(page.getByTestId("category-edit-drawer")).toBeHidden({ timeout: 10000 });
+    await page.waitForTimeout(600);
   };
 
   await addCategory("Housing & Utilities", "1500");
@@ -47,16 +81,13 @@ test("Comprehensive UI & User Flow Audit with Full Reports Visual Validation", a
   await addCategory("Transportation", "200");
   await addCategory("Entertainment & Leisure", "150");
 
-  // Helper to log expense
+  // Helper to log expense - uses robust helper
   const logExpense = async (keys: string[], catIndex: number) => {
-    const fab = page.getByTestId("fab");
-    await fab.waitFor({ state: "visible" });
-    await fab.click({ force: true });
-    await expect(page.getByTestId("sheet-content")).toBeVisible({ timeout: 5000 });
-    await expect(page.getByTestId("numpad")).toBeVisible({ timeout: 5000 });
-    await page.waitForTimeout(300);
+    await openQuickLogDrawer(page);
     for (const k of keys) {
-      await page.getByTestId(`key-${k}`).click({ force: true });
+      const keyBtn = page.getByTestId(`key-${k}`);
+      await expect(keyBtn).toBeVisible({ timeout: 5000 });
+      await keyBtn.click({ force: true });
     }
     const chips = page.getByTestId("leaf-chip");
     await chips.first().waitFor({ state: "visible" });

@@ -16,14 +16,14 @@ test.describe("S01-T04 persistent shell evidence", () => {
   test("tab switches keep the shell mounted with zero unmount flicker", async ({
     page,
   }) => {
-    await page.goto("/");
+    await page.goto("/", { waitUntil: "networkidle" });
     await expect(page.getByTestId("tab-calendar")).toBeVisible();
     await page.waitForTimeout(400);
 
     for (const [tabId, route] of TAB_ROUTES.slice(1)) {
       const t0 = Date.now();
       await page.getByTestId(tabId).click();
-      await page.waitForURL(route);
+      await page.waitForURL((url) => url.pathname === route);
       const elapsed = Date.now() - t0;
       expect(elapsed, `perceived switch to ${route}`).toBeLessThan(3000);
       await expect(page.getByTestId(tabId)).toBeVisible();

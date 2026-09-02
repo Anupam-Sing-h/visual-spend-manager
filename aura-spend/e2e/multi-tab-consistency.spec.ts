@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { openQuickLogDrawer } from "./helpers";
 
 /**
  * PRD Audit #9 — Multi-Tab Consistency Smoke Suite (S07-T06).
@@ -55,10 +56,7 @@ test.describe("PRD Audit #9 — Multi-Tab Consistency (S07-T06)", () => {
     await pageA.waitForURL((url) => url.pathname === "/");
     await expect(pageA.getByTestId("calendar-grid")).toBeVisible();
     await pageA.waitForTimeout(400);
-    await pageA.getByTestId("fab").click({ force: true });
-    await expect(pageA.getByTestId("sheet-content")).toBeVisible({ timeout: 5000 });
-    await expect(pageA.getByTestId("numpad")).toBeVisible({ timeout: 5000 });
-    await pageA.waitForTimeout(400);
+    await openQuickLogDrawer(pageA);
 
     // Wait for keypad to be interactable and enter 75.00
     const key7 = pageA.getByTestId("key-7");
@@ -106,12 +104,12 @@ test.describe("PRD Audit #9 — Multi-Tab Consistency (S07-T06)", () => {
     await expect(pageA.getByTestId("calendar-grid")).toBeVisible();
     await expect(pageB.getByTestId("calendar-grid")).toBeVisible();
 
-    // Tab A opens QuickLog drawer
-    await pageA.getByTestId("fab").click();
-    await expect(pageA.getByTestId("numpad")).toBeVisible();
+    // Tab A opens QuickLog drawer - robust helper ensures full render
+    await openQuickLogDrawer(pageA);
 
-    // Tab B's drawer must remain closed
+    // Tab B's drawer must remain closed - verify isolation
     await expect(pageB.getByTestId("numpad")).toHaveCount(0);
+    await expect(pageB.getByTestId("sheet-content")).toHaveCount(0);
 
     // Tab A closes drawer via Escape
     await pageA.keyboard.press("Escape");

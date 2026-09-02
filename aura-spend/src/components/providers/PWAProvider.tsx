@@ -165,8 +165,11 @@ export function PWAProvider({ children }: { children: React.ReactNode }) {
 
     // Guarded reload on controllerchange (Invariant I24)
     let refreshing = false;
+    const hadControllerOnBoot = !!navigator.serviceWorker.controller;
     const handleControllerChange = () => {
       if (refreshing) return;
+      // On first boot/install (no controller initially), claiming does not require a page reload
+      if (!hadControllerOnBoot) return;
       refreshing = true;
 
       // Loop guard: prevent infinite reload loops
