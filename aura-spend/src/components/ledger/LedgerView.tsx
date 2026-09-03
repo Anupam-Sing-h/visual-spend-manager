@@ -130,6 +130,24 @@ export function LedgerView() {
     setDateTo(null);
   };
 
+  const handlePresetDate = (preset: "this-month" | "last-30" | "all-time") => {
+    if (preset === "all-time") {
+      setDateFrom(null);
+      setDateTo(null);
+    } else if (preset === "this-month") {
+      const ym = todayIso.slice(0, 7);
+      const [y, m] = ym.split("-").map(Number);
+      const lastDay = new Date(Date.UTC(y!, m!, 0)).getUTCDate();
+      setDateFrom(`${ym}-01`);
+      setDateTo(`${ym}-${String(lastDay).padStart(2, "0")}`);
+    } else if (preset === "last-30") {
+      const now = new Date(`${todayIso}T12:00:00Z`);
+      const past = new Date(now.getTime() - 30 * 86400000);
+      setDateFrom(past.toISOString().slice(0, 10));
+      setDateTo(todayIso);
+    }
+  };
+
   if (filtered === null || dayGroups === null || visibleGroups === null) {
     return (
       <div
@@ -145,7 +163,7 @@ export function LedgerView() {
   return (
     <div data-testid="ledger-view" className="flex flex-col gap-stack-gap">
       {/* Search + Filter controls */}
-      <div className="flex flex-col gap-2">
+      <div className="flex flex-col gap-2.5">
         <input
           type="search"
           placeholder="Search notes, categories, tags"
@@ -153,15 +171,47 @@ export function LedgerView() {
           onChange={(e) => setQuery(e.target.value)}
           aria-label="Search transactions"
           data-testid="ledger-search"
-          className="min-h-11 rounded-card border border-hairline bg-card px-3 text-body text-text-primary placeholder:text-text-secondary"
+          className="min-h-11 rounded-card border border-hairline bg-card px-3 text-body text-text-primary placeholder:text-text-secondary focus:border-accent focus:outline-none"
         />
-        <div className="flex flex-wrap gap-2">
+
+        {/* Quick Date Presets */}
+        <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5">
+          <span className="text-[11px] font-semibold uppercase text-text-secondary mr-1 shrink-0">
+            Presets:
+          </span>
+          <button
+            type="button"
+            data-testid="preset-this-month"
+            onClick={() => handlePresetDate("this-month")}
+            className="rounded-full border border-hairline bg-card/60 px-2.5 py-1 text-[12px] font-medium text-text-secondary hover:border-accent hover:text-accent transition-colors shrink-0"
+          >
+            This Month
+          </button>
+          <button
+            type="button"
+            data-testid="preset-last-30"
+            onClick={() => handlePresetDate("last-30")}
+            className="rounded-full border border-hairline bg-card/60 px-2.5 py-1 text-[12px] font-medium text-text-secondary hover:border-accent hover:text-accent transition-colors shrink-0"
+          >
+            Last 30 Days
+          </button>
+          <button
+            type="button"
+            data-testid="preset-all-time"
+            onClick={() => handlePresetDate("all-time")}
+            className="rounded-full border border-hairline bg-card/60 px-2.5 py-1 text-[12px] font-medium text-text-secondary hover:border-accent hover:text-accent transition-colors shrink-0"
+          >
+            All Time
+          </button>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2 rounded-card border border-hairline/70 bg-card/40 p-2">
           <select
             aria-label="Filter by type"
             value={type}
             onChange={(e) => setType(e.target.value as LedgerFilters["type"])}
             data-testid="ledger-type-filter"
-            className="min-h-11 rounded-full border border-hairline bg-card px-3 text-body text-text-primary"
+            className="min-h-9 rounded-full border border-hairline bg-card px-3 text-[13px] text-text-primary focus:border-accent focus:outline-none"
           >
             <option value="all">All types</option>
             <option value="expense">Expense</option>
@@ -174,7 +224,7 @@ export function LedgerView() {
             value={subtreeFilterId ?? ""}
             onChange={(e) => setSubtreeFilter(e.target.value || null)}
             data-testid="ledger-category-filter"
-            className="min-h-11 rounded-full border border-hairline bg-card px-3 text-body text-text-primary"
+            className="min-h-9 max-w-[180px] truncate rounded-full border border-hairline bg-card px-3 text-[13px] text-text-primary focus:border-accent focus:outline-none"
           >
             <option value="">All categories</option>
             {(categories ?? []).map((cat) => (
@@ -184,22 +234,25 @@ export function LedgerView() {
             ))}
           </select>
 
-          <input
-            type="date"
-            aria-label="Filter from date"
-            value={dateFrom ?? ""}
-            onChange={(e) => setDateFrom(e.target.value || null)}
-            data-testid="ledger-date-from"
-            className="min-h-11 rounded-full border border-hairline bg-card px-3 text-body text-text-primary"
-          />
-          <input
-            type="date"
-            aria-label="Filter to date"
-            value={dateTo ?? ""}
-            onChange={(e) => setDateTo(e.target.value || null)}
-            data-testid="ledger-date-to"
-            className="min-h-11 rounded-full border border-hairline bg-card px-3 text-body text-text-primary"
-          />
+          <div className="flex items-center gap-1">
+            <input
+              type="date"
+              aria-label="Filter from date"
+              value={dateFrom ?? ""}
+              onChange={(e) => setDateFrom(e.target.value || null)}
+              data-testid="ledger-date-from"
+              className="min-h-9 rounded-full border border-hairline bg-card px-2.5 text-[12px] text-text-primary focus:border-accent focus:outline-none"
+            />
+            <span className="text-text-secondary text-[12px]">→</span>
+            <input
+              type="date"
+              aria-label="Filter to date"
+              value={dateTo ?? ""}
+              onChange={(e) => setDateTo(e.target.value || null)}
+              data-testid="ledger-date-to"
+              className="min-h-9 rounded-full border border-hairline bg-card px-2.5 text-[12px] text-text-primary focus:border-accent focus:outline-none"
+            />
+          </div>
         </div>
       </div>
 
