@@ -254,8 +254,34 @@ export function TrendsSection() {
 
   const { series, cap, projected, buckets, peakDays, sevenDayPoints, avg7DayCents } = derived;
 
+  let velocityInsight: string | null = null;
+  const { weekdayAvgCents, weekendAvgCents } = buckets;
+  if (weekdayAvgCents > 0 || weekendAvgCents > 0) {
+    if (weekendAvgCents > weekdayAvgCents && weekdayAvgCents > 0) {
+      const diffPct = Math.round(((weekendAvgCents - weekdayAvgCents) / weekdayAvgCents) * 100);
+      velocityInsight = `💡 Weekend spending averages ${diffPct}% higher than weekdays (${formatCents(weekendAvgCents, currency)} vs ${formatCents(weekdayAvgCents, currency)})`;
+    } else if (weekdayAvgCents > weekendAvgCents && weekendAvgCents > 0) {
+      const diffPct = Math.round(((weekdayAvgCents - weekendAvgCents) / weekendAvgCents) * 100);
+      velocityInsight = `💡 Weekday spending averages ${diffPct}% higher than weekends (${formatCents(weekdayAvgCents, currency)} vs ${formatCents(weekendAvgCents, currency)})`;
+    } else {
+      velocityInsight = `💡 Spending is evenly balanced between weekdays and weekends (${formatCents(weekdayAvgCents, currency)}/day)`;
+    }
+  }
+
   return (
     <div data-testid="trends-section" className="flex flex-col gap-stack-gap max-w-full overflow-hidden">
+      {velocityInsight && (
+        <aside
+          aria-label="Financial takeaway"
+          data-testid="trends-insight-banner"
+          className="flex items-center gap-2 rounded-card border border-accent/25 bg-accent/5 p-3 text-body text-text-primary"
+        >
+          <span className="text-[13px] font-medium leading-snug">
+            {velocityInsight}
+          </span>
+        </aside>
+      )}
+
       {/* Card 1: Spending Velocity */}
       <section
         aria-label="Spending velocity"
