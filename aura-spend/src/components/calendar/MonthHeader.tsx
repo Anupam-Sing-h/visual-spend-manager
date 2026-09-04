@@ -58,7 +58,7 @@ export function MonthHeader() {
   if (yearMonth === null) return null;
 
   const title = format(
-    new Date(Number(yearMonth.slice(0, 4)), Number(yearMonth.slice(5, 7)) - 1, 1),
+    new Date(Number(yearMonth.slice(0, 4)), Number(yearMonth.slice(5, 7)) - 1, 1, 12, 0, 0),
     "MMMM yyyy"
   );
 

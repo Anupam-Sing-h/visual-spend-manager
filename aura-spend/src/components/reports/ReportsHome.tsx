@@ -38,11 +38,11 @@ const TABS: ReadonlyArray<{ id: ReportsTab; label: string }> = [
   { id: "trends", label: "Trends" },
 ];
 
-/** "2026-08" -> "August 2026" (client-only render — I07). */
+/** "2026-08" -> "August 2026" (client-only render — I07). Anchored to midday for timezone stability. */
 export function formatMonthLabel(yearMonth: string, locale = "en-US"): string {
   const year = Number(yearMonth.slice(0, 4));
   const month = Number(yearMonth.slice(5, 7));
-  return new Date(year, month - 1, 1).toLocaleString(locale, {
+  return new Date(year, month - 1, 1, 12, 0, 0).toLocaleString(locale, {
     month: "long",
     year: "numeric",
   });
