@@ -104,7 +104,11 @@ export const useAppStore = create<AppStoreState>()((set, get) => ({
     ),
 
   openDayDetail: (date) =>
-    set({ activeDrawer: { name: "day-detail", date }, activeDate: date }),
+    set({
+      activeDrawer: { name: "day-detail", date },
+      activeDate: date,
+      activeMonth: date.slice(0, 7),
+    }),
 
   openBillDetail: (billId) =>
     set({ activeDrawer: { name: "bill-detail", billId } }),

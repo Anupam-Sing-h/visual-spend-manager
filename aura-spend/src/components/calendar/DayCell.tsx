@@ -70,7 +70,7 @@ export const DayCell = memo(function DayCell({
     >
       <span
         className={cn(
-          "text-[10px] font-semibold leading-none",
+          "text-[11px] font-bold leading-none",
           isToday ? "text-accent" : "text-text-secondary"
         )}
       >
@@ -80,12 +80,12 @@ export const DayCell = memo(function DayCell({
       {billDots !== undefined && (
         <span
           aria-hidden="true"
-          className="pointer-events-none absolute inset-x-1 bottom-3 flex items-center justify-center gap-0.5"
+          className="pointer-events-none absolute inset-x-1 bottom-3 flex items-center justify-center gap-1"
         >
           {billDots.colors.map((color, index) => (
             <span
               key={index}
-              className="h-1 w-1 rounded-full"
+              className="h-1 w-1 rounded-full shadow-xs"
               style={{ backgroundColor: color }}
             />
           ))}
@@ -100,7 +100,7 @@ export const DayCell = memo(function DayCell({
       {billDots?.hasOverdue && (
         <span
           aria-hidden="true"
-          className="pointer-events-none absolute right-1 top-1 h-1.5 w-1.5 rounded-full"
+          className="pointer-events-none absolute right-1.5 top-1.5 h-1.5 w-1.5 rounded-full ring-1 ring-card"
           style={{ backgroundColor: "var(--tint-coral-fg)" }}
         />
       )}
@@ -109,8 +109,8 @@ export const DayCell = memo(function DayCell({
         className={cn(
           "self-end text-right text-[10px] leading-none text-text-primary",
           totalLabel === null
-            ? "text-text-secondary opacity-60"
-            : undefined,
+            ? "text-text-secondary/50 font-normal"
+            : "font-semibold",
           "tabular currency-sensitive"
         )}
       >

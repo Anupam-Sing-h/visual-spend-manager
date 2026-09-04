@@ -142,24 +142,34 @@ export function AllocationPanel({
       </ul>
 
       {/* THE exact-sum guarantee line (PRD FR-CAT-06) */}
-      <p
+      <div
         data-testid="guarantee-line"
-        className="text-label normal-case text-text-secondary"
+        className="flex flex-col gap-1 text-label normal-case text-text-secondary"
       >
         {hasPositiveWeight ? (
           <>
-            Splits exactly:{" "}
-            <strong className="tabular text-text-primary">
-              {parentCapCents.toLocaleString("en-US")}¢
-            </strong>{" "}
-            — preview sum{" "}
-            <span className="tabular">{previewSum.toLocaleString("en-US")}¢</span>{" "}
-            (largest-remainder, zero drift)
+            <div className="flex items-center gap-1.5">
+              <span className="inline-flex items-center rounded-full bg-[var(--tint-mint-bg)] px-2 py-0.5 text-[11px] font-semibold text-[var(--tint-mint-fg)]">
+                ✓ 100% Allocated
+              </span>
+              <span className="text-body font-medium text-text-primary">
+                {formatCents(parentCapCents, currency)} matched
+              </span>
+            </div>
+            <div>
+              Splits exactly:{" "}
+              <strong className="tabular text-text-primary">
+                {parentCapCents.toLocaleString("en-US")}¢
+              </strong>{" "}
+              — preview sum{" "}
+              <span className="tabular">{previewSum.toLocaleString("en-US")}¢</span>{" "}
+              (zero drift)
+            </div>
           </>
         ) : (
-          "Give at least one sub-category a weight above zero to split."
+          <p>Give at least one sub-category a weight above zero to split.</p>
         )}
-      </p>
+      </div>
 
       <button
         type="button"

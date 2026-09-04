@@ -1,6 +1,7 @@
 "use client";
 
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
+import { ChevronDown, ChevronUp } from "lucide-react";
 import {
   useLiveBudgetForMonth,
   useLiveDailySpend,
@@ -24,6 +25,8 @@ interface KpiCardProps {
 /**
  * Month-at-a-glance KPI card (PRD FR-CAL-05 · stitch weekly-budget card
  * promoted to the month scope): Spent MTD · Remaining · Projected EOM.
+ * Supports interactive collapse into a slim summary banner to free up
+ * vertical viewport on smaller mobile screens.
  *
  * Status ladder (exact boundaries proven in projection.test.ts):
  * usage <75% ok · ≥75% amber · ≥100% coral. Flat material only (I18);
@@ -32,6 +35,7 @@ interface KpiCardProps {
  * disagree on "Spent".
  */
 export function KpiCard({ yearMonth, todayIso }: KpiCardProps) {
+  const [isCollapsed, setIsCollapsed] = useState(false);
   const dailySpend = useLiveDailySpend(yearMonth);
   const budget = useLiveBudgetForMonth(yearMonth);
   const settings = useLiveSettings();
@@ -64,14 +68,64 @@ export function KpiCard({ yearMonth, todayIso }: KpiCardProps) {
       ? Math.min(100, Math.round((spentCents / capCents) * 100))
       : null;
 
+  if (isCollapsed) {
+    return (
+      <section
+        aria-label="Month budget summary"
+        data-testid="kpi-card"
+        className="flex items-center justify-between gap-3 rounded-card border border-hairline bg-card px-4 py-2.5 shadow-sm transition-all"
+      >
+        <div className="flex min-w-0 items-center gap-2 text-body">
+          <span className="text-label uppercase text-text-secondary">Spent:</span>
+          <span
+            className={cn("font-bold tabular currency-sensitive", KPI_STATUS_CLASS[spentStatus])}
+            data-status={spentCents === null ? undefined : spentStatus}
+          >
+            {spentCents === null ? "—" : formatCents(spentCents, currency)}
+          </span>
+          {capCents !== null && (
+            <span className="text-label text-text-secondary">
+              / {formatCents(capCents, currency)}
+            </span>
+          )}
+          {usedPercent !== null && (
+            <span className="rounded-full bg-hairline px-2 py-0.5 text-[11px] font-semibold text-text-secondary">
+              {usedPercent}%
+            </span>
+          )}
+        </div>
+        <button
+          type="button"
+          data-testid="kpi-collapse-toggle"
+          onClick={() => setIsCollapsed(false)}
+          aria-label="Expand KPI card"
+          className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-text-secondary hover:bg-hairline hover:text-text-primary transition-colors"
+        >
+          <ChevronDown size={16} strokeWidth={1.5} aria-hidden="true" />
+        </button>
+      </section>
+    );
+  }
+
   return (
     <section
       aria-label="Month budget summary"
       data-testid="kpi-card"
       className="rounded-hero border border-hairline bg-card p-card-padding"
     >
-      <div className="flex items-baseline justify-between gap-2">
-        <span className="text-label uppercase text-text-secondary">Spent</span>
+      <div className="flex items-center justify-between gap-2">
+        <div className="flex items-center gap-1.5">
+          <span className="text-label uppercase text-text-secondary">Spent</span>
+          <button
+            type="button"
+            data-testid="kpi-collapse-toggle"
+            onClick={() => setIsCollapsed(true)}
+            aria-label="Collapse KPI card"
+            className="flex h-6 w-6 items-center justify-center rounded-full text-text-secondary hover:bg-hairline hover:text-text-primary transition-colors"
+          >
+            <ChevronUp size={14} strokeWidth={1.5} aria-hidden="true" />
+          </button>
+        </div>
         <span
           className={cn("text-currency tabular currency-sensitive", KPI_STATUS_CLASS[spentStatus])}
           data-status={spentCents === null ? undefined : spentStatus}

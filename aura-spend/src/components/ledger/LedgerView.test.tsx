@@ -145,4 +145,19 @@ describe("LedgerView search & filters (S05-T09)", () => {
       vi.useRealTimers();
     }
   });
+
+  it("quick preset date pills narrow date filters deterministically", async () => {
+    const user = userEvent.setup();
+    await renderLedger();
+
+    await user.click(screen.getByTestId("preset-last-30"));
+    const fromInput = screen.getByTestId("ledger-date-from") as HTMLInputElement;
+    const toInput = screen.getByTestId("ledger-date-to") as HTMLInputElement;
+    expect(fromInput.value).not.toBe("");
+    expect(toInput.value).not.toBe("");
+
+    await user.click(screen.getByTestId("preset-all-time"));
+    expect(fromInput.value).toBe("");
+    expect(toInput.value).toBe("");
+  });
 });

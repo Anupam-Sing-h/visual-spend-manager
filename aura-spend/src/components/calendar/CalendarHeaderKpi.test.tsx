@@ -175,4 +175,27 @@ describe("KpiCard (S03-T04)", () => {
       expect(screen.getByText(formatCents(1000, "USD"))).toBeInTheDocument()
     );
   });
+
+  it("collapse toggle collapses the card into a slim summary banner and expands back", async () => {
+    const user = userEvent.setup();
+    await repo.setMonthlyBudget({ monthYear: MONTH, totalBudgetCapCents: 40000 });
+    await seedSpent(14250);
+    render(<KpiCard yearMonth={MONTH} todayIso={TODAY} />);
+
+    await waitFor(() =>
+      expect(screen.getByText(formatCents(14250, "USD"))).toBeInTheDocument()
+    );
+    expect(screen.getByText("Remaining")).toBeInTheDocument();
+
+    const collapseBtn = screen.getByTestId("kpi-collapse-toggle");
+    await user.click(collapseBtn);
+
+    // In collapsed mode, detailed dl items collapse, but summary remains visible
+    expect(screen.queryByText("Remaining")).not.toBeInTheDocument();
+    expect(screen.getByText("Spent:")).toBeInTheDocument();
+
+    // Expand back
+    await user.click(screen.getByTestId("kpi-collapse-toggle"));
+    expect(screen.getByText("Remaining")).toBeInTheDocument();
+  });
 });

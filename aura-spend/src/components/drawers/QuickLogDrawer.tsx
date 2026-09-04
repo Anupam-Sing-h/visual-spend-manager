@@ -244,13 +244,15 @@ export function QuickLogDrawer() {
         </button>
 
         {detailsOpen && (
-          <TransactionDetailsFields
-            state={details}
-            onChange={patchDetails}
-            receiptFile={receiptFile}
-            onReceiptFileChange={setReceiptFile}
-            onError={haptics.error}
-          />
+          <div className="max-h-72 overflow-y-auto pr-0.5 transition-all">
+            <TransactionDetailsFields
+              state={details}
+              onChange={patchDetails}
+              receiptFile={receiptFile}
+              onReceiptFileChange={setReceiptFile}
+              onError={haptics.error}
+            />
+          </div>
         )}
 
         {/* Explicit Save Button when details are open or a category is chosen */}

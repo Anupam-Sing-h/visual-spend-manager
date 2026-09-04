@@ -212,6 +212,32 @@ export function TransactionDetailsFields({
             className="min-h-8 w-24 flex-1 border-b border-hairline bg-transparent px-1 text-body text-text-primary"
           />
         </div>
+        {/* Quick 1-tap tag suggestions */}
+        {state.tags.length < MAX_TAGS && (
+          <div className="mt-1.5 flex flex-wrap items-center gap-1">
+            <span className="text-[10px] uppercase font-semibold text-text-secondary mr-1">
+              Suggestions:
+            </span>
+            {["Coffee", "Groceries", "Dining", "Transport", "Work", "Personal", "Bills"]
+              .filter((suggestion) => !state.tags.some((t) => t.toLowerCase() === suggestion.toLowerCase()))
+              .slice(0, 4)
+              .map((suggestion) => (
+                <button
+                  key={suggestion}
+                  type="button"
+                  onClick={() => {
+                    if (state.tags.length < MAX_TAGS) {
+                      setTagError(null);
+                      onChange({ tags: [...state.tags, suggestion] });
+                    }
+                  }}
+                  className="rounded-full border border-hairline/80 bg-canvas px-2 py-0.5 text-[11px] text-text-secondary hover:border-accent hover:text-accent transition-colors"
+                >
+                  +{suggestion}
+                </button>
+              ))}
+          </div>
+        )}
         {tagError !== null && (
           <p className="mt-0.5 text-[12px] text-coral" role="alert">
             {tagError}

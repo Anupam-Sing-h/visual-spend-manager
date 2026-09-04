@@ -632,41 +632,69 @@ function SubRow({
     node.monthlyBudgetCapCents ?? 0
   );
   const over = own.band === "over";
+  const hasCap = (node.monthlyBudgetCapCents ?? 0) > 0;
   return (
     <li>
       <button
         type="button"
         data-testid={`sub-row-${node.name}`}
         onClick={() => onEditNode(node.id)}
-        className="flex min-h-11 w-full items-center justify-between gap-3 border-b border-hairline py-2 text-left last:border-b-0"
+        className="flex min-h-11 w-full flex-col justify-center gap-1 border-b border-hairline py-2 text-left last:border-b-0"
       >
-        <span className="flex min-w-0 items-center gap-3">
-          <CategoryIconBadge
-            icon={node.icon}
-            colorHex={node.colorHex}
-            size={26}
-          />
-          <span className="truncate text-body text-text-primary">
-            {node.name}
-          </span>
-        </span>
-        <span className="flex shrink-0 items-center gap-2">
-          {over && (
-            <span className="rounded-full bg-[var(--tint-coral-bg)] px-2 py-0.5 text-label uppercase text-[var(--tint-coral-fg)]">
-              Over
+        <div className="flex w-full items-center justify-between gap-3">
+          <span className="flex min-w-0 items-center gap-3">
+            <CategoryIconBadge
+              icon={node.icon}
+              colorHex={node.colorHex}
+              size={26}
+            />
+            <span className="truncate text-body text-text-primary">
+              {node.name}
             </span>
-          )}
-          <span
-            className={cn(
-              "text-body font-medium tabular",
-              over
-                ? "text-[var(--tint-coral-fg)]"
-                : "text-text-primary"
-            )}
-          >
-            {money(node.totalMonthlySpentCents)}
           </span>
-        </span>
+          <span className="flex shrink-0 items-center gap-2">
+            {over && (
+              <span className="rounded-full bg-[var(--tint-coral-bg)] px-2 py-0.5 text-label uppercase text-[var(--tint-coral-fg)]">
+                Over
+              </span>
+            )}
+            <span
+              className={cn(
+                "text-body font-medium tabular",
+                over
+                  ? "text-[var(--tint-coral-fg)]"
+                  : "text-text-primary"
+              )}
+            >
+              {money(node.totalMonthlySpentCents)}
+            </span>
+            {hasCap && (
+              <span className="text-[12px] tabular text-text-secondary">
+                / {money(node.monthlyBudgetCapCents!)}
+              </span>
+            )}
+          </span>
+        </div>
+        {hasCap && own.percent !== null && (
+          <div className="ml-9 mr-1 flex items-center gap-2">
+            <div className="h-1 flex-1 overflow-hidden rounded-full bg-hairline">
+              <div
+                className={cn(
+                  "h-full rounded-full transition-all",
+                  over
+                    ? "bg-[var(--tint-coral-fg)]"
+                    : own.band === "near"
+                    ? "bg-[var(--tint-amber-fg)]"
+                    : "bg-[var(--tint-mint-fg)]"
+                )}
+                style={{ width: `${Math.min(100, Math.max(2, own.percent))}%` }}
+              />
+            </div>
+            <span className="text-[10px] tabular font-medium text-text-secondary">
+              {own.percent}%
+            </span>
+          </div>
+        )}
       </button>
     </li>
   );

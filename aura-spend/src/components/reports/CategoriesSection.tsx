@@ -149,19 +149,30 @@ export function CategoriesSection() {
         data-testid="categories-donut-card"
         className="rounded-card border border-hairline bg-card p-card-padding max-w-full overflow-hidden"
       >
-        <DonutChart
-          segments={segments}
-          totalCents={cashflow.expenseTotalCents}
-          activeId={activeSegmentId}
-          onSelect={setActiveSegment}
-          centerLabel={formatCents(cashflow.expenseTotalCents, currency)}
-          centerSublabel="Total Outflow"
-          ariaLabel={`Spending distribution for ${activeMonth}: ${segments
-            .map((s) => `${s.name} ${((s.cents / (cashflow.expenseTotalCents || 1)) * 100).toFixed(1)}%`)
-            .join(", ")}`}
-          monthLabel={activeMonth}
-          currency={currency}
-        />
+        {(() => {
+          const activeSeg = segments.find((s) => s.id === activeSegmentId);
+          const dynamicCenterLabel = activeSeg
+            ? formatCents(activeSeg.cents, currency)
+            : formatCents(cashflow.expenseTotalCents, currency);
+          const dynamicCenterSublabel = activeSeg
+            ? `${activeSeg.name} (${((activeSeg.cents / (cashflow.expenseTotalCents || 1)) * 100).toFixed(1)}%)`
+            : "Total Outflow";
+          return (
+            <DonutChart
+              segments={segments}
+              totalCents={cashflow.expenseTotalCents}
+              activeId={activeSegmentId}
+              onSelect={setActiveSegment}
+              centerLabel={dynamicCenterLabel}
+              centerSublabel={dynamicCenterSublabel}
+              ariaLabel={`Spending distribution for ${activeMonth}: ${segments
+                .map((s) => `${s.name} ${((s.cents / (cashflow.expenseTotalCents || 1)) * 100).toFixed(1)}%`)
+                .join(", ")}`}
+              monthLabel={activeMonth}
+              currency={currency}
+            />
+          );
+        })()}
         {segments.length > 0 ? (
           <div
             role="list"
