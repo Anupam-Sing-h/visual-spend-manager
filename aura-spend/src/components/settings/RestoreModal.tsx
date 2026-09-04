@@ -124,6 +124,9 @@ export function RestoreModal({
     setIsProcessing(true);
     setErrorMessage(null);
 
+    // Yield to the event loop so the UI reflects loading state before PBKDF2 key derivation & decryption
+    await new Promise((resolve) => setTimeout(resolve, 0));
+
     try {
       const decrypted = await decryptSnapshot(fileContent, password);
       setPendingSnapshot(decrypted);
@@ -144,6 +147,9 @@ export function RestoreModal({
 
     setIsProcessing(true);
     setErrorMessage(null);
+
+    // Yield to the event loop so the UI reflects loading state before transactional restore
+    await new Promise((resolve) => setTimeout(resolve, 0));
 
     try {
       const repo = await getRepository();
