@@ -4,6 +4,7 @@ import { useState, useEffect, useRef } from "react";
 import dynamic from "next/dynamic";
 import { ChevronLeft, ChevronRight, Download } from "lucide-react";
 import { motion, useReducedMotion } from "motion/react";
+import { useShallow } from "zustand/react/shallow";
 import { useAppStore, hydrateViewPrefs, type ReportsTab } from "@/stores/useAppStore";
 import { shiftYearMonth } from "@/utils/projection";
 import { openPrintReport } from "@/services/export/printReport";
@@ -60,10 +61,14 @@ function SectionSkeleton({ label }: { label: string }) {
 }
 
 export function ReportsHome() {
-  const activeMonth = useAppStore((s) => s.activeMonth);
-  const setActiveMonth = useAppStore((s) => s.setActiveMonth);
-  const activeTab = useAppStore((s) => s.reportsTab);
-  const setReportsTab = useAppStore((s) => s.setReportsTab);
+  const { activeMonth, setActiveMonth, activeTab, setReportsTab } = useAppStore(
+    useShallow((s) => ({
+      activeMonth: s.activeMonth,
+      setActiveMonth: s.setActiveMonth,
+      activeTab: s.reportsTab,
+      setReportsTab: s.setReportsTab,
+    }))
+  );
 
   const reduceMotion = useReducedMotion();
 
