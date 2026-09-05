@@ -71,8 +71,12 @@ export function useLiveLeafShortcuts(limit = 6): CategoryNode[] | undefined {
 
 export function useLiveAllTransactions(): Transaction[] | undefined {
   return useLiveQuery(async () => {
-    const rows = await getDatabase().transactions.toArray();
-    return rows.filter((r) => !r.isDeleted);
+    const rows = await getDatabase()
+      .transactions.orderBy("date")
+      .reverse()
+      .filter((r) => !r.isDeleted)
+      .toArray();
+    return rows;
   }, []);
 }
 

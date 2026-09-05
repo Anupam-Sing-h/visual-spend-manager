@@ -4,6 +4,7 @@ import { useState, useEffect, useRef } from "react";
 import dynamic from "next/dynamic";
 import { ChevronLeft, ChevronRight, Download } from "lucide-react";
 import { motion, useReducedMotion } from "motion/react";
+import { useShallow } from "zustand/react/shallow";
 import { useAppStore, hydrateViewPrefs, type ReportsTab } from "@/stores/useAppStore";
 import { shiftYearMonth } from "@/utils/projection";
 import { openPrintReport } from "@/services/export/printReport";
@@ -38,11 +39,11 @@ const TABS: ReadonlyArray<{ id: ReportsTab; label: string }> = [
   { id: "trends", label: "Trends" },
 ];
 
-/** "2026-08" -> "August 2026" (client-only render — I07). */
+/** "2026-08" -> "August 2026" (client-only render — I07). Anchored to midday for timezone stability. */
 export function formatMonthLabel(yearMonth: string, locale = "en-US"): string {
   const year = Number(yearMonth.slice(0, 4));
   const month = Number(yearMonth.slice(5, 7));
-  return new Date(year, month - 1, 1).toLocaleString(locale, {
+  return new Date(year, month - 1, 1, 12, 0, 0).toLocaleString(locale, {
     month: "long",
     year: "numeric",
   });
@@ -60,10 +61,14 @@ function SectionSkeleton({ label }: { label: string }) {
 }
 
 export function ReportsHome() {
-  const activeMonth = useAppStore((s) => s.activeMonth);
-  const setActiveMonth = useAppStore((s) => s.setActiveMonth);
-  const activeTab = useAppStore((s) => s.reportsTab);
-  const setReportsTab = useAppStore((s) => s.setReportsTab);
+  const { activeMonth, setActiveMonth, activeTab, setReportsTab } = useAppStore(
+    useShallow((s) => ({
+      activeMonth: s.activeMonth,
+      setActiveMonth: s.setActiveMonth,
+      activeTab: s.reportsTab,
+      setReportsTab: s.setReportsTab,
+    }))
+  );
 
   const reduceMotion = useReducedMotion();
 

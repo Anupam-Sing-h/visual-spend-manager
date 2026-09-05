@@ -39,6 +39,9 @@ export function BackupPasswordModal({
     setIsProcessing(true);
     setErrorMessage(null);
 
+    // Yield to the event loop so the UI reflects loading state before PBKDF2 key derivation & encryption
+    await new Promise((resolve) => setTimeout(resolve, 0));
+
     try {
       const repo = await getRepository();
       // 1. Serialize all records (I13 exception for receipts)

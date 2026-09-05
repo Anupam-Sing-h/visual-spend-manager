@@ -4,19 +4,12 @@ import { useCallback } from "react";
 import { format } from "date-fns";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { motion, useReducedMotion } from "motion/react";
+import { useShallow } from "zustand/react/shallow";
 import { useAppStore } from "@/stores/useAppStore";
 import { shiftYearMonth } from "@/utils/projection";
 
 const SWIPE_THRESHOLD_PX = 56;
 
-/**
- * Month navigation header (PRD FR-CAL-06 · stitch screen 1 header region).
- *
- * Instant perceived switching (<100 ms): the action only flips the store's
- * month key — grids/KPIs re-derive synchronously from memoized data; no
- * network, no route change (I14). Swipe AND chevrons both work. The title
- * is client-formatted (I07) and never prerendered.
- */
 /**
  * Month navigation header (PRD FR-CAL-06 · stitch screen 1 header region).
  *
@@ -29,8 +22,12 @@ const SWIPE_THRESHOLD_PX = 56;
  * no route change ever happens (I14). Title is client-formatted (I07).
  */
 export function MonthHeader() {
-  const yearMonth = useAppStore((s) => s.activeMonth);
-  const setActiveMonth = useAppStore((s) => s.setActiveMonth);
+  const { yearMonth, setActiveMonth } = useAppStore(
+    useShallow((s) => ({
+      yearMonth: s.activeMonth,
+      setActiveMonth: s.setActiveMonth,
+    }))
+  );
   const reduceMotion = useReducedMotion();
 
   const goPrev = useCallback(() => {
@@ -58,7 +55,7 @@ export function MonthHeader() {
   if (yearMonth === null) return null;
 
   const title = format(
-    new Date(Number(yearMonth.slice(0, 4)), Number(yearMonth.slice(5, 7)) - 1, 1),
+    new Date(Number(yearMonth.slice(0, 4)), Number(yearMonth.slice(5, 7)) - 1, 1, 12, 0, 0),
     "MMMM yyyy"
   );
 

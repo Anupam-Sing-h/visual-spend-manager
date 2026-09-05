@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it, vi } from "vitest";
-import { formatCents, parseAmountToCents } from "@/utils/money";
+import { formatCents, getCurrencyFormatter, parseAmountToCents } from "@/utils/money";
 
 // deterministic PRNG for the fuzz corpus
 function mulberry32(seed: number): () => number {
@@ -173,5 +173,25 @@ describe("round-trip property (1k fuzz)", () => {
 
       expect(normalizedDisplay).toBe(`${major}.${fracText}`);
     }
+  });
+});
+
+describe("getCurrencyFormatter & instance caching (Audit 3.1)", () => {
+  it("reuses the same Intl.NumberFormat instance for identical currency and locale", () => {
+    const f1 = getCurrencyFormatter("USD", "en-US");
+    const f2 = getCurrencyFormatter("USD", "en-US");
+    expect(f1).toBe(f2);
+
+    const fInr1 = getCurrencyFormatter("INR", "en-IN");
+    const fInr2 = getCurrencyFormatter("INR", "en-IN");
+    expect(fInr1).toBe(fInr2);
+    expect(fInr1).not.toBe(f1);
+  });
+
+  it("formats correctly across all supported currencies (USD, EUR, GBP, INR)", () => {
+    expect(formatCents(12345, "USD", "en-US")).toBe("$123.45");
+    expect(formatCents(50000, "INR", "en-IN")).toContain("500.00");
+    expect(formatCents(9900, "EUR", "fr-FR")).toContain("99,00");
+    expect(formatCents(7500, "GBP", "en-GB")).toBe("£75.00");
   });
 });

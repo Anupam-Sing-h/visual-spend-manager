@@ -18,6 +18,11 @@ let categoryId: string;
 beforeEach(async () => {
   await resetDatabaseForTests();
   repo = new DexieRepository();
+  useAppStore.setState({
+    activeMonth: "2026-08",
+    activeDate: TODAY,
+    activeDrawer: null,
+  });
   const category = await repo.addCategoryNode({
     name: "Housing & Utilities",
     icon: "home",
@@ -197,7 +202,7 @@ describe("Bill dots + Bill Detail sheet rendering", () => {
     act(() =>
       useAppStore.getState().openBillDetail(created.id)
     );
-    renderWith(<BillDetailDrawer />);
+    renderWith(<BillDetailDrawer todayIso={TODAY} />);
 
     const content = await waitFor(() => {
       const found = screen.getByTestId("sheet-content");

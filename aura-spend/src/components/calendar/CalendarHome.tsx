@@ -7,6 +7,7 @@ import { CalendarDrawers } from "@/components/drawers/CalendarDrawers";
 import { CalendarModeToggle } from "@/components/calendar/CalendarModeToggle";
 import { MonthHeader } from "@/components/calendar/MonthHeader";
 import { useRepository } from "@/components/providers/StorageProvider";
+import { useShallow } from "zustand/react/shallow";
 import {
   hydrateViewPrefs,
   useAppStore,
@@ -51,10 +52,14 @@ function BlockSkeleton({ height }: { height: string }) {
  * Supports tap and horizontal swipe gestures (gallery-like sliding) between Month & Week.
  */
 export default function CalendarHome() {
-  const activeMonth = useAppStore((s) => s.activeMonth);
-  const activeDate = useAppStore((s) => s.activeDate);
-  const viewMode = useAppStore((s) => s.viewMode);
-  const setViewMode = useAppStore((s) => s.setViewMode);
+  const { activeMonth, activeDate, viewMode, setViewMode } = useAppStore(
+    useShallow((s) => ({
+      activeMonth: s.activeMonth,
+      activeDate: s.activeDate,
+      viewMode: s.viewMode,
+      setViewMode: s.setViewMode,
+    }))
+  );
   const getRepository = useRepository();
   const [today, setToday] = useState<string | null>(null);
 
