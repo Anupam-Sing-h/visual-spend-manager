@@ -27,6 +27,11 @@ const FREQUENCY_LABEL: Record<string, string> = {
   yearly: "Repeats yearly",
 };
 
+interface BillDetailDrawerProps {
+  /** Optional date anchor for test isolation or calendar context; falls back to activeDate or current date. */
+  todayIso?: string;
+}
+
 /**
  * Recurring Bill Detail sheet (PRD FR-BILL-01..03 · stitch screen 6).
  *
@@ -35,8 +40,9 @@ const FREQUENCY_LABEL: Record<string, string> = {
  * toggle opts future cycles into boot-time catch-up materialization
  * (`materializeAutoLogBills`). Delete is a two-tap confirm soft tombstone.
  */
-export function BillDetailDrawer() {
+export function BillDetailDrawer({ todayIso }: BillDetailDrawerProps = {}) {
   const activeDrawer = useAppStore((s) => s.activeDrawer);
+  const activeDate = useAppStore((s) => s.activeDate);
   const open = activeDrawer?.name === "bill-detail";
   const billId =
     open && activeDrawer.name === "bill-detail" ? activeDrawer.billId : null;
@@ -60,10 +66,11 @@ export function BillDetailDrawer() {
   const currency = settings?.currencyCode ?? "USD";
   const category = categories?.find((c) => c.id === bill?.categoryId);
   const Icon = categoryIcon(bill?.icon ?? category?.icon);
-  // diffDays(from, to) = to − from; overdue ⇔ due date lies BEFORE today.
+  const referenceToday = todayIso ?? activeDate ?? currentIsoDate();
+  // diffDays(from, to) = to − from; overdue ⇔ due date lies BEFORE reference today.
   const daysUntilDue =
     bill !== null && bill !== undefined
-      ? diffDays(currentIsoDate(), bill.nextDueDate)
+      ? diffDays(referenceToday, bill.nextDueDate)
       : 0;
   const isOverdue = daysUntilDue < 0;
 
