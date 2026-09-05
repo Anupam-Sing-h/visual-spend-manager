@@ -197,7 +197,7 @@ describe("Bill dots + Bill Detail sheet rendering", () => {
     act(() =>
       useAppStore.getState().openBillDetail(created.id)
     );
-    renderWith(<BillDetailDrawer />);
+    renderWith(<BillDetailDrawer todayIso={TODAY} />);
 
     const content = await waitFor(() => {
       const found = screen.getByTestId("sheet-content");

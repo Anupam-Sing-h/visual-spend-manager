@@ -35,7 +35,7 @@ const FREQUENCY_LABEL: Record<string, string> = {
  * toggle opts future cycles into boot-time catch-up materialization
  * (`materializeAutoLogBills`). Delete is a two-tap confirm soft tombstone.
  */
-export function BillDetailDrawer() {
+export function BillDetailDrawer({ todayIso }: { todayIso?: string } = {}) {
   const activeDrawer = useAppStore((s) => s.activeDrawer);
   const open = activeDrawer?.name === "bill-detail";
   const billId =
@@ -63,7 +63,7 @@ export function BillDetailDrawer() {
   // diffDays(from, to) = to − from; overdue ⇔ due date lies BEFORE today.
   const daysUntilDue =
     bill !== null && bill !== undefined
-      ? diffDays(currentIsoDate(), bill.nextDueDate)
+      ? diffDays(todayIso ?? currentIsoDate(), bill.nextDueDate)
       : 0;
   const isOverdue = daysUntilDue < 0;
 
