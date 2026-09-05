@@ -1,10 +1,12 @@
 "use client";
 
+import { useMemo } from "react";
 import { format, parseISO } from "date-fns";
 import { ChevronLeft, ChevronRight } from "lucide-react";
-import { useLiveDailySpend, useLiveSettings } from "@/services/storage/live";
+import { useLiveDailySpend, useLiveSettings, useLiveBudgetForMonth } from "@/services/storage/live";
 import { useAppStore } from "@/stores/useAppStore";
 import { addIsoDays, mondayOf } from "@/utils/weekDates";
+import { daysInYearMonth } from "@/utils/projection";
 import { cn } from "@/lib/cn";
 
 const WEEKDAY_INITIALS = ["M", "T", "W", "T", "F", "S", "S"] as const;
@@ -33,14 +35,38 @@ export function WeekStrip({ todayIso }: { todayIso: string }) {
   const activeDate = useAppStore((s) => s.activeDate);
   const setActiveDate = useAppStore((s) => s.setActiveDate);
   const dailySpend = useLiveDailySpend(activeDate?.slice(0, 7) ?? "");
+  const budget = useLiveBudgetForMonth(activeDate?.slice(0, 7) ?? "");
   const settings = useLiveSettings();
   const currencyCode = settings?.currencyCode ?? "USD";
 
-  if (activeDate === null) return null;
+  const days = useMemo(() => {
+    if (activeDate === null) return [];
+    return Array.from({ length: 7 }, (_, index) =>
+      addIsoDays(mondayOf(activeDate), index)
+    );
+  }, [activeDate]);
 
-  const days = Array.from({ length: 7 }, (_, index) =>
-    addIsoDays(mondayOf(activeDate), index)
-  );
+  const capCents = budget?.totalBudgetCapCents ?? null;
+
+  const isCalmWeek = useMemo(() => {
+    if (!activeDate || capCents === null || capCents <= 0 || days.length === 0) return false;
+    const dim = daysInYearMonth(activeDate.slice(0, 7));
+    const dailyCap = Math.round(capCents / dim);
+
+    const elapsedDays = days.filter((d) => d <= todayIso);
+    if (elapsedDays.length === 0) return false;
+
+    const anyDayOver = elapsedDays.some((d) => (dailySpend?.[d] ?? 0) > dailyCap);
+    if (anyDayOver) return false;
+
+    const totalSpentThisWeek = elapsedDays.reduce(
+      (sum, d) => sum + (dailySpend?.[d] ?? 0),
+      0
+    );
+    return totalSpentThisWeek <= dailyCap * elapsedDays.length;
+  }, [activeDate, capCents, days, todayIso, dailySpend]);
+
+  if (activeDate === null) return null;
 
   const shiftWeek = (direction: 1 | -1) => {
     setActiveDate(addIsoDays(activeDate, direction * 7));
@@ -58,9 +84,19 @@ export function WeekStrip({ todayIso }: { todayIso: string }) {
         >
           <ChevronLeft size={20} strokeWidth={1.5} aria-hidden="true" />
         </button>
-        <span className="text-label uppercase text-text-secondary" suppressHydrationWarning>
-          {format(parseISO(days[0]), "MMM d")} – {format(parseISO(days[6]), "MMM d, yyyy")}
-        </span>
+        <div className="flex flex-col items-center">
+          <span className="text-label uppercase text-text-secondary" suppressHydrationWarning>
+            {format(parseISO(days[0]), "MMM d")} – {format(parseISO(days[6]), "MMM d, yyyy")}
+          </span>
+          {isCalmWeek && (
+            <span
+              data-testid="calm-week-badge"
+              className="mt-0.5 inline-flex items-center gap-1 rounded-full bg-accent/10 px-2 py-0.5 text-[10px] font-medium text-accent animate-in fade-in"
+            >
+              🌿 Calm Week — On Track
+            </span>
+          )}
+        </div>
         <button
           type="button"
           onClick={() => shiftWeek(1)}
