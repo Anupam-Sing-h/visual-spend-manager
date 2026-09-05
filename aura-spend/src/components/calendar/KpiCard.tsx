@@ -59,6 +59,19 @@ export function KpiCard({ yearMonth, todayIso }: KpiCardProps) {
   const projectedStatus =
     projectedCents === null ? "ok" : kpiUsageStatus(projectedCents, capCents);
 
+  const remainingDays = useMemo(() => {
+    const dim = daysInYearMonth(yearMonth);
+    const elapsed = daysElapsedFor(yearMonth, todayIso, dim);
+    return Math.max(1, dim - elapsed + 1);
+  }, [yearMonth, todayIso]);
+
+  const dailyAllowanceCents = useMemo(() => {
+    if (capCents === null || spentCents === null) return null;
+    const remaining = capCents - spentCents;
+    if (remaining <= 0) return 0;
+    return Math.round(remaining / remainingDays);
+  }, [capCents, spentCents, remainingDays]);
+
   const usedPercent =
     spentCents !== null && capCents !== null && capCents > 0 && spentCents > 0
       ? Math.min(100, Math.round((spentCents / capCents) * 100))
@@ -134,6 +147,25 @@ export function KpiCard({ yearMonth, todayIso }: KpiCardProps) {
           </dd>
         </div>
       </dl>
+
+      {dailyAllowanceCents !== null && (
+        <div
+          data-testid="kpi-daily-allowance"
+          className="mt-stack-gap flex items-center justify-between rounded-xl bg-hairline/60 px-3 py-2 text-[12px]"
+        >
+          <span className="text-text-secondary">
+            Daily Allowance ({remainingDays}d left)
+          </span>
+          <span
+            className={cn(
+              "font-semibold tabular currency-sensitive",
+              spentStatus === "over" ? "text-coral" : "text-text-primary"
+            )}
+          >
+            {formatCents(dailyAllowanceCents, currency)}/day
+          </span>
+        </div>
+      )}
 
       <p className="mt-stack-gap text-right text-label text-text-secondary">
         {usedPercent === null ? (
