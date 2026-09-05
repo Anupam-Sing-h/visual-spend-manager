@@ -131,6 +131,23 @@ describe("WeekStrip (S03-T05)", () => {
       .find((c) => c.getAttribute("data-iso-date") === TODAY)!;
     expect(today.textContent).toContain("14");
   });
+
+  it("renders calm week milestone badge when spending is within daily cap", async () => {
+    // Budget $310.00 (31000 cents) in Aug (31 days -> $10/day)
+    await repo.setMonthlyBudget({ monthYear: "2026-08", totalBudgetCapCents: 31000 });
+    const category = await seedCategory("Food", "utensils", "#34C759");
+    await repo.addTransaction({
+      amountCents: 500, // $5.00 <= $10.00 daily cap
+      type: "expense",
+      date: "2026-08-14",
+      categoryId: category.id,
+      isRecurring: false,
+    });
+
+    render(<WeekStrip todayIso={TODAY} />);
+    const badge = await waitFor(() => screen.getByTestId("calm-week-badge"));
+    expect(badge).toHaveTextContent("🌿 Calm Week — On Track");
+  });
 });
 
 describe("CalendarModeToggle (S03-T05)", () => {
