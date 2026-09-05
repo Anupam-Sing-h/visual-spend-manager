@@ -198,4 +198,15 @@ describe("KpiCard (S03-T04)", () => {
     await user.click(screen.getByTestId("kpi-collapse-toggle"));
     expect(screen.getByText("Remaining")).toBeInTheDocument();
   });
+
+  it("calculates and renders dynamic daily burn allowance based on remaining budget and days", async () => {
+    // MONTH = "2026-08", TODAY = "2026-08-14" (31 days in Aug, elapsed = 14, remaining = 18 days)
+    // Budget $360.00 (36000 cents), spent $0 -> 36000 / 18 = 2000 cents = $20.00/day
+    await repo.setMonthlyBudget({ monthYear: MONTH, totalBudgetCapCents: 36000 });
+    render(<KpiCard yearMonth={MONTH} todayIso={TODAY} />);
+
+    const allowance = await waitFor(() => screen.getByTestId("kpi-daily-allowance"));
+    expect(allowance).toHaveTextContent("Daily Allowance");
+    expect(allowance).toHaveTextContent("$20.00/day");
+  });
 });
