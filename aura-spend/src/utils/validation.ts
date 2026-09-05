@@ -207,6 +207,9 @@ export const AppSettingsSchema = v.object({
   reduceTransparency: v.boolean(),
   hapticFeedbackEnabled: v.boolean(),
   privacyShieldEnabled: v.boolean(),
+  budgetStartDay: v.optional(
+    v.pipe(v.number(), v.integer(), v.minValue(1), v.maxValue(31))
+  ),
 });
 
 export type AppSettingsInput = v.InferOutput<typeof AppSettingsSchema>;

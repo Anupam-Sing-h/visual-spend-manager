@@ -41,6 +41,7 @@ describe("Settings Main Screen & Toggle Wiring (S06-T01)", () => {
     expect(screen.getByTestId("settings-currency-button")).toBeInTheDocument();
     expect(screen.getByTestId("settings-privacy-shield-toggle")).toBeInTheDocument();
     expect(screen.getByTestId("settings-haptics-toggle")).toBeInTheDocument();
+    expect(screen.getByTestId("settings-budget-anchor-select")).toBeInTheDocument();
     expect(screen.getByTestId("settings-version")).toHaveTextContent("v4.0-alpha");
     expect(screen.getByTestId("settings-wipe-button")).toBeInTheDocument();
   });
@@ -86,6 +87,21 @@ describe("Settings Main Screen & Toggle Wiring (S06-T01)", () => {
       const repo = new DexieRepository();
       const s = await repo.getSettings();
       expect(s.hapticFeedbackEnabled).toBe(false);
+    });
+  });
+
+  it("selects budget cycle anchor day and updates database", async () => {
+    renderWithProviders(<SettingsPage />);
+
+    const select = screen.getByTestId("settings-budget-anchor-select") as HTMLSelectElement;
+    expect(select.value).toBe("1");
+
+    fireEvent.change(select, { target: { value: "15" } });
+
+    await waitFor(async () => {
+      const repo = new DexieRepository();
+      const s = await repo.getSettings();
+      expect(s.budgetStartDay).toBe(15);
     });
   });
 });
