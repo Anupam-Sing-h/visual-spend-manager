@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import dynamic from "next/dynamic";
-import { X } from "lucide-react";
+import { Download, X } from "lucide-react";
 import {
   useLiveAllTransactions,
   useLiveCategories,
@@ -128,6 +128,24 @@ export function LedgerView() {
     setSubtreeFilter(null);
     setDateFrom(null);
     setDateTo(null);
+  };
+
+  // Export the CURRENTLY FILTERED view (not the whole vault) as RFC-4180 CSV.
+  // Lazy imports keep papaparse AND sonner out of the route graph (I21) —
+  // the global <Toaster/> from AppToaster renders whatever we emit.
+  const handleExportCsv = async () => {
+    if (!filtered || filtered.length === 0 || !categories) return;
+    const [{ exportTransactionsToCsv }, { toast }] = await Promise.all([
+      import("@/services/export/csvExporter"),
+      import("sonner"),
+    ]);
+    try {
+      toast.info("Generating CSV export...");
+      exportTransactionsToCsv(filtered, categories, currency);
+      toast.success("CSV export downloaded.");
+    } catch {
+      toast.error("Failed to export CSV.");
+    }
   };
 
   const handlePresetDate = (preset: "this-month" | "last-30" | "all-time") => {
@@ -343,10 +361,23 @@ export function LedgerView() {
       ) : null}
 
       {/* Record summary (reuses S03-T06 exact-sum discipline for cross-check) */}
-      <p className="text-body tabular currency-sensitive text-text-secondary" data-testid="ledger-summary">
-        {filtered.length} {filtered.length === 1 ? "record" : "records"}
-        {filtered.length > 0 ? ` · ${formatCents(filtered.reduce((s, tx) => s + tx.amountCents, 0), currency)}` : ""}
-      </p>
+      <div className="flex items-center justify-between gap-2">
+        <p className="text-body tabular currency-sensitive text-text-secondary" data-testid="ledger-summary">
+          {filtered.length} {filtered.length === 1 ? "record" : "records"}
+          {filtered.length > 0 ? ` · ${formatCents(filtered.reduce((s, tx) => s + tx.amountCents, 0), currency)}` : ""}
+        </p>
+        <button
+          type="button"
+          data-testid="ledger-export-button"
+          onClick={() => void handleExportCsv()}
+          disabled={filtered.length === 0}
+          aria-label="Export filtered view as CSV"
+          className="flex min-h-9 shrink-0 items-center gap-1.5 rounded-full border border-hairline bg-card px-3 text-[13px] font-medium text-accent transition-colors hover:bg-hairline/40 disabled:opacity-40"
+        >
+          <Download size={14} strokeWidth={1.75} aria-hidden="true" />
+          Export
+        </button>
+      </div>
 
       {/* Grouped, sticky-header, windowed list (T10) */}
       {filtered.length === 0 ? (
