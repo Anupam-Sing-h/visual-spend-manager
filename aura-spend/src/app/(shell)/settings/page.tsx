@@ -8,7 +8,6 @@ import {
   Shield,
   Vibrate,
   CircleDollarSign,
-  Calendar,
   Download,
   Database,
   ChevronRight,
@@ -96,22 +95,6 @@ export default function SettingsPage() {
       await setPrivacyShield(checked);
     } catch {
       // Handled in hook
-    }
-  };
-
-  const currentBudgetStartDay = liveSettings?.budgetStartDay ?? 1;
-
-  const handleBudgetStartDayChange = async (day: number) => {
-    try {
-      const repo = await getRepository();
-      await repo.updateSettings({ budgetStartDay: day });
-      toast.success(
-        day === 1
-          ? "Budget cycle set to 1st (Calendar Month)"
-          : `Budget cycle anchor set to Day ${day} of each month`
-      );
-    } catch {
-      toast.error("Failed to update budget cycle anchor");
     }
   };
 
@@ -365,38 +348,6 @@ export default function SettingsPage() {
                 />
                 <div className="w-11 h-6 bg-hairline peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-accent" />
               </label>
-            </div>
-
-            {/* Budget Cycle Anchor (Paycheck Alignment) */}
-            <div className="flex items-center justify-between p-4">
-              <div className="flex items-center gap-3 pr-2">
-                <div className="w-8 h-8 rounded-lg bg-accent/10 text-accent flex items-center justify-center shrink-0">
-                  <Calendar size={18} />
-                </div>
-                <div>
-                  <span className="block text-body font-medium text-text-primary">
-                    Budget Cycle Anchor
-                  </span>
-                  <span className="block text-[12px] text-text-secondary">
-                    Paycheck or cycle reset day
-                  </span>
-                </div>
-              </div>
-              <select
-                aria-label="Budget cycle anchor day"
-                data-testid="settings-budget-anchor-select"
-                value={currentBudgetStartDay}
-                onChange={(e) => handleBudgetStartDayChange(Number(e.target.value))}
-                className="rounded-lg border border-hairline bg-card px-2.5 py-1.5 text-sm font-semibold text-text-primary focus:border-accent focus:outline-none"
-              >
-                <option value={1}>1st (Calendar)</option>
-                <option value={5}>5th</option>
-                <option value={10}>10th</option>
-                <option value={15}>15th (Mid-Month)</option>
-                <option value={20}>20th</option>
-                <option value={25}>25th</option>
-                <option value={28}>28th</option>
-              </select>
             </div>
           </div>
         </section>
