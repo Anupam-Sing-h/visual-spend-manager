@@ -131,6 +131,7 @@ export interface AppSettings {
   reduceTransparency: boolean;
   hapticFeedbackEnabled: boolean;
   privacyShieldEnabled: boolean;
+  budgetStartDay?: number; // 1..31, default 1
 }
 
 /** Singleton row persisted under fixed id (ADR-15). */
