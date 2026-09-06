@@ -1,7 +1,12 @@
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { act } from "react";
+
+const { pushMock } = vi.hoisted(() => ({ pushMock: vi.fn() }));
+vi.mock("next/navigation", () => ({
+  useRouter: () => ({ push: pushMock, replace: vi.fn(), back: vi.fn(), prefetch: vi.fn() }),
+}));
 import { DayDetailDrawer } from "./DayDetailDrawer";
 import { resetDatabaseForTests } from "@/services/storage/DexieDatabase";
 import { DexieRepository } from "@/services/storage/DexieRepository";
@@ -155,5 +160,19 @@ describe("DayDetailDrawer (S03-T06)", () => {
   it("closed drawer renders nothing at all", () => {
     render(<DayDetailDrawer />);
     expect(screen.queryByTestId("sheet-content")).not.toBeInTheDocument();
+  });
+
+  it("'View full ledger' closes the sheet and routes to /ledger", async () => {
+    pushMock.mockClear();
+    await seedDay();
+    act(() => useAppStore.getState().openDayDetail(TODAY));
+    render(<DayDetailDrawer />);
+    await waitFor(() => screen.getByTestId("sheet-content"));
+
+    await screen.getByTestId("view-full-ledger").click();
+    expect(pushMock).toHaveBeenCalledWith("/ledger");
+    await waitFor(() =>
+      expect(screen.queryByTestId("sheet-content")).not.toBeInTheDocument()
+    );
   });
 });

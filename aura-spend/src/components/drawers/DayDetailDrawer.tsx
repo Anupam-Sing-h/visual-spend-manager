@@ -1,8 +1,9 @@
 "use client";
 
 import { useMemo } from "react";
+import { useRouter } from "next/navigation";
 import { format, parseISO } from "date-fns";
-import { Plus } from "lucide-react";
+import { ArrowRight, Plus } from "lucide-react";
 import { GlassButton } from "@/components/common/GlassButton";
 import { SheetShell } from "./SheetShell";
 import {
@@ -33,6 +34,7 @@ export function DayDetailDrawer() {
   const settings = useLiveSettings();
   const closeDrawer = useAppStore((s) => s.closeDrawer);
   const openQuickLog = useAppStore((s) => s.openQuickLog);
+  const router = useRouter();
   const openTransactionEditor = useAppStore((s) => s.openTransactionEditor);
 
   const breakdown = useMemo(
@@ -169,6 +171,17 @@ export function DayDetailDrawer() {
         >
           <Plus size={16} strokeWidth={1.75} aria-hidden="true" />
           Add Expense for this Day
+        </GlassButton>
+        <GlassButton
+          className="mt-2 w-full"
+          onClick={() => {
+            closeDrawer();
+            router.push("/ledger");
+          }}
+          data-testid="view-full-ledger"
+        >
+          View full ledger
+          <ArrowRight size={16} strokeWidth={1.75} aria-hidden="true" />
         </GlassButton>
       </div>
     </SheetShell>

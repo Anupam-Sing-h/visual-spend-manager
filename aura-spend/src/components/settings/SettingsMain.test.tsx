@@ -88,4 +88,5 @@ describe("Settings Main Screen & Toggle Wiring (S06-T01)", () => {
       expect(s.hapticFeedbackEnabled).toBe(false);
     });
   });
+
 });

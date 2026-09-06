@@ -36,6 +36,8 @@
 | A10 | Vault cryptography fully specified (PBKDF2-SHA256 ≥600k iterations, salt, IV policy) | v3.0 said "AES-GCM" without key derivation — unusable as spec |
 | A11 | Heatmap bands, KPI math, leaf-shortcut scoring given exact formulas (§6, §7) | Removes interpretation drift between design and engineering |
 | A12 | FR-CAT-04 delete-guard extended to **active child categories** (no orphaned subtrees) | Implemented in Sprint-02 repository (report deviation #6); Sprint-04 guided flow resolves both blocker classes |
+| A13 | Icon registry kept at **33 curated keys + legacy aliases** (`cart`/`bag` resolve, never break old data); drift-guard test pins list ≡ map | Review F2 decision: keep universe, amend spec instead of trimming |
+| A14 | Ledger made reachable beyond reports drill-down (**FR-DAY-04** day-sheet link) and exports its **filtered view to CSV** (**FR-LDG-05**) | Ledger was reachable only via donut deep-link; exports previously lived only in Reports/Settings |
 
 ---
 
@@ -246,6 +248,7 @@ Acceptance criteria (AC) are testable statements; each FR ships with tests per `
 - **FR-DAY-01** Opens from any cell tap; drag handle dismisses with spring physics.
 - **FR-DAY-02** Header shows localized long-form date + total-spent pill; body groups by category with per-group subtotal.
 - **FR-DAY-03** *"Log on this Day"* prefills Quick-Log with that date.
+- **FR-DAY-04** Day Detail sheet exposes a *"View full ledger"* action that closes the sheet and routes to `/ledger`, so the master history is one tap away from any date cell.
 
 ### 7.4 Expense Logging (Quick-Log Engine)
 - **FR-LOG-01** Custom 12-key keypad; input constrained to ≤ 9 integer digits + ≤ 2 decimals; parsed string-safely to cents (never float math).
@@ -261,7 +264,7 @@ Acceptance criteria (AC) are testable statements; each FR ships with tests per `
 - **FR-BILL-03** Overdue bills (past-due, unpaid) render accent-marked on today/past cells until resolved or skipped.
 
 ### 7.6 Category Taxonomy
-- **FR-CAT-01** CRUD with validation: required name (unique per parent), icon + palette color, optional monthly cap (integer cents).
+- **FR-CAT-01** CRUD with validation: required name (unique per parent), icon + palette color, optional monthly cap (integer cents). Icon picker draws from the 33-key curated registry (`lib/categoryIcons.ts`); legacy aliases (`cart`, `bag`) must keep resolving so pre-existing categories never silently change icon.
 - **FR-CAT-02** Depth ≤ 2 enforced in UI; reparenting validates cycle-freedom and reindexes siblings.
 - **FR-CAT-03** Archive hides from pickers/filters while preserving all historical reporting.
 - **FR-CAT-04** Delete is blocked while transactions reference the node **or while active child categories exist** (no orphaned subtrees); guided reassignment / child-resolution offered.
@@ -279,6 +282,7 @@ Acceptance criteria (AC) are testable statements; each FR ships with tests per `
 - **FR-LDG-02** Filter chips combine: Type · Category (incl. subtree) · Date range; active filters visible + clearable.
 - **FR-LDG-03** Reverse-chronological grouping with sticky date headers (*Today/Yesterday/named dates*); virtualized/windowed rendering for large months.
 - **FR-LDG-04** Row tap opens edit sheet; amounts tabular-aligned; income/expense visually distinguished.
+- **FR-LDG-05** Toolbar Export action writes the CURRENTLY FILTERED view (never the whole vault) to RFC-4180 CSV with UTF-8 BOM via the shared exporter; disabled when the filtered set is empty.
 
 ### 7.9 Settings
 - **FR-SET-01** Theme picker: 4 palettes with live miniature previews; persists instantly; respects OS reduced-transparency plus manual override.
