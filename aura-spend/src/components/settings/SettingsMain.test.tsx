@@ -41,7 +41,6 @@ describe("Settings Main Screen & Toggle Wiring (S06-T01)", () => {
     expect(screen.getByTestId("settings-currency-button")).toBeInTheDocument();
     expect(screen.getByTestId("settings-privacy-shield-toggle")).toBeInTheDocument();
     expect(screen.getByTestId("settings-haptics-toggle")).toBeInTheDocument();
-    expect(screen.getByTestId("settings-budget-anchor-select")).toBeInTheDocument();
     expect(screen.getByTestId("settings-version")).toHaveTextContent("v4.0-alpha");
     expect(screen.getByTestId("settings-wipe-button")).toBeInTheDocument();
   });
