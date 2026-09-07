@@ -43,6 +43,38 @@ describe("MonthHeader (S03-T04)", () => {
     expect(screen.getByRole("heading", { name: "August 2026" })).toBeInTheDocument();
   });
 
+  it("calendar home pairs the page heading with the stepper in one header row", async () => {
+    const { default: CalendarHome } = await import("./CalendarHome");
+    const { StorageProvider } = await import(
+      "@/components/providers/StorageProvider"
+    );
+    render(
+      <StorageProvider repository={repo}>
+        <CalendarHome />
+      </StorageProvider>
+    );
+    expect(
+      screen.getByRole("heading", { name: "Calendar" })
+    ).toBeInTheDocument();
+    // Stepper keeps its chrome + behavior beside the heading.
+    expect(screen.getByTestId("month-header")).toBeInTheDocument();
+    expect(screen.getByTestId("month-prev")).toBeInTheDocument();
+    expect(screen.getByTestId("month-next")).toBeInTheDocument();
+  });
+
+  it("uses the shared pill chrome (reports/categories parity)", () => {
+    render(<MonthHeader />);
+    const header = screen.getByTestId("month-header");
+    const pill = header.firstElementChild;
+    expect(pill).not.toBeNull();
+    expect(pill!.className).toMatch(/rounded-full/);
+    expect(pill!.className).toMatch(/border/);
+    // Chevron buttons keep 40pt pill targets, not the old 44pt cards.
+    for (const id of ["month-prev", "month-next"]) {
+      expect(screen.getByTestId(id).className).toMatch(/min-h-10/);
+    }
+  });
+
   it("chevrons shift the live store month exactly ±1 across year boundaries", async () => {
     const user = userEvent.setup();
     render(<MonthHeader />);

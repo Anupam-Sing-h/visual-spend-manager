@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Printer, ArrowLeft } from "lucide-react";
 import {
+  useLiveAllTransactions,
   useLiveTransactionsByMonth,
   useLiveCategories,
   useLiveBudgetForMonth,
@@ -11,6 +12,14 @@ import {
 } from "@/services/storage/live";
 import { formatCents, type SupportedCurrency } from "@/utils/money";
 import { format, parseISO } from "date-fns";
+import {
+  filterLedgerTransactions,
+  type LedgerFilters,
+} from "@/utils/ledgerQuery";
+import {
+  formatDayHeader,
+  groupTransactionsByDay,
+} from "@/utils/ledgerGroups";
 
 interface PrintReportViewProps {
   month?: string;
@@ -26,11 +35,13 @@ export function PrintReportView({ month: propMonth }: PrintReportViewProps) {
     (queryMonth && /^\d{4}-\d{2}$/.test(queryMonth) ? queryMonth : currentMonth);
 
   const transactions = useLiveTransactionsByMonth(month);
+  const allTransactions = useLiveAllTransactions();
   const categories = useLiveCategories();
   const budgetConfig = useLiveBudgetForMonth(month);
   const settings = useLiveSettings();
 
   const [printDate, setPrintDate] = useState<string>("");
+  const [todayIso] = useState(() => format(new Date(), "yyyy-MM-dd"));
 
   useEffect(() => {
     setPrintDate(format(new Date(), "yyyy-MM-dd HH:mm"));
@@ -38,7 +49,58 @@ export function PrintReportView({ month: propMonth }: PrintReportViewProps) {
 
   const currency = (settings?.currencyCode ?? "USD") as SupportedCurrency;
 
-  const activeTransactions = (transactions ?? []).filter((tx) => !tx.isDeleted);
+  // Filtered-statement mode (ledger export): any of q/type/cat/from/to in
+  // the query re-applies the EXACT ledger filter pipeline over all vault
+  // rows, so the printed statement mirrors the filtered on-screen view.
+  const isoDateParam = (value: string | null): string | null =>
+    value !== null && /^\d{4}-\d{2}-\d{2}$/.test(value) ? value : null;
+  const filterTypeParam = (value: string | null): LedgerFilters["type"] =>
+    value === "expense" || value === "income" || value === "transfer"
+      ? value
+      : "all";
+  const filterQuery = searchParams?.get("q")?.trim() ?? "";
+  const filterCat = searchParams?.get("cat") ?? null;
+  const filterFrom = isoDateParam(searchParams?.get("from") ?? null);
+  const filterTo = isoDateParam(searchParams?.get("to") ?? null);
+  const isFilteredMode =
+    filterQuery !== "" ||
+    filterTypeParam(searchParams?.get("type") ?? null) !== "all" ||
+    filterCat !== null ||
+    filterFrom !== null ||
+    filterTo !== null;
+
+  const filteredTransactions =
+    isFilteredMode && allTransactions && categories
+      ? filterLedgerTransactions(allTransactions, categories, {
+          query: filterQuery,
+          type: filterTypeParam(searchParams?.get("type") ?? null),
+          categoryId: filterCat,
+          dateFrom: filterFrom,
+          dateTo: filterTo,
+        })
+      : null;
+
+  const activeTransactions =
+    filteredTransactions ??
+    (transactions ?? []).filter((tx) => !tx.isDeleted);
+
+  // Organized order for filtered statements: reverse-chronological day
+  // groups with exact subtotals — the same grouping the ledger renders.
+  const filteredDayGroups =
+    filteredTransactions === null ? null : groupTransactionsByDay(filteredTransactions);
+
+  const filterSummaryParts: string[] = [];
+  if (isFilteredMode) {
+    if (filterQuery !== "") filterSummaryParts.push(`Search "${filterQuery}"`);
+    const ft = filterTypeParam(searchParams?.get("type") ?? null);
+    if (ft !== "all") filterSummaryParts.push(`Type: ${ft}`);
+    if (filterCat !== null)
+      filterSummaryParts.push(
+        `Category: ${(categories ?? []).find((c) => c.id === filterCat)?.name ?? "selected"}`
+      );
+    if (filterFrom !== null || filterTo !== null)
+      filterSummaryParts.push(`${filterFrom ?? "…"} → ${filterTo ?? "…"}`);
+  }
 
   // Computations
   const totalExpenseCents = activeTransactions
@@ -147,11 +209,21 @@ export function PrintReportView({ month: propMonth }: PrintReportViewProps) {
               className="text-2xl font-extrabold text-neutral-900 mt-1"
               data-testid="print-month-title"
             >
-              {formattedMonth}
+              {isFilteredMode ? "Filtered Statement" : formattedMonth}
             </h1>
             <p className="text-xs text-neutral-500 mt-1">
               Generated: {printDate || "Offline Snapshot"} · Local Vault (100% Offline)
             </p>
+            {isFilteredMode ? (
+              <p
+                className="text-xs text-neutral-600 mt-1"
+                data-testid="print-filter-summary"
+              >
+                Filters: {filterSummaryParts.join(" · ") || "none"} ·{" "}
+                {activeTransactions.length}{" "}
+                {activeTransactions.length === 1 ? "record" : "records"}
+              </p>
+            ) : null}
           </div>
 
           <div className="text-right text-xs text-neutral-600 space-y-0.5">
@@ -281,6 +353,61 @@ export function PrintReportView({ month: propMonth }: PrintReportViewProps) {
             <p className="text-sm text-neutral-500 italic">
               No transactions recorded for this period.
             </p>
+          ) : filteredDayGroups !== null ? (
+            <div className="space-y-5" data-testid="print-transactions-table">
+              {filteredDayGroups.map((group) => (
+                <div key={group.isoDate}>
+                  <div className="flex items-baseline justify-between border-b border-neutral-300 pb-1">
+                    <h3 className="text-sm font-bold text-neutral-900">
+                      {formatDayHeader(group.isoDate, todayIso)}
+                    </h3>
+                    <span
+                      className="text-sm font-semibold tabular text-neutral-900"
+                      data-testid="print-day-total"
+                    >
+                      {formatCents(group.totalCents, currency)}
+                    </span>
+                  </div>
+                  <table className="w-full text-left text-sm">
+                    <tbody className="divide-y divide-neutral-200">
+                      {group.transactions.map((tx) => {
+                        const cat = categoryMap.get(tx.categoryId);
+                        const isExpense = tx.type === "expense";
+                        return (
+                          <tr
+                            key={tx.id}
+                            className="print-avoid-break hover:bg-neutral-50 print:hover:bg-transparent"
+                          >
+                            <td className="py-2 px-3 text-neutral-700 tabular whitespace-nowrap text-xs">
+                              {tx.date}
+                              {tx.time ? ` ${tx.time}` : ""}
+                            </td>
+                            <td className="py-2 px-3 text-xs uppercase font-semibold text-neutral-600">
+                              {tx.type}
+                            </td>
+                            <td className="py-2 px-3 font-medium text-neutral-900">
+                              {cat?.name ?? "Uncategorized"}
+                            </td>
+                            <td className="py-2 px-3 text-neutral-600 text-xs">
+                              <span className="block text-neutral-900">{tx.note || "—"}</span>
+                              {tx.tags && tx.tags.length > 0 ? (
+                                <span className="text-[11px] text-neutral-400">
+                                  {tx.tags.join(", ")}
+                                </span>
+                              ) : null}
+                            </td>
+                            <td className="py-2 px-3 text-right font-semibold tabular whitespace-nowrap text-neutral-900 currency-sensitive">
+                              {isExpense ? "−" : "+"}
+                              {formatCents(tx.amountCents, currency)}
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+              ))}
+            </div>
           ) : (
             <div className="overflow-hidden border border-neutral-200 rounded-lg">
               <table

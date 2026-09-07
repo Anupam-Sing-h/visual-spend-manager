@@ -118,7 +118,13 @@ export default function CalendarHome() {
       onTouchStart={onTouchStart}
       onTouchEnd={onTouchEnd}
     >
-      <MonthHeader />
+      {/* Page header follows the Reports/Categories pattern: h1 heading +
+          controls in a single row, so the column height stays constant and
+          the calendar grid below never shifts. The grid itself is untouched. */}
+      <header className="flex items-center justify-between gap-2">
+        <h1 className="text-headline text-text-primary">Calendar</h1>
+        <MonthHeader />
+      </header>
 
       <CalendarModeToggle />
 

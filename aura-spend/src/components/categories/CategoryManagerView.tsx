@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useRef, useState } from "react";
-import { Pencil, Plus, Search, Tags, X } from "lucide-react";
+import { ChevronLeft, ChevronRight, Pencil, Plus, Search, Tags, X } from "lucide-react";
 import { motion, useReducedMotion } from "motion/react";
 import { cn } from "@/lib/cn";
 import { useCategoryForest } from "@/hooks/useCategoryTree";
@@ -20,6 +20,9 @@ import { LinearTreeGraph } from "@/components/tree/LinearTreeGraph";
 import { BudgetBar } from "./BudgetBar";
 import { CategoryIconBadge } from "./CategoryIconBadge";
 import { FloatingActionButton } from "@/components/navigation/FloatingActionButton";
+import { formatMonthLabel } from "@/components/reports/ReportsHome";
+import { useAppStore } from "@/stores/useAppStore";
+import { shiftYearMonth } from "@/utils/projection";
 
 export type ManagerSegment = "list" | "tree";
 
@@ -64,7 +67,11 @@ function filterRoots(
  */
 export function CategoryManagerView() {
   const getRepository = useRepository();
-  const [monthKey] = useState(currentMonthKey);
+  // Shared month coordinate (same store as Calendar + Reports): stepping here
+  // moves every month-scoped surface together; falls back to today pre-hydration.
+  const storeMonth = useAppStore((s) => s.activeMonth);
+  const setActiveMonth = useAppStore((s) => s.setActiveMonth);
+  const monthKey = storeMonth ?? currentMonthKey();
   const [segment, setSegment] = useState<ManagerSegment>("list");
   const [searchQuery, setSearchQuery] = useState("");
   const [expandedIds, setExpandedIds] = useState<ReadonlySet<string>>(new Set());
@@ -168,6 +175,11 @@ export function CategoryManagerView() {
       } subs`
     : "…";
 
+  const stepMonth = (delta: number): void => {
+    if (storeMonth === null) return;
+    setActiveMonth(shiftYearMonth(storeMonth, delta));
+  };
+
   return (
     <div
       data-testid="manager-root"
@@ -230,6 +242,34 @@ export function CategoryManagerView() {
           </div>
         </div>
       </section>
+
+      {/* Month stepper — same pill + shared store coordinate as Reports. */}
+      <div className="flex items-center rounded-full border border-hairline bg-card">
+        <button
+          type="button"
+          onClick={() => stepMonth(-1)}
+          aria-label="Previous month"
+          data-testid="categories-month-prev"
+          className="flex min-h-10 min-w-10 items-center justify-center rounded-full text-text-secondary hover:text-text-primary"
+        >
+          <ChevronLeft size={18} strokeWidth={1.5} aria-hidden="true" />
+        </button>
+        <span
+          data-testid="categories-month-label"
+          className="min-w-24 flex-1 text-center text-body tabular text-text-primary"
+        >
+          {formatMonthLabel(monthKey)}
+        </span>
+        <button
+          type="button"
+          onClick={() => stepMonth(1)}
+          aria-label="Next month"
+          data-testid="categories-month-next"
+          className="flex min-h-10 min-w-10 items-center justify-center rounded-full text-text-secondary hover:text-text-primary"
+        >
+          <ChevronRight size={18} strokeWidth={1.5} aria-hidden="true" />
+        </button>
+      </div>
 
       {/* Search */}
       <div className="relative">

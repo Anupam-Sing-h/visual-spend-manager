@@ -96,4 +96,25 @@ describe("Print-to-PDF Pipeline (S06-T10 · PRD FR-RPT-03)", () => {
     expect(printSpy).toHaveBeenCalled();
     printSpy.mockRestore();
   });
+
+  it("filtered mode renders the query-scoped view grouped by day (ledger parity)", async () => {
+    mockSearchParams = new URLSearchParams(
+      "month=2026-08&q=Dinner&type=expense&from=2026-08-01&to=2026-08-31"
+    );
+    render(<PrintReportView />);
+
+    expect(screen.getByTestId("printable-statement")).toBeInTheDocument();
+    expect(screen.getByTestId("print-month-title")).toHaveTextContent(
+      "Filtered Statement"
+    );
+    await waitFor(() => {
+      expect(screen.getByTestId("print-filter-summary")).toHaveTextContent(
+        /Dinner/
+      );
+      // Only the matching dinner row appears, grouped under its day header.
+      expect(screen.getByTestId("print-transactions-table")).toBeInTheDocument();
+      expect(screen.getAllByTestId("print-day-total")).toHaveLength(1);
+    });
+    expect(screen.queryByText("Monthly Salary")).not.toBeInTheDocument();
+  });
 });

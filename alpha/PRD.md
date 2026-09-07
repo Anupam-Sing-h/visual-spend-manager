@@ -38,6 +38,7 @@
 | A12 | FR-CAT-04 delete-guard extended to **active child categories** (no orphaned subtrees) | Implemented in Sprint-02 repository (report deviation #6); Sprint-04 guided flow resolves both blocker classes |
 | A13 | Icon registry kept at **33 curated keys + legacy aliases** (`cart`/`bag` resolve, never break old data); drift-guard test pins list ≡ map | Review F2 decision: keep universe, amend spec instead of trimming |
 | A14 | Ledger made reachable beyond reports drill-down (**FR-DAY-04** day-sheet link) and exports its **filtered view via the print/PDF pipeline** (**FR-LDG-05**) | Ledger was reachable only via donut deep-link; exports previously lived only in Reports/Settings |
+| A15 | Ledger export prints the **filtered view grouped by day** (filter contract travels as print-route query params); categories gains the **shared month stepper** (**FR-CAT-07**); calendar month nav restyled to the **shared pill chrome** | Print showed whole months regardless of filters; categories had no month scoping; three headers used three different styles |
 
 ---
 
@@ -270,6 +271,7 @@ Acceptance criteria (AC) are testable statements; each FR ships with tests per `
 - **FR-CAT-04** Delete is blocked while transactions reference the node **or while active child categories exist** (no orphaned subtrees); guided reassignment / child-resolution offered.
 - **FR-CAT-05** Tree Graph renders bezier connectors with animated expand/collapse and live rollup badges (spend/budget) computed bottom-up.
 - **FR-CAT-06** Distributing a parent cap among children uses Hare-Niemeyer allocation; UI displays the exact-sum guarantee result.
+- **FR-CAT-07** Category Manager exposes a month stepper (same pill chrome and shared `activeMonth` store coordinate as Reports/Calendar): stepping re-scopes all spend/budget rollups to the selected month.
 
 ### 7.7 Reports & Analytics
 - **FR-RPT-01** Overview: net cashflow hero (income − expense), inflow/outflow cards, burn-rate gauge (projection vs cap, ticks at 75%/100%), top-3 category preview, month selector.
@@ -282,7 +284,7 @@ Acceptance criteria (AC) are testable statements; each FR ships with tests per `
 - **FR-LDG-02** Filter chips combine: Type · Category (incl. subtree) · Date range; active filters visible + clearable.
 - **FR-LDG-03** Reverse-chronological grouping with sticky date headers (*Today/Yesterday/named dates*); virtualized/windowed rendering for large months.
 - **FR-LDG-04** Row tap opens edit sheet; amounts tabular-aligned; income/expense visually distinguished.
-- **FR-LDG-05** Toolbar Export action opens the month-anchored print statement (same pipeline as the Reports Export button): the month derives from the active date filter (`dateFrom ?? dateTo`), falling back to today; disabled when the filtered set is empty.
+- **FR-LDG-05** Toolbar Export action opens the print statement for the **filtered view in organized order**: search/type/category/date filters travel as print-route query params (`q/type/cat/from/to`) and the statement re-applies the exact ledger filter pipeline, rendering reverse-chronological day groups with subtotals. The header month still anchors from the active date filter (`dateFrom ?? dateTo`, else today); disabled when the filtered set is empty.
 
 ### 7.9 Settings
 - **FR-SET-01** Theme picker: 4 palettes with live miniature previews; persists instantly; respects OS reduced-transparency plus manual override.

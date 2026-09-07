@@ -140,7 +140,13 @@ export function LedgerView() {
   const handleExportPdf = () => {
     if (!filtered || filtered.length === 0) return;
     const anchor = dateFrom ?? dateTo ?? todayIso;
-    openPrintReport(anchor.slice(0, 7));
+    openPrintReport(anchor.slice(0, 7), {
+      q: debouncedQuery.trim() || undefined,
+      type,
+      cat: subtreeFilterId ?? undefined,
+      from: dateFrom ?? undefined,
+      to: dateTo ?? undefined,
+    });
   };
 
   const handlePresetDate = (preset: "this-month" | "last-30" | "all-time") => {

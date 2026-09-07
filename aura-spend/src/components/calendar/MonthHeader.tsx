@@ -59,6 +59,12 @@ export function MonthHeader() {
     "MMMM yyyy"
   );
 
+  // Pill chrome matches the Reports + Categories month steppers (shared
+  // design language): chevrons and label live inside one rounded-full
+  // hairline container. Drag/keyboard/store behavior below is unchanged.
+  // NOTE: this component renders WITHOUT outer centering — the parent header
+  // row (h1 + pill side by side, Reports pattern) owns alignment, so the
+  // pill shrink-wraps and the page column keeps a constant height.
   return (
     <motion.div
       data-testid="month-header"
@@ -70,34 +76,36 @@ export function MonthHeader() {
         if (info.offset.x <= -SWIPE_THRESHOLD_PX) goNext();
         else if (info.offset.x >= SWIPE_THRESHOLD_PX) goPrev();
       }}
-      className="flex items-center justify-between"
+      className="flex shrink-0 items-center"
     >
-      <button
-        type="button"
-        onClick={goPrev}
-        aria-label="Previous month"
-        data-testid="month-prev"
-        className="flex h-11 w-11 items-center justify-center rounded-xl text-text-secondary transition-colors hover:bg-hairline hover:text-text-primary"
-      >
-        <ChevronLeft size={22} strokeWidth={1.5} aria-hidden="true" />
-      </button>
+      <div className="flex items-center rounded-full border border-hairline bg-card">
+        <button
+          type="button"
+          onClick={goPrev}
+          aria-label="Previous month"
+          data-testid="month-prev"
+          className="flex min-h-10 min-w-10 items-center justify-center rounded-full text-text-secondary transition-colors hover:text-text-primary"
+        >
+          <ChevronLeft size={18} strokeWidth={1.5} aria-hidden="true" />
+        </button>
 
-      <h2
-        className="select-none text-headline text-text-primary"
-        suppressHydrationWarning
-      >
-        {title}
-      </h2>
+        <h2
+          className="min-w-24 select-none text-center text-body tabular text-text-primary"
+          suppressHydrationWarning
+        >
+          {title}
+        </h2>
 
-      <button
-        type="button"
-        onClick={goNext}
-        aria-label="Next month"
-        data-testid="month-next"
-        className="flex h-11 w-11 items-center justify-center rounded-xl text-text-secondary transition-colors hover:bg-hairline hover:text-text-primary"
-      >
-        <ChevronRight size={22} strokeWidth={1.5} aria-hidden="true" />
-      </button>
+        <button
+          type="button"
+          onClick={goNext}
+          aria-label="Next month"
+          data-testid="month-next"
+          className="flex min-h-10 min-w-10 items-center justify-center rounded-full text-text-secondary transition-colors hover:text-text-primary"
+        >
+          <ChevronRight size={18} strokeWidth={1.5} aria-hidden="true" />
+        </button>
+      </div>
     </motion.div>
   );
 }

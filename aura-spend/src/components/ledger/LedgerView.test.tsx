@@ -181,7 +181,9 @@ describe("LedgerView search & filters (S05-T09)", () => {
 
       await user.click(screen.getByTestId("ledger-export-button"));
       expect(openSpy).toHaveBeenCalledTimes(1);
-      expect(openSpy.mock.calls[0]![0]).toBe("/print/report?month=2026-08");
+      expect(openSpy.mock.calls[0]![0]).toBe(
+        "/print/report?month=2026-08&from=2026-08-08&to=2026-08-14"
+      );
     } finally {
       openSpy.mockRestore();
     }

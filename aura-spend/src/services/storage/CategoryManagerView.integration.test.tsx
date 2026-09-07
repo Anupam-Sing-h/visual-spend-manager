@@ -2,6 +2,7 @@ import { act, fireEvent, render, screen, waitFor, within } from "@testing-librar
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { CategoryManagerView } from "@/components/categories/CategoryManagerView";
+import { useAppStore } from "@/stores/useAppStore";
 
 // The page-owned create FAB calls useRouter() unconditionally (href/onPress
 // paths share one hook call) — same mock shape as CategoriesSection tests.
@@ -284,5 +285,53 @@ describe("CategoryManagerView (S04-T02)", () => {
       changedTouches: [{ clientX: 100, clientY: 100 }],
     });
     expect(screen.getByTestId("segment-list")).toHaveAttribute("aria-selected", "true");
+  });
+
+  it("month stepper switches the scoped month through the shared store coordinate", async () => {
+    const user = userEvent.setup();
+    const food = await repo.addCategoryNode({
+      name: "Food & Dining",
+      icon: "utensils",
+      colorHex: "#FF9500",
+      parentId: null,
+      orderIndex: 0,
+    });
+    for (const [date, cents] of [
+      ["2026-08-14", 5000],
+      ["2026-09-06", 9000],
+    ] as const) {
+      await repo.addTransaction({
+        amountCents: cents,
+        type: "expense",
+        date,
+        categoryId: food.id,
+        isRecurring: false,
+      });
+    }
+    act(() => useAppStore.getState().setActiveMonth("2026-08"));
+    renderManager();
+
+    // August scope: label + August spend.
+    expect(screen.getByTestId("categories-month-label")).toHaveTextContent(
+      "August 2026"
+    );
+    await waitFor(() =>
+      expect(screen.getByTestId("manager-root").textContent).toContain("$50.00")
+    );
+
+    // Step forward: shared store moves, rollups re-scope to September.
+    await user.click(screen.getByTestId("categories-month-next"));
+    expect(screen.getByTestId("categories-month-label")).toHaveTextContent(
+      "September 2026"
+    );
+    expect(useAppStore.getState().activeMonth).toBe("2026-09");
+    await waitFor(() =>
+      expect(screen.getByTestId("manager-root").textContent).toContain("$90.00")
+    );
+    await waitFor(() =>
+      expect(
+        screen.getByTestId("manager-root").textContent
+      ).not.toContain("$50.00")
+    );
   });
 });
