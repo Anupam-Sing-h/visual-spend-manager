@@ -19,6 +19,7 @@ import { MoveCategorySheet } from "./MoveCategorySheet";
 import { LinearTreeGraph } from "@/components/tree/LinearTreeGraph";
 import { BudgetBar } from "./BudgetBar";
 import { CategoryIconBadge } from "./CategoryIconBadge";
+import { FloatingActionButton } from "@/components/navigation/FloatingActionButton";
 
 export type ManagerSegment = "list" | "tree";
 
@@ -188,11 +189,11 @@ export function CategoryManagerView() {
             {countsLabel}
           </p>
         </div>
-        <div className="flex items-center gap-2 pt-1">
+        <div className="flex flex-1 items-center justify-end gap-2 pt-1">
           <div
             role="tablist"
             aria-label="Categories view"
-            className="relative flex min-h-11 overflow-hidden rounded-full border border-hairline bg-card p-1 shadow-sm"
+            className="relative flex min-h-11 flex-1 overflow-hidden rounded-full border border-hairline bg-card p-1 shadow-sm"
           >
             {(["list", "tree"] as const).map((seg) => {
               const active = segment === seg;
@@ -205,7 +206,7 @@ export function CategoryManagerView() {
                   data-testid={`segment-${seg}`}
                   onClick={() => setSegment(seg)}
                   className={cn(
-                    "relative z-10 flex min-h-11 min-w-16 items-center justify-center rounded-full px-4 text-body font-medium transition-colors focus-visible:outline-2 focus-visible:outline-accent",
+                    "relative z-10 flex min-h-11 flex-1 items-center justify-center rounded-full px-4 text-body font-medium transition-colors focus-visible:outline-2 focus-visible:outline-accent",
                     active
                       ? "text-white font-semibold"
                       : "text-text-secondary hover:text-text-primary"
@@ -227,7 +228,6 @@ export function CategoryManagerView() {
               );
             })}
           </div>
-          <AddCategoryButton onAdd={() => setEditorTarget({ editingId: null, initialParentId: null })} />
         </div>
       </section>
 
@@ -346,21 +346,16 @@ export function CategoryManagerView() {
           }}
         />
       )}
-    </div>
-  );
-}
 
-function AddCategoryButton({ onAdd }: { onAdd: () => void }) {
-  return (
-    <button
-      type="button"
-      aria-label="Add category"
-      data-testid="add-category"
-      onClick={onAdd}
-      className="flex h-11 w-11 items-center justify-center rounded-full bg-accent text-white"
-    >
-      <Plus size={20} strokeWidth={1.5} />
-    </button>
+      {/* Page-owned create FAB — same chrome/position as the calendar FAB. */}
+      <FloatingActionButton
+        icon={<Plus size={26} strokeWidth={1.75} aria-hidden="true" />}
+        label="Add category"
+        testId="categories-create-fab"
+        onPress={() => setEditorTarget({ editingId: null, initialParentId: null })}
+        visible
+      />
+    </div>
   );
 }
 

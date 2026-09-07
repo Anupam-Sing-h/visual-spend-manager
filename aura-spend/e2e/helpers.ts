@@ -35,7 +35,7 @@ export async function openQuickLogDrawer(page: Page) {
  * Robust helper to open CategoryEditDrawer
  */
 export async function openCategoryDrawer(page: Page) {
-  const addBtn = page.locator('[data-testid="add-category"], [data-testid="empty-create-category-btn"]').first();
+  const addBtn = page.locator('[data-testid="categories-create-fab"], [data-testid="empty-create-category-btn"]').first();
   await addBtn.waitFor({ state: "visible", timeout: 15000 });
   await expect(addBtn).toBeVisible({ timeout: 15000 });
   // Ensure button is enabled and not animating

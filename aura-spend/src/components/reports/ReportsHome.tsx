@@ -2,12 +2,13 @@
 
 import { useState, useEffect, useRef } from "react";
 import dynamic from "next/dynamic";
-import { ChevronLeft, ChevronRight, Download } from "lucide-react";
+import { ChevronLeft, ChevronRight, Download, ScrollText } from "lucide-react";
 import { motion, useReducedMotion } from "motion/react";
 import { useShallow } from "zustand/react/shallow";
 import { useAppStore, hydrateViewPrefs, type ReportsTab } from "@/stores/useAppStore";
 import { shiftYearMonth } from "@/utils/projection";
 import { openPrintReport } from "@/services/export/printReport";
+import { FloatingActionButton } from "@/components/navigation/FloatingActionButton";
 import { cn } from "@/lib/cn";
 
 /**
@@ -297,6 +298,15 @@ export function ReportsHome() {
           </div>
         )}
       </div>
+
+      {/* Page-owned ledger shortcut — distinct scroll icon, same chrome/position as the calendar FAB. */}
+      <FloatingActionButton
+        icon={<ScrollText size={24} strokeWidth={1.75} aria-hidden="true" />}
+        label="Open ledger"
+        testId="reports-ledger-fab"
+        href="/ledger"
+        visible
+      />
     </div>
   );
 }

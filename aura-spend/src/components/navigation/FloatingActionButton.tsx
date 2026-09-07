@@ -1,26 +1,63 @@
 "use client";
 
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { Plus } from "lucide-react";
 import { motion, useReducedMotion } from "motion/react";
 import { isCalendarContext } from "@/lib/navigation";
 import { useAppStore } from "@/stores/useAppStore";
 
+export interface FloatingActionButtonProps {
+  /** Icon rendered inside the button — defaults to Plus (quick-log). */
+  icon?: React.ReactNode;
+  /** Accessible name — defaults to "Add expense". */
+  label?: string;
+  /** Test id — defaults to "fab". Page FABs use their own ids. */
+  testId?: string;
+  /** When set, press navigates here instead of running onPress/quick-log. */
+  href?: string;
+  /** Custom press action — defaults to opening Quick-Log. */
+  onPress?: () => void;
+  /** Visibility override — defaults to calendar-context routes only. */
+  visible?: boolean;
+}
+
 /**
- * Liquid Glass FAB (screens 1–3 behavior): visible only on Calendar-context
- * routes, springs on press, anchored above the tab bar clear of the safe
- * area. 56×56pt hit area (PRD screen 1); GPU-isolated (I19); press spring
- * suppressed under prefers-reduced-motion (I17).
+ * Liquid Glass FAB: springs on press, anchored above the tab bar clear of
+ * the safe area. 56×56pt hit area (PRD screen 1); GPU-isolated (I19); press
+ * spring suppressed under prefers-reduced-motion (I17).
  *
- * Tap opens Quick-Log prefilled with the selected date — the FAB is the
- * entry point of the 2-Tap fast path (I15).
+ * Default instance (no props): visible only on Calendar-context routes and
+ * opens Quick-Log prefilled with the selected date — the entry point of the
+ * 2-Tap fast path (I15). Page-owned instances (categories create, reports
+ * ledger shortcut) pass explicit icon/label/testId/action/visible.
  */
-export function FloatingActionButton() {
+export function FloatingActionButton({
+  icon,
+  label = "Add expense",
+  testId = "fab",
+  href,
+  onPress,
+  visible,
+}: FloatingActionButtonProps = {}) {
   const pathname = usePathname();
+  const router = useRouter();
   const reduceMotion = useReducedMotion();
   const openQuickLog = useAppStore((s) => s.openQuickLog);
 
-  if (!isCalendarContext(pathname)) return null;
+  const isVisible = visible ?? isCalendarContext(pathname);
+  if (!isVisible) return null;
+
+  const handlePress = () => {
+    if (href !== undefined) {
+      router.push(href);
+      return;
+    }
+    if (onPress !== undefined) {
+      onPress();
+      return;
+    }
+    openQuickLog();
+  };
 
   return (
     <motion.div
@@ -34,9 +71,9 @@ export function FloatingActionButton() {
     >
       <motion.button
         type="button"
-        aria-label="Add expense"
-        data-testid="fab"
-        onClick={() => openQuickLog()}
+        aria-label={label}
+        data-testid={testId}
+        onClick={handlePress}
         whileTap={reduceMotion ? { opacity: 0.9 } : { scale: 0.97 }}
         transition={
           reduceMotion
@@ -59,7 +96,7 @@ export function FloatingActionButton() {
           contain: "paint",
         }}
       >
-        <Plus size={26} strokeWidth={1.75} aria-hidden="true" />
+        {icon ?? <Plus size={26} strokeWidth={1.75} aria-hidden="true" />}
       </motion.button>
     </motion.div>
   );

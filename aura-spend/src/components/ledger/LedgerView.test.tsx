@@ -3,10 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { LedgerView } from "./LedgerView";
 
-const { exportCsvMock } = vi.hoisted(() => ({ exportCsvMock: vi.fn() }));
-vi.mock("@/services/export/csvExporter", () => ({
-  exportTransactionsToCsv: exportCsvMock,
-}));
+
 
 vi.mock("@/components/drawers/TransactionEditSheet", () => ({
   TransactionEditSheet: () => null,
@@ -166,38 +163,48 @@ describe("LedgerView search & filters (S05-T09)", () => {
     expect(toInput.value).toBe("");
   });
 
-  it("export button writes the CURRENTLY FILTERED view to CSV (not the whole vault)", async () => {
-    exportCsvMock.mockClear();
-    const user = userEvent.setup();
-    await renderLedger();
+  it("export button opens the print statement for the filtered range's month (same pipeline as Reports)", async () => {
+    const openSpy = vi.spyOn(window, "open").mockImplementation(() => null);
+    try {
+      const user = userEvent.setup();
+      await renderLedger();
 
-    const search = screen.getByTestId("ledger-search");
-    await user.clear(search);
-    await user.type(search, "groceries");
-    await waitFor(() => expect(allRows()).toHaveLength(1));
+      // Narrow to Aug 8–14 via the date inputs — deterministic regardless of
+      // today. Excludes the Aug-1 salary, proving the range actually filters.
+      fireEvent.change(screen.getByTestId("ledger-date-from"), {
+        target: { value: "2026-08-08" },
+      });
+      fireEvent.change(screen.getByTestId("ledger-date-to"), {
+        target: { value: "2026-08-14" },
+      });
+      await waitFor(() => expect(allRows()).toHaveLength(3));
 
-    await user.click(screen.getByTestId("ledger-export-button"));
-    await waitFor(() => expect(exportCsvMock).toHaveBeenCalledTimes(1));
-    const [rows, , currency] = exportCsvMock.mock.calls[0]!;
-    expect(rows).toHaveLength(1);
-    expect(rows[0].note).toContain("Blue Bottle");
-    expect(currency).toBe("USD");
+      await user.click(screen.getByTestId("ledger-export-button"));
+      expect(openSpy).toHaveBeenCalledTimes(1);
+      expect(openSpy.mock.calls[0]![0]).toBe("/print/report?month=2026-08");
+    } finally {
+      openSpy.mockRestore();
+    }
   });
 
   it("export button is disabled when the filtered view is empty", async () => {
-    exportCsvMock.mockClear();
-    const user = userEvent.setup();
-    await renderLedger();
+    const openSpy = vi.spyOn(window, "open").mockImplementation(() => null);
+    try {
+      const user = userEvent.setup();
+      await renderLedger();
 
-    const search = screen.getByTestId("ledger-search");
-    await user.clear(search);
-    await user.type(search, "zzz-no-such-note");
-    await waitFor(() =>
-      expect(screen.getByTestId("ledger-empty")).toBeInTheDocument()
-    );
+      const search = screen.getByTestId("ledger-search");
+      await user.clear(search);
+      await user.type(search, "zzz-no-such-note");
+      await waitFor(() =>
+        expect(screen.getByTestId("ledger-empty")).toBeInTheDocument()
+      );
 
-    const exportBtn = screen.getByTestId("ledger-export-button");
-    expect(exportBtn).toBeDisabled();
-    expect(exportCsvMock).not.toHaveBeenCalled();
+      const exportBtn = screen.getByTestId("ledger-export-button");
+      expect(exportBtn).toBeDisabled();
+      expect(openSpy).not.toHaveBeenCalled();
+    } finally {
+      openSpy.mockRestore();
+    }
   });
 });

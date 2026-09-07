@@ -4,6 +4,17 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ReportsHome, formatMonthLabel } from "./ReportsHome";
 import { hydrateViewPrefs, useAppStore } from "@/stores/useAppStore";
 
+const { pushMock } = vi.hoisted(() => ({ pushMock: vi.fn() }));
+vi.mock("next/navigation", () => ({
+  usePathname: () => "/reports",
+  useRouter: () => ({
+    push: pushMock,
+    replace: vi.fn(),
+    back: vi.fn(),
+    prefetch: vi.fn(),
+  }),
+}));
+
 // The Overview section chunk drags dexie + the repository engine behind it;
 // under full-suite load its first transform can exceed the 5 s default.
 vi.setConfig({ testTimeout: 20_000 });
@@ -35,6 +46,16 @@ describe("ReportsHome (S05-T01)", () => {
       reportsTab: "overview",
     });
     hydrateViewPrefs("2026-08-14");
+  });
+
+  it("ledger FAB navigates to /ledger via the shared FAB chrome", async () => {
+    pushMock.mockClear();
+    const user = userEvent.setup();
+    await renderShell();
+    const fab = await screen.findByTestId("reports-ledger-fab");
+    expect(fab).toHaveAttribute("aria-label", "Open ledger");
+    await user.click(fab);
+    expect(pushMock).toHaveBeenCalledWith("/ledger");
   });
 
   it("renders header, segmented control and the active section", async () => {

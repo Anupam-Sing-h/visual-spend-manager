@@ -1,7 +1,19 @@
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { CategoryManagerView } from "@/components/categories/CategoryManagerView";
+
+// The page-owned create FAB calls useRouter() unconditionally (href/onPress
+// paths share one hook call) — same mock shape as CategoriesSection tests.
+vi.mock("next/navigation", () => ({
+  usePathname: () => "/categories",
+  useRouter: () => ({
+    push: vi.fn(),
+    replace: vi.fn(),
+    back: vi.fn(),
+    prefetch: vi.fn(),
+  }),
+}));
 import { StorageProvider } from "@/components/providers/StorageProvider";
 import { resetDatabaseForTests } from "@/services/storage/DexieDatabase";
 import { DexieRepository } from "@/services/storage/DexieRepository";
@@ -180,9 +192,20 @@ describe("CategoryManagerView (S04-T02)", () => {
 
     const toggle = await screen.findByTestId(`toggle-Food & Dining`);
     expect(toggle.className).toMatch(/min-h-11/);
-    for (const id of ["segment-list", "segment-tree", "add-category"]) {
+    for (const id of ["segment-list", "segment-tree"]) {
       expect(screen.getByTestId(id).className).toMatch(/min-h-11|h-11/);
     }
+    // Page-owned create FAB is 56pt (h-14) — exceeds the 44pt floor on its own.
+    expect(screen.getByTestId("categories-create-fab").className).toMatch(/h-14/);
+  });
+
+  it("create FAB opens a fresh editor sheet (FR-CAT-01 entry point)", async () => {
+    const user = userEvent.setup();
+    await seedStandardTaxonomy();
+    renderManager();
+
+    await user.click(await screen.findByTestId("categories-create-fab"));
+    expect(await screen.findByTestId("category-edit-drawer")).toBeInTheDocument();
   });
 
   it("empty taxonomy renders the calm empty state (FR-X-02)", async () => {

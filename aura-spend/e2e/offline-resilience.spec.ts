@@ -38,7 +38,7 @@ test.describe("PRD Audit #4 — Offline Resilience (S07-T05)", () => {
     await page.waitForURL((url) => url.pathname === "/categories");
     await expect(page.getByTestId("manager-root")).toBeVisible();
 
-    const addCategoryBtn = page.getByTestId("add-category");
+    const addCategoryBtn = page.getByTestId("categories-create-fab");
     await expect(addCategoryBtn).toBeVisible();
     await addCategoryBtn.click();
 

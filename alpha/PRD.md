@@ -37,7 +37,7 @@
 | A11 | Heatmap bands, KPI math, leaf-shortcut scoring given exact formulas (§6, §7) | Removes interpretation drift between design and engineering |
 | A12 | FR-CAT-04 delete-guard extended to **active child categories** (no orphaned subtrees) | Implemented in Sprint-02 repository (report deviation #6); Sprint-04 guided flow resolves both blocker classes |
 | A13 | Icon registry kept at **33 curated keys + legacy aliases** (`cart`/`bag` resolve, never break old data); drift-guard test pins list ≡ map | Review F2 decision: keep universe, amend spec instead of trimming |
-| A14 | Ledger made reachable beyond reports drill-down (**FR-DAY-04** day-sheet link) and exports its **filtered view to CSV** (**FR-LDG-05**) | Ledger was reachable only via donut deep-link; exports previously lived only in Reports/Settings |
+| A14 | Ledger made reachable beyond reports drill-down (**FR-DAY-04** day-sheet link) and exports its **filtered view via the print/PDF pipeline** (**FR-LDG-05**) | Ledger was reachable only via donut deep-link; exports previously lived only in Reports/Settings |
 
 ---
 
@@ -282,7 +282,7 @@ Acceptance criteria (AC) are testable statements; each FR ships with tests per `
 - **FR-LDG-02** Filter chips combine: Type · Category (incl. subtree) · Date range; active filters visible + clearable.
 - **FR-LDG-03** Reverse-chronological grouping with sticky date headers (*Today/Yesterday/named dates*); virtualized/windowed rendering for large months.
 - **FR-LDG-04** Row tap opens edit sheet; amounts tabular-aligned; income/expense visually distinguished.
-- **FR-LDG-05** Toolbar Export action writes the CURRENTLY FILTERED view (never the whole vault) to RFC-4180 CSV with UTF-8 BOM via the shared exporter; disabled when the filtered set is empty.
+- **FR-LDG-05** Toolbar Export action opens the month-anchored print statement (same pipeline as the Reports Export button): the month derives from the active date filter (`dateFrom ?? dateTo`), falling back to today; disabled when the filtered set is empty.
 
 ### 7.9 Settings
 - **FR-SET-01** Theme picker: 4 palettes with live miniature previews; persists instantly; respects OS reduced-transparency plus manual override.

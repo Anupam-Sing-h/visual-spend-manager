@@ -15,6 +15,7 @@ import {
   filterLedgerTransactions,
   type LedgerFilters,
 } from "@/utils/ledgerQuery";
+import { openPrintReport } from "@/services/export/printReport";
 import { formatCents, type SupportedCurrency } from "@/utils/money";
 import { cn } from "@/lib/cn";
 import { currentIsoDate } from "@/hooks/useCalendarMatrix";
@@ -130,22 +131,16 @@ export function LedgerView() {
     setDateTo(null);
   };
 
-  // Export the CURRENTLY FILTERED view (not the whole vault) as RFC-4180 CSV.
-  // Lazy imports keep papaparse AND sonner out of the route graph (I21) —
-  // the global <Toaster/> from AppToaster renders whatever we emit.
-  const handleExportCsv = async () => {
-    if (!filtered || filtered.length === 0 || !categories) return;
-    const [{ exportTransactionsToCsv }, { toast }] = await Promise.all([
-      import("@/services/export/csvExporter"),
-      import("sonner"),
-    ]);
-    try {
-      toast.info("Generating CSV export...");
-      exportTransactionsToCsv(filtered, categories, currency);
-      toast.success("CSV export downloaded.");
-    } catch {
-      toast.error("Failed to export CSV.");
-    }
+  // Export opens the month-anchored print statement — the SAME pipeline as
+  // the Reports Export button (print route renders any month client-side).
+  // The anchor prefers the active date filter so the printed month matches
+  // what the user is looking at; falls back to today. openPrintReport is a
+  // tiny static import (window.open wrapper) — papaparse never enters this
+  // route's graph, which is why the ledger budget holds.
+  const handleExportPdf = () => {
+    if (!filtered || filtered.length === 0) return;
+    const anchor = dateFrom ?? dateTo ?? todayIso;
+    openPrintReport(anchor.slice(0, 7));
   };
 
   const handlePresetDate = (preset: "this-month" | "last-30" | "all-time") => {
@@ -369,9 +364,9 @@ export function LedgerView() {
         <button
           type="button"
           data-testid="ledger-export-button"
-          onClick={() => void handleExportCsv()}
+          onClick={handleExportPdf}
           disabled={filtered.length === 0}
-          aria-label="Export filtered view as CSV"
+          aria-label="Export filtered view as PDF"
           className="flex min-h-9 shrink-0 items-center gap-1.5 rounded-full border border-hairline bg-card px-3 text-[13px] font-medium text-accent transition-colors hover:bg-hairline/40 disabled:opacity-40"
         >
           <Download size={14} strokeWidth={1.75} aria-hidden="true" />

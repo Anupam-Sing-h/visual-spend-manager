@@ -41,11 +41,27 @@ test.describe("S01-T04 persistent shell evidence", () => {
     await expect(page.locator(".bg-accent\\/10")).toBeVisible();
   });
 
-  test("Two-Material audit #1: tab bar is the ONLY blurred surface on placeholders", async ({
+  test("Two-Material audit #1: only sanctioned glass chrome blurs (tab bar + page FABs)", async ({
     page,
   }) => {
+    // PRD §11 sanctions blur on: tab bar, FABs, sheets, sticky headers.
+    // Page-owned FABs (categories create, reports ledger shortcut) therefore
+    // blur legitimately — the audit enumerates allowed chrome per route.
+    const EXPECTED_BLUR: Record<string, string[]> = {
+      "/categories": ["categories-create-fab", "nav(tabbar)"],
+      "/reports": ["reports-ledger-fab", "nav(tabbar)"],
+      "/settings": ["nav(tabbar)"],
+    };
     for (const [, route] of TAB_ROUTES.slice(1)) {
       await page.goto(route);
+
+      // Let the route's sanctioned chrome mount before auditing — otherwise
+      // a fast evaluate can run before the page FAB exists (false negative).
+      const expected = EXPECTED_BLUR[route]!;
+      await page.locator("nav [role='tablist']").waitFor({ state: "attached", timeout: 10000 });
+      for (const testid of expected.filter((t) => t !== "nav(tabbar)")) {
+        await page.getByTestId(testid).waitFor({ state: "attached", timeout: 10000 });
+      }
 
       const audit = await page.evaluate(() => {
         const blurred = Array.from(document.querySelectorAll<HTMLElement>("*")).filter(
@@ -60,17 +76,21 @@ test.describe("S01-T04 persistent shell evidence", () => {
         );
         return {
           count: blurred.length,
-          tags: blurred.map((el) =>
-            el.closest("nav") ? "nav(tabbar)" : el.tagName.toLowerCase()
-          ),
+          tags: blurred.map((el) => {
+            if (el.closest("nav")) return "nav(tabbar)";
+            if (el instanceof HTMLButtonElement && el.dataset.testid) {
+              return el.dataset.testid;
+            }
+            return el.tagName.toLowerCase();
+          }),
         };
       });
 
       expect(
         audit.count,
         `${route}: only the glass chrome may blur (found: ${audit.tags.join(", ")})`
-      ).toBe(1);
-      expect(audit.tags[0]).toBe("nav(tabbar)");
+      ).toBe(expected.length);
+      expect([...audit.tags].sort()).toEqual([...expected].sort());
     }
   });
 

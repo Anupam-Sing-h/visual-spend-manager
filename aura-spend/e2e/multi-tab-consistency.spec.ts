@@ -36,7 +36,7 @@ test.describe("PRD Audit #9 — Multi-Tab Consistency (S07-T06)", () => {
     if (isFirst) {
       await pageA.getByTestId("empty-create-category-btn").click({ force: true });
     } else {
-      await pageA.getByTestId("add-category").click({ force: true });
+      await pageA.getByTestId("categories-create-fab").click({ force: true });
     }
     await expect(pageA.getByTestId("category-edit-drawer")).toBeVisible();
     await pageA.getByTestId("drawer-name").fill("MultiTab Coffee");
