@@ -2,7 +2,7 @@ import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it } from "vitest";
 import { act } from "react";
-import { KpiCard } from "./KpiCard";
+import { KpiCard, KPI_COLLAPSED_KEY } from "./KpiCard";
 import { MonthHeader } from "./MonthHeader";
 import { resetDatabaseForTests } from "@/services/storage/DexieDatabase";
 import { DexieRepository } from "@/services/storage/DexieRepository";
@@ -18,7 +18,21 @@ beforeEach(async () => {
   await resetDatabaseForTests();
   repo = new DexieRepository();
   useAppStore.setState({ activeMonth: MONTH, activeDate: TODAY });
+  // Isolate the persisted KPI toggle: every spec starts from the
+  // fresh-install default unless it writes the key explicitly.
+  window.localStorage.clear();
 });
+
+/**
+ * The card boots collapsed (RC6-04); specs asserting expanded content
+ * expand through the real toggle first — same gesture a user makes.
+ */
+async function renderExpandedKpi(yearMonth: string = MONTH) {
+  const user = userEvent.setup();
+  render(<KpiCard yearMonth={yearMonth} todayIso={TODAY} />);
+  await user.click(screen.getByTestId("kpi-collapse-toggle"));
+  expect(screen.getByText("Remaining")).toBeInTheDocument();
+}
 
 async function seedSpent(total: number): Promise<void> {
   const category = await repo.addCategoryNode({
@@ -62,6 +76,33 @@ describe("MonthHeader (S03-T04)", () => {
     expect(screen.getByTestId("month-next")).toBeInTheDocument();
   });
 
+  it("calendar header follows the canonical order: title, stepper, tabs", async () => {
+    const { default: CalendarHome } = await import("./CalendarHome");
+    const { StorageProvider } = await import(
+      "@/components/providers/StorageProvider"
+    );
+    const { container } = render(
+      <StorageProvider repository={repo}>
+        <CalendarHome />
+      </StorageProvider>
+    );
+    const header = container.querySelector('[data-testid="calendar-header"]');
+    expect(header).not.toBeNull();
+    const order = ["Calendar", "month-header", "mode-toggle"].map((id) =>
+      Array.prototype.indexOf.call(
+        header!.querySelectorAll("h1, [data-testid]"),
+        id === "Calendar"
+          ? header!.querySelector("h1")
+          : header!.querySelector(`[data-testid="${id}"]`)
+      )
+    );
+    expect(order[0]).toBeGreaterThan(-1);
+    expect(order[1]).toBeGreaterThan(-1);
+    expect(order[2]).toBeGreaterThan(-1);
+    expect(order[0]).toBeLessThan(order[1]);
+    expect(order[1]).toBeLessThan(order[2]);
+  });
+
   it("uses the shared pill chrome (reports/categories parity)", () => {
     render(<MonthHeader />);
     const header = screen.getByTestId("month-header");
@@ -69,9 +110,12 @@ describe("MonthHeader (S03-T04)", () => {
     expect(pill).not.toBeNull();
     expect(pill!.className).toMatch(/rounded-full/);
     expect(pill!.className).toMatch(/border/);
-    // Chevron buttons keep 40pt pill targets, not the old 44pt cards.
+    // Depth matches the SegmentedTabs pills: inset padding + shadow.
+    expect(pill!.className).toMatch(/p-1/);
+    expect(pill!.className).toMatch(/shadow-sm/);
+    // Chevron buttons use the compact stepper metrics (min-h-9).
     for (const id of ["month-prev", "month-next"]) {
-      expect(screen.getByTestId(id).className).toMatch(/min-h-10/);
+      expect(screen.getByTestId(id).className).toMatch(/min-h-9/);
     }
   });
 
@@ -118,7 +162,7 @@ describe("KpiCard (S03-T04)", () => {
     await repo.setMonthlyBudget({ monthYear: MONTH, totalBudgetCapCents: 40000 });
     await seedSpent(14250);
 
-    render(<KpiCard yearMonth={MONTH} todayIso={TODAY} />);
+    await renderExpandedKpi();
 
     await waitFor(() =>
       expect(screen.getByText(formatCents(14250, "USD"))).toBeInTheDocument()
@@ -137,7 +181,7 @@ describe("KpiCard (S03-T04)", () => {
     // while spent itself (34%) stays ok — the two ladders are independent.
     await repo.setMonthlyBudget({ monthYear: MONTH, totalBudgetCapCents: 40000 });
     await seedSpent(13600);
-    render(<KpiCard yearMonth={MONTH} todayIso={TODAY} />);
+    await renderExpandedKpi();
 
     const projected = await waitFor(() =>
       screen.getByText(formatCents(Math.round((13600 * 31) / 14), "USD"))
@@ -151,7 +195,7 @@ describe("KpiCard (S03-T04)", () => {
   it("coral accent at ≥100% usage and bar caps at 100%", async () => {
     await repo.setMonthlyBudget({ monthYear: MONTH, totalBudgetCapCents: 40000 });
     await seedSpent(45000); // over the cap already
-    render(<KpiCard yearMonth={MONTH} todayIso={TODAY} />);
+    await renderExpandedKpi();
 
     const spentEl = await waitFor(() => screen.getByText(formatCents(45000, "USD")));
     expect(spentEl).toHaveAttribute("data-status", "over");
@@ -164,7 +208,7 @@ describe("KpiCard (S03-T04)", () => {
 
   it("no budget configured → Remaining stays calm; projection still works", async () => {
     await seedSpent(5000);
-    render(<KpiCard yearMonth={MONTH} todayIso={TODAY} />);
+    await renderExpandedKpi();
 
     await waitFor(() =>
       expect(screen.getByText(formatCents(5000, "USD"))).toBeInTheDocument()
@@ -182,7 +226,7 @@ describe("KpiCard (S03-T04)", () => {
   it("future months project zero until data exists (elapsed = 0)", async () => {
     useAppStore.setState({ activeMonth: "2026-09" });
     await repo.setMonthlyBudget({ monthYear: "2026-09", totalBudgetCapCents: 50000 });
-    render(<KpiCard yearMonth="2026-09" todayIso={TODAY} />);
+    await renderExpandedKpi("2026-09");
 
     const projected = await waitFor(() =>
       screen.getByText("$0.00", { selector: "[data-projected-status]" })
@@ -192,7 +236,7 @@ describe("KpiCard (S03-T04)", () => {
 
   it("store writes propagate live into the figures", async () => {
     await repo.setMonthlyBudget({ monthYear: MONTH, totalBudgetCapCents: 40000 });
-    render(<KpiCard yearMonth={MONTH} todayIso={TODAY} />);
+    await renderExpandedKpi();
 
     await waitFor(() =>
       expect(
@@ -208,34 +252,57 @@ describe("KpiCard (S03-T04)", () => {
     );
   });
 
-  it("collapse toggle collapses the card into a slim summary banner and expands back", async () => {
+  it("boots collapsed into a slim summary banner, then expands and collapses back", async () => {
     const user = userEvent.setup();
     await repo.setMonthlyBudget({ monthYear: MONTH, totalBudgetCapCents: 40000 });
     await seedSpent(14250);
     render(<KpiCard yearMonth={MONTH} todayIso={TODAY} />);
 
+    // Fresh-install default: slim banner — total visible, details hidden.
     await waitFor(() =>
       expect(screen.getByText(formatCents(14250, "USD"))).toBeInTheDocument()
     );
-    expect(screen.getByText("Remaining")).toBeInTheDocument();
-
-    const collapseBtn = screen.getByTestId("kpi-collapse-toggle");
-    await user.click(collapseBtn);
-
-    // In collapsed mode, detailed dl items collapse, but summary remains visible
     expect(screen.queryByText("Remaining")).not.toBeInTheDocument();
     expect(screen.getByText("Spent:")).toBeInTheDocument();
 
-    // Expand back
+    // Expand through the real toggle…
     await user.click(screen.getByTestId("kpi-collapse-toggle"));
     expect(screen.getByText("Remaining")).toBeInTheDocument();
+
+    // …and collapse back.
+    await user.click(screen.getByTestId("kpi-collapse-toggle"));
+    expect(screen.queryByText("Remaining")).not.toBeInTheDocument();
+    expect(screen.getByText("Spent:")).toBeInTheDocument();
+  });
+
+  it("persists the explicit toggle; a stored expand boots expanded", async () => {
+    const user = userEvent.setup();
+    await seedSpent(5000);
+    render(<KpiCard yearMonth={MONTH} todayIso={TODAY} />);
+    await waitFor(() =>
+      expect(screen.getByText(formatCents(5000, "USD"))).toBeInTheDocument()
+    );
+
+    await user.click(screen.getByTestId("kpi-collapse-toggle"));
+    expect(window.localStorage.getItem(KPI_COLLAPSED_KEY)).toBe("expanded");
+    expect(screen.getByText("Remaining")).toBeInTheDocument();
+
+    await user.click(screen.getByTestId("kpi-collapse-toggle"));
+    expect(window.localStorage.getItem(KPI_COLLAPSED_KEY)).toBe("collapsed");
+
+    // A stored "expanded" boots straight into the full card.
+    window.localStorage.setItem(KPI_COLLAPSED_KEY, "expanded");
+    render(<KpiCard yearMonth={MONTH} todayIso={TODAY} />);
+    await waitFor(() =>
+      expect(screen.getAllByText("Remaining").length).toBeGreaterThan(0)
+    );
   });
 
   it("calculates and renders dynamic daily burn allowance based on remaining budget and days", async () => {
     // MONTH = "2026-08", TODAY = "2026-08-14" (31 days in Aug, elapsed = 14, remaining = 18 days)
     // Budget $360.00 (36000 cents), spent $0 -> 36000 / 18 = 2000 cents = $20.00/day
     await repo.setMonthlyBudget({ monthYear: MONTH, totalBudgetCapCents: 36000 });
-    render(<KpiCard yearMonth={MONTH} todayIso={TODAY} />);
+    await renderExpandedKpi();
 
     const allowance = await waitFor(() => screen.getByTestId("kpi-daily-allowance"));
     expect(allowance).toHaveTextContent("Daily Allowance");

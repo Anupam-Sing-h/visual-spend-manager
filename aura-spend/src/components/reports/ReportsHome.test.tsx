@@ -69,6 +69,36 @@ describe("ReportsHome (S05-T01)", () => {
     expect(screen.getByTestId("overview-section")).toBeVisible();
   });
 
+  it("header follows the canonical order: title, stepper + Export, tabs", async () => {
+    const { container } = await renderShell();
+    const header = container.querySelector('[data-testid="reports-header"]');
+    expect(header).not.toBeNull();
+    const at = (selector: string): number =>
+      Array.prototype.indexOf.call(
+        header!.querySelectorAll('h1, [data-testid], [role="tablist"]'),
+        header!.querySelector(selector)
+      );
+    const title = at("h1");
+    const stepper = at('[data-testid="reports-month-label"]');
+    const exportBtn = at('[data-testid="reports-export-button"]');
+    const tabs = at('[role="tablist"]');
+    expect(title).toBeGreaterThan(-1);
+    expect(stepper).toBeGreaterThan(-1);
+    expect(exportBtn).toBeGreaterThan(-1);
+    expect(tabs).toBeGreaterThan(-1);
+    expect(title).toBeLessThan(stepper);
+    expect(exportBtn).toBeLessThan(tabs);
+    expect(stepper).toBeLessThan(tabs);
+  });
+
+  it("stepper shares the tabs' depth chrome (RC6-07c)", async () => {
+    await renderShell();
+    const pill = screen.getByTestId("reports-month-label").parentElement!;
+    expect(pill.className).toMatch(/rounded-full/);
+    expect(pill.className).toMatch(/p-1/);
+    expect(pill.className).toMatch(/shadow-sm/);
+  });
+
   it("switching sub-tabs never remounts the shell nor the opened sections", async () => {
     const user = userEvent.setup();
     await renderShell();

@@ -6,6 +6,7 @@ import { format } from "date-fns";
 import { CalendarDrawers } from "@/components/drawers/CalendarDrawers";
 import { CalendarModeToggle } from "@/components/calendar/CalendarModeToggle";
 import { MonthHeader } from "@/components/calendar/MonthHeader";
+import { PageHeader } from "@/components/layout/PageHeader";
 import { useRepository } from "@/components/providers/StorageProvider";
 import { useShallow } from "zustand/react/shallow";
 import {
@@ -118,15 +119,15 @@ export default function CalendarHome() {
       onTouchStart={onTouchStart}
       onTouchEnd={onTouchEnd}
     >
-      {/* Page header follows the Reports/Categories pattern: h1 heading +
-          controls in a single row, so the column height stays constant and
-          the calendar grid below never shifts. The grid itself is untouched. */}
-      <header className="flex items-center justify-between gap-2">
-        <h1 className="text-headline text-text-primary">Calendar</h1>
-        <MonthHeader />
-      </header>
-
-      <CalendarModeToggle />
+      {/* Canonical PageHeader (RC6-01): Title → full-width stepper →
+          view tabs. Same skeleton as Categories + Reports; the grid below
+          is untouched. */}
+      <PageHeader
+        testId="calendar-header"
+        title="Calendar"
+        stepper={<MonthHeader />}
+        tabs={<CalendarModeToggle />}
+      />
 
       {viewMode === "week" && <WeekStrip todayIso={today} />}
 

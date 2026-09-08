@@ -1,8 +1,7 @@
 "use client";
 
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { ChevronLeft, ChevronRight, Pencil, Plus, Search, Tags, X } from "lucide-react";
-import { motion, useReducedMotion } from "motion/react";
 import { cn } from "@/lib/cn";
 import { useCategoryForest } from "@/hooks/useCategoryTree";
 import { useLiveSettings } from "@/services/storage/live";
@@ -20,6 +19,8 @@ import { LinearTreeGraph } from "@/components/tree/LinearTreeGraph";
 import { BudgetBar } from "./BudgetBar";
 import { CategoryIconBadge } from "./CategoryIconBadge";
 import { FloatingActionButton } from "@/components/navigation/FloatingActionButton";
+import { PageHeader } from "@/components/layout/PageHeader";
+import { SegmentedTabs } from "@/components/layout/SegmentedTabs";
 import { formatMonthLabel } from "@/components/reports/ReportsHome";
 import { useAppStore } from "@/stores/useAppStore";
 import { shiftYearMonth } from "@/utils/projection";
@@ -74,12 +75,25 @@ export function CategoryManagerView() {
   const monthKey = storeMonth ?? currentMonthKey();
   const [segment, setSegment] = useState<ManagerSegment>("list");
   const [searchQuery, setSearchQuery] = useState("");
+  // Collapsible search (RC6-06b): the field lives behind a header icon
+  // (Reports-Export position) and expands inline only while searching,
+  // freeing a permanent row for the list.
+  const [searchOpen, setSearchOpen] = useState(false);
+  const searchInputRef = useRef<HTMLInputElement | null>(null);
+
+  useEffect(() => {
+    if (searchOpen) searchInputRef.current?.focus();
+  }, [searchOpen]);
+
+  function closeSearch(): void {
+    setSearchOpen(false);
+    setSearchQuery("");
+  }
   const [expandedIds, setExpandedIds] = useState<ReadonlySet<string>>(new Set());
   const [editorTarget, setEditorTarget] =
     useState<CategoryEditorTarget | null>(null);
   const [deleteFlowId, setDeleteFlowId] = useState<UUID | null>(null);
   const [moveFlowId, setMoveFlowId] = useState<UUID | null>(null);
-  const reduceMotion = useReducedMotion();
 
   const forest = useCategoryForest(monthKey);
   const settings = useLiveSettings();
@@ -190,115 +204,107 @@ export function CategoryManagerView() {
       }}
       className="flex flex-col gap-stack-gap pb-32"
     >
-      {/* Header */}
-      <section className="flex items-start justify-between gap-3">
-        <div>
-          <h1 className="text-headline text-text-primary">Categories</h1>
-          <p
-            data-testid="counts-badge"
-            className="mt-1 text-label uppercase text-text-secondary"
-          >
-            {countsLabel}
-          </p>
-        </div>
-        <div className="flex flex-1 items-center justify-end gap-2 pt-1">
-          <div
-            role="tablist"
-            aria-label="Categories view"
-            className="relative flex min-h-11 flex-1 overflow-hidden rounded-full border border-hairline bg-card p-1 shadow-sm"
-          >
-            {(["list", "tree"] as const).map((seg) => {
-              const active = segment === seg;
-              return (
-                <button
-                  key={seg}
-                  type="button"
-                  role="tab"
-                  aria-selected={active}
-                  data-testid={`segment-${seg}`}
-                  onClick={() => setSegment(seg)}
-                  className={cn(
-                    "relative z-10 flex min-h-11 flex-1 items-center justify-center rounded-full px-4 text-body font-medium transition-colors focus-visible:outline-2 focus-visible:outline-accent",
-                    active
-                      ? "text-white font-semibold"
-                      : "text-text-secondary hover:text-text-primary"
-                  )}
-                >
-                  {active && (
-                    <motion.span
-                      layoutId="category-manager-segment-pill"
-                      className="absolute inset-0 rounded-full bg-accent shadow-sm"
-                      transition={
-                        reduceMotion
-                          ? { duration: 0 }
-                          : { type: "spring", stiffness: 350, damping: 28 }
-                      }
-                    />
-                  )}
-                  <span className="relative z-10 capitalize">{seg}</span>
-                </button>
-              );
-            })}
-          </div>
-        </div>
-      </section>
-
-      {/* Month stepper — same pill + shared store coordinate as Reports. */}
-      <div className="flex items-center rounded-full border border-hairline bg-card">
-        <button
-          type="button"
-          onClick={() => stepMonth(-1)}
-          aria-label="Previous month"
-          data-testid="categories-month-prev"
-          className="flex min-h-10 min-w-10 items-center justify-center rounded-full text-text-secondary hover:text-text-primary"
-        >
-          <ChevronLeft size={18} strokeWidth={1.5} aria-hidden="true" />
-        </button>
-        <span
-          data-testid="categories-month-label"
-          className="min-w-24 flex-1 text-center text-body tabular text-text-primary"
-        >
-          {formatMonthLabel(monthKey)}
-        </span>
-        <button
-          type="button"
-          onClick={() => stepMonth(1)}
-          aria-label="Next month"
-          data-testid="categories-month-next"
-          className="flex min-h-10 min-w-10 items-center justify-center rounded-full text-text-secondary hover:text-text-primary"
-        >
-          <ChevronRight size={18} strokeWidth={1.5} aria-hidden="true" />
-        </button>
-      </div>
-
-      {/* Search */}
-      <div className="relative">
-        <Search
-          size={18}
-          strokeWidth={1.5}
-          aria-hidden="true"
-          className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-text-secondary"
-        />
-        <input
-          type="search"
-          value={searchQuery}
-          onChange={(e) => setSearchQuery(e.target.value)}
-          placeholder="Search categories…"
-          aria-label="Search categories"
-          data-testid="search-categories"
-          className="h-11 w-full rounded-xl border border-hairline bg-card pl-10 pr-10 text-body text-text-primary placeholder:text-text-secondary focus:border-accent focus:outline-none"
-        />
-        {searching && (
+      {/* Canonical PageHeader (RC6-01): Title + eyebrow → full-width
+          stepper → view tabs. Same skeleton as Calendar + Reports; the
+          rows are intentionally swapped vs. the legacy layout. */}
+      <PageHeader
+        testId="categories-header"
+        title="Categories"
+        eyebrow={countsLabel}
+        eyebrowTestId="counts-badge"
+        trailing={
           <button
             type="button"
-            aria-label="Clear search"
-            onClick={() => setSearchQuery("")}
-            className="absolute right-1 top-1/2 flex h-11 w-11 -translate-y-1/2 items-center justify-center text-text-secondary"
+            data-testid="categories-search-toggle"
+            aria-label="Search categories"
+            aria-expanded={searchOpen}
+            onClick={() => (searchOpen ? closeSearch() : setSearchOpen(true))}
+            className={cn(
+              "flex min-h-10 shrink-0 items-center gap-1.5 rounded-full border border-hairline bg-card px-3.5 text-body font-medium text-accent shadow-sm transition-colors hover:bg-hairline/40",
+              (searchOpen || searching) && "border-accent bg-accent/10"
+            )}
           >
-            <X size={16} strokeWidth={1.5} />
+            <Search size={18} strokeWidth={1.5} aria-hidden="true" />
+            Search
           </button>
-        )}
-      </div>
+        }
+        stepper={
+          <div className="flex items-center rounded-full border border-hairline bg-card p-1 shadow-sm">
+            <button
+              type="button"
+              onClick={() => stepMonth(-1)}
+              aria-label="Previous month"
+              data-testid="categories-month-prev"
+              className="flex min-h-9 min-w-11 items-center justify-center rounded-full text-text-secondary transition-colors hover:bg-hairline/40 hover:text-text-primary"
+            >
+              <ChevronLeft size={15} strokeWidth={1.5} aria-hidden="true" />
+            </button>
+            <span
+              data-testid="categories-month-label"
+              className="min-w-24 flex-1 text-center text-body tabular text-text-primary"
+            >
+              {formatMonthLabel(monthKey)}
+            </span>
+            <button
+              type="button"
+              onClick={() => stepMonth(1)}
+              aria-label="Next month"
+              data-testid="categories-month-next"
+              className="flex min-h-9 min-w-11 items-center justify-center rounded-full text-text-secondary transition-colors hover:bg-hairline/40 hover:text-text-primary"
+            >
+              <ChevronRight size={15} strokeWidth={1.5} aria-hidden="true" />
+            </button>
+          </div>
+        }
+        tabs={
+          <SegmentedTabs<ManagerSegment>
+            options={[
+              { value: "list", label: "List", testId: "segment-list" },
+              { value: "tree", label: "Tree", testId: "segment-tree" },
+            ]}
+            value={segment}
+            onChange={setSegment}
+            ariaLabel="Categories view"
+            layoutId="category-manager-segment-pill"
+          />
+        }
+      />
+
+      {/* Collapsible search (RC6-06b): expands below the header only while
+          searching; Escape collapses and clears. */}
+      {searchOpen && (
+        <div className="relative">
+          <Search
+            size={18}
+            strokeWidth={1.5}
+            aria-hidden="true"
+            className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-text-secondary"
+          />
+          <input
+            ref={searchInputRef}
+            type="search"
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Escape") closeSearch();
+            }}
+            placeholder="Search categories…"
+            aria-label="Search categories"
+            data-testid="search-categories"
+            className="h-11 w-full rounded-xl border border-hairline bg-card pl-10 pr-10 text-body text-text-primary placeholder:text-text-secondary focus:border-accent focus:outline-none"
+          />
+          {searching && (
+            <button
+              type="button"
+              aria-label="Clear search"
+              onClick={() => setSearchQuery("")}
+              className="absolute right-1 top-1/2 flex h-11 w-11 -translate-y-1/2 items-center justify-center text-text-secondary"
+            >
+              <X size={16} strokeWidth={1.5} />
+            </button>
+          )}
+        </div>
+      )}
 
       {segment === "tree" ? (
         forest ? (
@@ -580,7 +586,7 @@ function ParentCard({
   return (
     <article
       data-testid={`parent-card-${node.name}`}
-      className="flex flex-col gap-3 rounded-card border border-hairline bg-card p-card-padding"
+      className="flex flex-col gap-2.5 rounded-card border border-hairline bg-card px-4 py-3"
     >
       <div className="flex items-start justify-between gap-3">
         <button
@@ -589,11 +595,11 @@ function ParentCard({
           aria-expanded={expanded}
           aria-controls={`subtree-${node.id}`}
           data-testid={`toggle-${node.name}`}
-          className="-m-2 flex min-h-11 min-w-0 flex-1 items-center gap-3 rounded-xl p-2 text-left"
+          className="-m-2 flex min-h-11 min-w-0 flex-1 items-center gap-2.5 rounded-xl p-2 text-left"
         >
-          <CategoryIconBadge icon={node.icon} colorHex={node.colorHex} />
+          <CategoryIconBadge icon={node.icon} colorHex={node.colorHex} size={34} />
           <span className="min-w-0">
-            <span className="block truncate text-title text-text-primary">
+            <span className="block truncate text-body font-semibold text-text-primary">
               {node.name}
             </span>
             <span
@@ -620,11 +626,11 @@ function ParentCard({
               <Pencil size={16} strokeWidth={1.5} />
             </button>
           </div>
-          <div className="text-currency tabular text-text-primary">
+          <div className="text-title tabular text-text-primary">
             {money(node.totalMonthlySpentCents)}
           </div>
           {node.totalBudgetCapCents > 0 && (
-            <div className="text-body tabular text-text-secondary">
+            <div className="text-[13px] tabular text-text-secondary">
               / {money(node.totalBudgetCapCents)}
             </div>
           )}

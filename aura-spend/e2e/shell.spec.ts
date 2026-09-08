@@ -94,6 +94,32 @@ test.describe("S01-T04 persistent shell evidence", () => {
     }
   });
 
+  test("segmented pills share identical thickness across routes (RC6-06)", async ({
+    page,
+  }) => {
+    // Month/Week, List/Tree and Overview/Categories/Trends render through
+    // the shared SegmentedTabs (min-h-11) in the PageHeader tabs slot —
+    // equal height by construction, proven here on real layout.
+    const heights: number[] = [];
+    const tabs: Array<[string, string]> = [
+      ["/", "Calendar mode"],
+      ["/categories", "Categories view"],
+      ["/reports", "Report sections"],
+    ];
+    for (const [route, label] of tabs) {
+      await page.goto(route);
+      const tablist = page.getByRole("tablist", { name: label });
+      await expect(tablist).toBeVisible();
+      const box = await tablist.boundingBox();
+      expect(box, `${route} tablist has layout box`).not.toBeNull();
+      heights.push(Math.round(box!.height));
+    }
+    expect(
+      new Set(heights).size,
+      `pill heights identical across routes (got ${heights.join(", ")})`
+    ).toBe(1);
+  });
+
   test("all touch targets are ≥44×44pt", async ({ page }) => {
     await page.goto("/");
 

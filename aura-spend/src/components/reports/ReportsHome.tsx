@@ -3,13 +3,13 @@
 import { useState, useEffect, useRef } from "react";
 import dynamic from "next/dynamic";
 import { ChevronLeft, ChevronRight, Download, ScrollText } from "lucide-react";
-import { motion, useReducedMotion } from "motion/react";
 import { useShallow } from "zustand/react/shallow";
 import { useAppStore, hydrateViewPrefs, type ReportsTab } from "@/stores/useAppStore";
 import { shiftYearMonth } from "@/utils/projection";
 import { openPrintReport } from "@/services/export/printReport";
 import { FloatingActionButton } from "@/components/navigation/FloatingActionButton";
-import { cn } from "@/lib/cn";
+import { PageHeader } from "@/components/layout/PageHeader";
+import { SegmentedTabs } from "@/components/layout/SegmentedTabs";
 
 /**
  * Reports shell (S05-T01 · PRD §5 journey J3 · Screen 10 layout).
@@ -70,8 +70,6 @@ export function ReportsHome() {
       setReportsTab: s.setReportsTab,
     }))
   );
-
-  const reduceMotion = useReducedMotion();
 
   // Lazy section mounting: a section renders on FIRST activation, then stays
   // alive for the rest of the session (mount-once, keep-alive switching).
@@ -175,21 +173,25 @@ export function ReportsHome() {
         touchStartRef.current = null;
       }}
     >
-      <header className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <h1 className="text-headline text-text-primary">Reports</h1>
-        <div className="flex items-center justify-between gap-2 sm:justify-end">
-          <div className="flex items-center rounded-full border border-hairline bg-card">
+      {/* Canonical PageHeader (RC6-01) — Reports was already the reference
+          stacking (Title → stepper + Export → tabs); now it is literally
+          the shared component, so the three screens cannot drift apart. */}
+      <PageHeader
+        testId="reports-header"
+        title="Reports"
+        stepper={
+          <div className="flex items-center rounded-full border border-hairline bg-card p-1 shadow-sm">
             <button
               type="button"
               onClick={() => stepMonth(-1)}
               aria-label="Previous month"
-              className="flex min-h-10 min-w-10 items-center justify-center rounded-full text-text-secondary hover:text-text-primary"
+              className="flex min-h-9 min-w-11 items-center justify-center rounded-full text-text-secondary transition-colors hover:bg-hairline/40 hover:text-text-primary"
             >
-              <ChevronLeft size={18} strokeWidth={1.5} aria-hidden="true" />
+              <ChevronLeft size={15} strokeWidth={1.5} aria-hidden="true" />
             </button>
             <span
               data-testid="reports-month-label"
-              className="min-w-24 text-center text-body text-text-primary tabular"
+              className="min-w-24 flex-1 text-center text-body text-text-primary tabular"
             >
               {activeMonth === null ? "…" : formatMonthLabel(activeMonth)}
             </span>
@@ -197,11 +199,13 @@ export function ReportsHome() {
               type="button"
               onClick={() => stepMonth(1)}
               aria-label="Next month"
-              className="flex min-h-10 min-w-10 items-center justify-center rounded-full text-text-secondary hover:text-text-primary"
+              className="flex min-h-9 min-w-11 items-center justify-center rounded-full text-text-secondary transition-colors hover:bg-hairline/40 hover:text-text-primary"
             >
-              <ChevronRight size={18} strokeWidth={1.5} aria-hidden="true" />
+              <ChevronRight size={15} strokeWidth={1.5} aria-hidden="true" />
             </button>
           </div>
+        }
+        trailing={
           <button
             type="button"
             data-testid="reports-export-button"
@@ -210,56 +214,30 @@ export function ReportsHome() {
                 activeMonth || new Date().toISOString().slice(0, 7);
               openPrintReport(targetMonth);
             }}
-            className="flex min-h-10 items-center gap-1.5 rounded-full border border-hairline bg-card px-3.5 text-body font-medium text-accent hover:bg-hairline/40 transition-colors"
+            className="flex min-h-10 shrink-0 items-center gap-1.5 rounded-full border border-hairline bg-card px-3.5 text-body font-medium text-accent shadow-sm hover:bg-hairline/40 transition-colors"
           >
             <Download size={15} strokeWidth={1.5} aria-hidden="true" />
             Export
           </button>
-        </div>
-      </header>
-
-      <div
-        role="tablist"
-        aria-label="Report sections"
-        onKeyDown={onTablistKeyDown}
-        className="relative mt-stack-gap flex overflow-hidden rounded-full border border-hairline bg-card p-1 shadow-sm"
-      >
-        {TABS.map((tab) => {
-          const active = activeTab === tab.id;
-          return (
-            <button
-              key={tab.id}
-              id={`reports-tab-${tab.id}`}
-              type="button"
-              role="tab"
-              aria-selected={active}
-              aria-controls={`reports-panel-${tab.id}`}
-              tabIndex={active ? 0 : -1}
-              data-testid={`reports-tab-${tab.id}`}
-              onClick={() => openTab(tab.id)}
-              className={cn(
-                "relative z-10 flex-1 rounded-full py-2 text-body font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent",
-                active
-                  ? "text-white font-semibold"
-                  : "text-text-secondary hover:text-text-primary"
-              )}
-            >
-              {active && (
-                <motion.span
-                  layoutId="reports-active-tab-pill"
-                  className="absolute inset-0 rounded-full bg-accent shadow-sm"
-                  transition={
-                    reduceMotion
-                      ? { duration: 0 }
-                      : { type: "spring", stiffness: 350, damping: 28 }
-                  }
-                />
-              )}
-              <span className="relative z-10">{tab.label}</span>
-            </button>
-          );
-        })}
-      </div>
+        }
+        tabs={
+          <SegmentedTabs
+            options={TABS.map((tab) => ({
+              value: tab.id,
+              label: tab.label,
+              testId: `reports-tab-${tab.id}`,
+              id: `reports-tab-${tab.id}`,
+              tabIndex: activeTab === tab.id ? 0 : -1,
+              ariaControls: `reports-panel-${tab.id}`,
+            }))}
+            value={activeTab}
+            onChange={openTab}
+            ariaLabel="Report sections"
+            layoutId="reports-active-tab-pill"
+            onKeyDown={onTablistKeyDown}
+          />
+        }
+      />
 
       <div className="mt-stack-gap">
         {openedTabs.has("overview") && (
