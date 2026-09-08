@@ -1,7 +1,8 @@
 "use client";
 
 import { format, parseISO } from "date-fns";
-import { Plus } from "lucide-react";
+import { useRouter } from "next/navigation";
+import { ArrowRight, Plus } from "lucide-react";
 import {
   useLiveCategories,
   useLiveSettings,
@@ -15,9 +16,12 @@ import { GlassButton } from "@/components/common/GlassButton";
 /**
  * Chronological timeline for the selected day (PRD FR-WEEK-02/03 ·
  * stitch screen 2 detail card). Rows open the transaction editor; the CTA
- * opens Quick-Log prefilled with THIS date (FR-DAY-03 fast path).
+ * opens Quick-Log prefilled with THIS date (FR-DAY-03 fast path). The
+ * ledger link mirrors the day drawer's "View full ledger" (RC6-03 parity:
+ * week users get the same ledger reachability as month users).
  */
 export function DayTimeline() {
+  const router = useRouter();
   const activeDate = useAppStore((s) => s.activeDate);
   const transactions = useLiveTransactionsByDate(activeDate ?? "");
   const categories = useLiveCategories();
@@ -59,14 +63,24 @@ export function DayTimeline() {
           <p className="text-body text-text-secondary">
             Nothing logged this day.
           </p>
-          <button
-            type="button"
-            onClick={() => openQuickLog(activeDate)}
-            data-testid="timeline-empty-cta"
-            className="mt-stack-gap text-body font-medium text-accent underline-offset-2 hover:underline"
-          >
-            Log something for this day
-          </button>
+          <div className="mt-stack-gap flex flex-col items-center gap-2">
+            <button
+              type="button"
+              onClick={() => openQuickLog(activeDate)}
+              data-testid="timeline-empty-cta"
+              className="text-body font-medium text-accent underline-offset-2 hover:underline"
+            >
+              Log something for this day
+            </button>
+            <button
+              type="button"
+              onClick={() => router.push("/ledger")}
+              data-testid="timeline-empty-ledger"
+              className="text-body text-text-secondary underline-offset-2 hover:text-text-primary hover:underline"
+            >
+              View full ledger
+            </button>
+          </div>
         </div>
       ) : (
         <>
@@ -127,6 +141,15 @@ export function DayTimeline() {
           >
             <Plus size={16} strokeWidth={1.75} aria-hidden="true" />
             Add Expense for this Day
+          </GlassButton>
+          <GlassButton
+            variant="glass"
+            className="mt-2 w-full"
+            onClick={() => router.push("/ledger")}
+            data-testid="timeline-view-ledger"
+          >
+            View full ledger
+            <ArrowRight size={16} strokeWidth={1.75} aria-hidden="true" />
           </GlassButton>
         </>
       )}
