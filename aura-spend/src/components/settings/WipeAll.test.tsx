@@ -101,7 +101,7 @@ describe("Wipe-All Danger Zone (S06-T07 · PRD FR-VLT-04)", () => {
 
     // Settings re-seeds default row on next access
     const nextSettings = await repo.getSettings();
-    expect(nextSettings.currencyCode).toBe("USD");
-    expect(nextSettings.theme).toBe("aurora-sage");
+    expect(nextSettings.currencyCode).toBe("INR");
+    expect(nextSettings.theme).toBe("frost-light");
   });
 });

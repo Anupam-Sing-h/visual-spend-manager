@@ -671,7 +671,7 @@ No `tailwind.config.ts`. Design tokens live in `globals.css` using the v4 `@them
   --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, sans-serif;
 }
 
-:root[data-theme="aurora-sage"] {        /* default — Zen Biophilic */
+:root[data-theme="aurora-sage"] {        /* Zen Biophilic */
   --bg-canvas: #0F1412;
   --glass-surface: rgba(28, 38, 34, 0.65);
   --glass-surface-nested: rgba(40, 54, 48, 0.75);
@@ -683,7 +683,7 @@ No `tailwind.config.ts`. Design tokens live in `globals.css` using the v4 `@them
   --text-primary: #F0FDF4;
   --text-secondary: #86EFAC;
   --accent-primary: #007AFF;
-  /* twilight-slate / frost-light / oled-black follow the same token shape — values per ../design/UI_DESIGN_SPEC */
+  /* twilight-slate / frost-light (FIRST-BOOT DEFAULT per PRD FR-SET-07) / oled-black follow the same token shape — values per ../design/UI_DESIGN_SPEC */
 }
 
 .tabular { font-variant-numeric: tabular-nums; }        /* I16 */
@@ -928,3 +928,5 @@ npm run dev
 - **2026-08-27 (GATE G2 — S06-T11):** **PASS** — `@media print` A4 pipeline (`/print/report?month=YYYY-MM`) sufficient for multi-currency statements with 100% native Unicode fidelity (₹, €, £, $). No external PDF generator (`jspdf`/`pdfmake`) required; bundle budget preserved intact (0 KB JS added vs ~85 KB gzip for jsPDF). Gate report: `alpha/roadmap/reports/SPRINT_06_GATE_G2_G5.md`.
 - **2026-08-27 (GATE G5 — S06-T11):** **PASS** — Raw binary Blob storage in `receiptBlobs` store retained with native browser image decoding and clean fallback badges. Client-side WASM transcoding (`libheif-js` ~1.2 MB) rejected to preserve memory, instant capture performance, and mobile battery life. Gate report: `alpha/roadmap/reports/SPRINT_06_GATE_G2_G5.md`.
 - **2026-08-28 (S06 print route static export architecture):** §14.2 print pipeline route standardized on single static page `/print/report` reading `?month=YYYY-MM` via `useSearchParams()` instead of dynamic path segment `[month]`. Rationale: under Phase 1 `output: 'export'` (I05), path segments require static parameter pre-generation which 404s on non-enumerated months; the query parameter pattern enables 100% universal arbitrary-month rendering (1970–2099+) on any static host with exactly 1 pre-rendered static page.
+- **2026-09-07 (RC6-02 first-boot defaults, PRD FR-SET-07):** fresh-install defaults are Frost Light theme + emerald accent + fixed INR currency (`DEFAULT_APP_SETTINGS`, `DEFAULT_THEME`, legacy-migration fill). Stored user preferences are never migrated; transient pre-hydration `?? "USD"` fallbacks unchanged. PRD §11.3 palette table updated (Frost Light default, emerald accent default). `StorageProvider` boot-seeds the singleton on first engine touch — previously nothing seeded until the user changed a setting, so fresh installs showed fallback currency app-wide; post-paint dynamic import keeps the I21 initial-graph budget intact.
+- **2026-09-08 (RC6-03–RC6-08 header/design-consistency batch, branch `feat/rc6-header-unification`):** shared `PageHeader` (Title → full-width stepper → tabs) conforms Calendar/Categories/Reports with DOM-order tests; shared `SegmentedTabs` (compact metrics) unifies Month/Week, List/Tree and Overview/Categories/Trends with a cross-route equal-height E2E; steppers gain `p-1 shadow-sm` depth, Search/Export trail as twin pills, Categories search collapses behind a header icon; KPI card boots collapsed (persisted toggle), caption left + 44pt collapse bottom-right; Reports Overview gains a pace-verdict projection card; donut selection shows amount + share in the hole with the full name in an HTML caption (fixes ring overlap); week DayTimeline mirrors the drawer ledger link. Compact chevron/tab metrics per product direction. No schema changes; no new dependencies; no blurred surfaces (Two-Material audit green).

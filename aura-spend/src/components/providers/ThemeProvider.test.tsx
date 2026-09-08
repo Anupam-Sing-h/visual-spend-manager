@@ -28,13 +28,13 @@ function ThemeProbe() {
 }
 
 describe("ThemeProvider (S01-T02)", () => {
-  it("renders children and defaults to aurora-sage", () => {
+  it("renders children and defaults to frost-light", () => {
     render(
       <ThemeProvider>
         <ThemeProbe />
       </ThemeProvider>
     );
-    expect(screen.getByTestId("probe-theme")).toHaveTextContent("aurora-sage");
+    expect(screen.getByTestId("probe-theme")).toHaveTextContent("frost-light");
   });
 
   it("setTheme applies data-theme to <html> and persists", async () => {
@@ -73,6 +73,6 @@ describe("ThemeProvider (S01-T02)", () => {
       </ThemeProvider>
     );
 
-    expect(screen.getByTestId("probe-theme")).toHaveTextContent("aurora-sage");
+    expect(screen.getByTestId("probe-theme")).toHaveTextContent("frost-light");
   });
 });

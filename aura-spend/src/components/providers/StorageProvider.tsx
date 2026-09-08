@@ -1,6 +1,6 @@
 "use client";
 
-import { createContext, useContext, useRef } from "react";
+import { createContext, useContext, useEffect, useRef } from "react";
 import type { IExpenseRepository } from "@/services/storage/IExpenseRepository";
 
 /**
@@ -47,6 +47,21 @@ export function StorageProvider({ children, repository }: StorageProviderProps) 
     }
     return repoPromiseRef.current;
   }
+
+  // RC6-02 boot seed: first engine touch creates the settings singleton on
+  // fresh installs, so `useLiveSettings()` resolves app-wide instead of
+  // leaving every `?? fallback` on screen (fresh installs previously showed
+  // USD everywhere until the user changed a setting). Existing rows read
+  // back untouched — pure read, no-op (ADR-15). Post-paint dynamic import:
+  // the engine still never enters any route's INITIAL graph (I21); the
+  // write path is idempotent under StrictMode double-effects (second
+  // seed sees the row and returns it).
+  useEffect(() => {
+    getRepository()
+      .then((repo) => repo.getSettings())
+      .catch(() => undefined);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   return <StorageContext value={getRepository}>{children}</StorageContext>;
 }

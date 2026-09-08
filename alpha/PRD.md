@@ -293,6 +293,7 @@ Acceptance criteria (AC) are testable statements; each FR ships with tests per `
 - **FR-SET-04** Privacy Shield blurs `.currency-sensitive` text; when enabled also installs a visibilitychange blur overlay (app-switcher screenshot protection).
 - **FR-SET-05** Haptics master toggle gates all feedback tiers simultaneously.
 - **FR-SET-06** About section: version, storage usage/quota estimate, licenses.
+- **FR-SET-07** First-boot defaults: Frost Light theme + emerald accent + fixed INR currency. Apply to fresh installs and legacy-migration fills only — stored user preferences are never migrated or overwritten.
 
 ### 7.10 Backup & Restore Vault
 - **FR-VLT-01** Snapshot creation serializes entities (+ receipts serialized transiently inside the encrypted payload), validates via schema, encrypts AES-GCM-256 with PBKDF2-SHA256 (≥ 600k iterations, random salt/IV), downloads `<date>.aura.json`.
@@ -373,10 +374,10 @@ System stack (`-apple-system/SF Pro Text` first); Display 48px bold (amount), Ti
 ### 11.3 Curated Palettes
 | Theme | Canvas | Character | Accent default |
 | :--- | :--- | :--- | :--- |
-| Aurora Sage *(default)* | `#0F1412` + sage mesh undertones | Zen biophilic | Apple blue `#007AFF` |
-| Twilight Slate | `#0B0F19` navy | Night luxury; cyan/violet speculars | `#0A84FF` |
-| Frost Light | `#F2F2F7` | Daylight editorial; white cards | `#007AFF` |
-| OLED Black | `#000000` | True black; max contrast | `#0A84FF` |
+| Aurora Sage | `#0F1412` + sage mesh undertones | Zen biophilic | emerald |
+| Twilight Slate | `#0B0F19` navy | Night luxury; cyan/violet speculars | emerald |
+| Frost Light *(default)* | `#F2F2F7` | Daylight editorial; white cards | emerald |
+| OLED Black | `#000000` | True black; max contrast | emerald |
 
 Accents: emerald · violet · cyan · amber. Full token values: `../design/UI_DESIGN_SPEC.md` + `globals.css` mapping (`TECH_STACK.md` §12).
 

@@ -73,7 +73,7 @@ describe("Vault Snapshot Migration & Restore (S06-T06)", () => {
     expect(v4.receipts[0].mimeType).toBe("image/png");
 
     expect(v4.settings.currencyCode).toBe("INR");
-    expect(v4.settings.theme).toBe("aurora-sage");
+    expect(v4.settings.theme).toBe("frost-light");
     expect(v4.settings.hapticFeedbackEnabled).toBe(true);
   });
 
