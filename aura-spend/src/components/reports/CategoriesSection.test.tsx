@@ -111,6 +111,40 @@ describe("CategoriesSection tri-sync (S05-T04)", () => {
     );
   });
 
+  it("selected slice shows amount + share in the hole and the full name in the caption (no ring overlap)", async () => {
+    await renderCategories();
+
+    fireEvent.click(screen.getByTestId(`donut-segment-${housingId}`));
+
+    // Housing: 165000 / 250000 = 66.0%.
+    await waitFor(() =>
+      expect(screen.getByTestId("donut-active-caption")).toHaveTextContent(
+        "Housing & Living"
+      )
+    );
+    expect(screen.getByTestId("donut-chart-center-label")).toHaveTextContent(
+      "1,650.00"
+    );
+    // The hole holds numbers only — the name can never bleed under the ring.
+    expect(screen.getByTestId("donut-chart-center-sublabel")).toHaveTextContent(
+      "66.0%"
+    );
+    expect(
+      screen.getByTestId("donut-chart-center-sublabel").textContent
+    ).not.toContain("Housing");
+
+    // Deselecting clears the caption; the hole falls back to the total.
+    fireEvent.click(screen.getByTestId(`donut-segment-${housingId}`));
+    await waitFor(() =>
+      expect(
+        screen.queryByTestId("donut-active-caption")
+      ).not.toBeInTheDocument()
+    );
+    expect(screen.getByTestId("donut-chart-center-sublabel")).toHaveTextContent(
+      "Total Outflow"
+    );
+  });
+
   it("tapping a ranked-list row pulls the donut segment out and highlights the legend (list→arc direction)", async () => {
     const user = userEvent.setup();
     await renderCategories();
