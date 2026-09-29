@@ -26,6 +26,12 @@ interface DayCellProps {
   isToday: boolean;
   /** Formatted daily total; null renders the calm em-dash placeholder. */
   totalLabel: string | null;
+  /**
+   * Exact total for the accessible label. Day cells may show a fitted
+   * (paise-dropped/compact) `totalLabel` — screen readers and tests always
+   * get the full figure. Defaults to `totalLabel` when omitted.
+   */
+  totalExactLabel?: string;
   /** Resolved heatmap band class (S03-T03 engine); undefined = neutral. */
   heatClassName?: string;
   billDots?: DayCellBillDots;
@@ -46,10 +52,12 @@ export const DayCell = memo(function DayCell({
   inMonth,
   isToday,
   totalLabel,
+  totalExactLabel,
   heatClassName,
   billDots,
   onSelect,
 }: DayCellProps) {
+  const spokenTotal = totalExactLabel ?? totalLabel;
   return (
     <button
       type="button"
@@ -58,7 +66,7 @@ export const DayCell = memo(function DayCell({
       data-in-month={inMonth ? "true" : "false"}
       data-today={isToday ? "true" : undefined}
       onClick={() => onSelect(isoDate)}
-      aria-label={`${isoDate}${totalLabel ? `, spent ${totalLabel}` : ", no spending"}`}
+      aria-label={`${isoDate}${spokenTotal ? `, spent ${spokenTotal}` : ", no spending"}`}
       className={cn(
         // ~46px square on a 390pt viewport — comfortably ≥44pt (PRD §8.4).
         "relative flex aspect-square min-h-11 min-w-11 flex-col items-stretch justify-between rounded-lg p-1 text-left transition-colors",

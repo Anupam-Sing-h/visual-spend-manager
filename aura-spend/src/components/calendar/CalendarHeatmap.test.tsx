@@ -4,7 +4,7 @@ import { CalendarGrid } from "./CalendarGrid";
 import { resetDatabaseForTests } from "@/services/storage/DexieDatabase";
 import { DexieRepository } from "@/services/storage/DexieRepository";
 import { useAppStore } from "@/stores/useAppStore";
-import { formatCents } from "@/utils/money";
+import { formatDayTotal } from "@/utils/money";
 
 /**
  * S03-T03 verification #2 (component level): bands resolve against the
@@ -63,8 +63,9 @@ describe("CalendarGrid heatmap wiring (S03-T03)", () => {
         const found = screen
           .getAllByTestId("day-cell")
           .find((el) => el.getAttribute("data-iso-date") === date);
-        // The live data must have landed BEFORE the class can be judged.
-        expect(found?.textContent).toContain(formatCents(amount, "USD"));
+        // The live data must have landed BEFORE the class can be judged
+        // (fitted display form — paise dropped/compacted past 8 glyphs).
+        expect(found?.textContent).toContain(formatDayTotal(amount, "USD"));
         return found!;
       });
       expect(cell).toHaveClass(expectedClass);
@@ -132,7 +133,7 @@ describe("CalendarGrid heatmap wiring (S03-T03)", () => {
       const found = screen
         .getAllByTestId("day-cell")
         .find((el) => el.getAttribute("data-iso-date") === "2026-08-12");
-      expect(found?.textContent).toContain(formatCents(600, "USD"));
+      expect(found?.textContent).toContain(formatDayTotal(600, "USD"));
       return found!;
     });
     expect(cell).toHaveClass("heat-band-3");
