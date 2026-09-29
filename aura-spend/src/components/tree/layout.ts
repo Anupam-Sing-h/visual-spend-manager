@@ -3,12 +3,15 @@ import type { CategoryTreeItem } from "@/types/models";
 /**
  * Spatial tree layout math (S04-T05 · PRD FR-CAT-05) — PURE functions, no
  * React/DOM. Golden-tested so connector endpoints provably anchor to node
- * boxes across 1/2/3-tier fixtures and rows never overlap.
+ * boxes across 1/2/3-tier fixtures and columns never overlap.
  *
- * Model: a tidy vertical org-chart. Every visible node occupies NODE_W ×
- * NODE_H; a subtree's horizontal extent equals its leaf span (parents center
- * over their children); levels stack vertically, reserving CONNECTOR_SPAN
- * between rows for the bezier links.
+ * Model: a tidy HORIZONTAL (left-to-right) tree. Every visible node occupies
+ * NODE_W × NODE_H; a subtree's vertical extent equals its leaf span (parents
+ * center beside their children); depths march rightward, reserving
+ * CONNECTOR_SPAN between columns for the bezier links; siblings stack with
+ * H_GAP between rows. Transposed from the legacy top-down chart so portrait
+ * phones grow along the natural vertical axis instead of overflowing
+ * sideways past the viewport.
  */
 
 export interface NodeBox {
@@ -22,9 +25,9 @@ export interface NodeBox {
 
 export interface Connector {
   id: string; // `${parentId}->${childId}`
-  /** parent bottom-center anchor */
+  /** parent right-center anchor */
   from: { x: number; y: number };
-  /** child top-center anchor */
+  /** child left-center anchor */
   to: { x: number; y: number };
 }
 
@@ -43,9 +46,9 @@ export const CANVAS_PADDING = 24;
 
 interface Measured {
   item: CategoryTreeItem;
-  /** horizontal extent of this subtree incl. inter-child gaps */
+  /** vertical extent of this subtree incl. inter-child gaps */
   span: number;
-  y: number;
+  x: number;
   children: Measured[];
 }
 
@@ -58,19 +61,19 @@ function measure(item: CategoryTreeItem, depth: number): Measured {
         H_GAP * (children.length - 1);
   return {
     item,
-    span: Math.max(NODE_W, childSpan),
-    y: depth * (NODE_H + CONNECTOR_SPAN),
+    span: Math.max(NODE_H, childSpan),
+    x: depth * (NODE_W + CONNECTOR_SPAN),
     children,
   };
 }
 
-/** Bottom-center → top-center cubic bezier path (stitch screen-8 shape). */
+/** Left-center → right-center cubic bezier path (horizontal tree shape). */
 export function connectorPath(
   from: Connector["from"],
   to: Connector["to"]
 ): string {
-  const midY = (from.y + to.y) / 2;
-  return `M ${from.x} ${from.y} C ${from.x} ${midY}, ${to.x} ${midY}, ${to.x} ${to.y}`;
+  const midX = (from.x + to.x) / 2;
+  return `M ${from.x} ${from.y} C ${midX} ${from.y}, ${midX} ${to.y}, ${to.x} ${to.y}`;
 }
 
 /**
@@ -89,24 +92,24 @@ export function computeTreeLayout(
   const nodes: NodeBox[] = [];
   const links: Array<{ parentId: string; childId: string }> = [];
 
-  // Top-down placement: a subtree renders at [offsetX, offsetX+span);
+  // Left-to-right placement: a subtree renders at [offsetY, offsetY+span);
   // the node centers inside its span; children inherit the same origin.
   const place = (
     m: Measured,
-    offsetX: number,
+    offsetY: number,
     parentId: string | null
   ): void => {
     const box: NodeBox = {
       id: m.item.id,
-      x: offsetX + (m.span - NODE_W) / 2,
-      y: m.y,
+      x: m.x,
+      y: offsetY + (m.span - NODE_H) / 2,
       w: NODE_W,
       h: NODE_H,
       depth: m.item.depth,
     };
     nodes.push(box);
     if (parentId !== null) links.push({ parentId, childId: box.id });
-    let childOffset = offsetX;
+    let childOffset = offsetY;
     for (const child of m.children) {
       place(child, childOffset, m.item.id);
       childOffset += child.span + H_GAP;
@@ -125,8 +128,8 @@ export function computeTreeLayout(
     const child = byId.get(childId)!;
     return {
       id: `${parentId}->${childId}`,
-      from: { x: parent.x + NODE_W / 2, y: parent.y + NODE_H },
-      to: { x: child.x + NODE_W / 2, y: child.y },
+      from: { x: parent.x + NODE_W, y: parent.y + NODE_H / 2 },
+      to: { x: child.x, y: child.y + NODE_H / 2 },
     };
   });
 
