@@ -76,7 +76,7 @@ export function DayTimeline() {
               type="button"
               onClick={() => router.push("/ledger")}
               data-testid="timeline-empty-ledger"
-              className="text-body text-text-secondary underline-offset-2 hover:text-text-primary hover:underline"
+              className="text-body font-medium text-accent underline-offset-2 hover:underline"
             >
               View full ledger
             </button>
