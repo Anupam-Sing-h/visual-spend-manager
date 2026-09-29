@@ -5,7 +5,12 @@ import type { ReactNode } from "react";
 interface PageHeaderProps {
   /** Page title (h1). */
   title: string;
-  /** Optional caption under the title (e.g. "1 parents · 3 subs"). */
+  /**
+   * Optional count rendered as an inline chip beside the title
+   * (e.g. "1 parents · 3 subs"). Inline — never a second row — so
+   * Row 1 stays one text line on every screen and header heights
+   * match by construction.
+   */
   eyebrow?: string;
   eyebrowTestId?: string;
   /** Month stepper control — always full-width row 2. */
@@ -23,7 +28,7 @@ interface PageHeaderProps {
  * Every month-scoped destination shares ONE skeleton so spatial memory and
  * thumb geography transfer across tabs:
  *
- *   Row 1: Title (+ optional eyebrow caption)
+ *   Row 1: Title (+ optional inline count chip)
  *   Row 2: Month stepper, full-width (+ optional trailing action)
  *   Row 3: Segmented view switcher (optional)
  *
@@ -44,15 +49,15 @@ export function PageHeader({
 }: PageHeaderProps) {
   return (
     <header data-testid={testId} className="flex flex-col gap-stack-gap">
-      <div>
+      <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
         <h1 className="text-headline text-text-primary">{title}</h1>
         {eyebrow !== undefined && (
-          <p
+          <span
             data-testid={eyebrowTestId}
-            className="mt-1 text-label uppercase text-text-secondary"
+            className="inline-flex shrink-0 items-center rounded-full border border-hairline bg-card px-2.5 py-0.5 text-label uppercase tabular text-text-secondary"
           >
             {eyebrow}
-          </p>
+          </span>
         )}
       </div>
       <div className="flex items-center gap-2">

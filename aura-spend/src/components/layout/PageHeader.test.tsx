@@ -40,7 +40,7 @@ describe("PageHeader canonical order (RC6-01)", () => {
     expect(trailing).toBeLessThan(tabs);
   });
 
-  it("omits eyebrow, trailing and tabs slots when not provided", () => {
+  it("omits count chip, trailing and tabs slots when not provided", () => {
     render(
       <PageHeader
         testId="page-header"
@@ -57,7 +57,7 @@ describe("PageHeader canonical order (RC6-01)", () => {
     expect(screen.queryByTestId("slot-tabs")).not.toBeInTheDocument();
   });
 
-  it("renders the eyebrow caption under the title", () => {
+  it("renders the count chip inline beside the title (single-row header)", () => {
     render(
       <PageHeader
         testId="page-header"
@@ -68,9 +68,15 @@ describe("PageHeader canonical order (RC6-01)", () => {
       />
     );
 
-    const eyebrow = screen.getByTestId("counts-badge");
-    expect(eyebrow).toHaveTextContent("1 parents · 3 subs");
-    // Eyebrow sits between the title and the stepper row.
+    const chip = screen.getByTestId("counts-badge");
+    expect(chip).toHaveTextContent("1 parents · 3 subs");
+    // Chip shares Row 1 with the heading — same flex row, so the title
+    // row stays one text line and header heights match across screens.
+    expect(chip.parentElement).toContainElement(
+      screen.getByRole("heading", { name: "Categories" })
+    );
+    expect(chip.className).toMatch(/rounded-full/);
+    // Chip sits between the title and the stepper row.
     const [, stepper] = orderOf("counts-badge", "slot-stepper");
     expect(stepper).toBe(1);
   });
