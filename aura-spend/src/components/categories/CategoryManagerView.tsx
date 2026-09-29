@@ -33,6 +33,9 @@ const BAND_TEXT_CLASS: Record<BudgetBand, string> = {
   over: "text-[var(--tint-coral-fg)]",
 };
 
+/** Search-field exit duration — matches its `duration-[160ms]` class. */
+const SEARCH_EXIT_MS = 160;
+
 function currentMonthKey(): string {
   // Post-mount only (ClientOnly boundary above this component) so Date use
   // never reaches prerender/hydration (I06/I07).
@@ -79,15 +82,31 @@ export function CategoryManagerView() {
   // (Reports-Export position) and expands inline only while searching,
   // freeing a permanent row for the list.
   const [searchOpen, setSearchOpen] = useState(false);
+  // CSS-only exit (no AnimatePresence — keeps ~2.5 KB gzip off this
+  // route): the field stays mounted, inert, for SEARCH_EXIT_MS while its
+  // fade/slide-out transition plays, then unmounts.
+  const [searchClosing, setSearchClosing] = useState(false);
   const searchInputRef = useRef<HTMLInputElement | null>(null);
 
   useEffect(() => {
     if (searchOpen) searchInputRef.current?.focus();
   }, [searchOpen]);
 
+  useEffect(() => {
+    if (!searchClosing) return;
+    const timer = setTimeout(() => setSearchClosing(false), SEARCH_EXIT_MS);
+    return () => clearTimeout(timer);
+  }, [searchClosing]);
+
+  function openSearch(): void {
+    setSearchClosing(false);
+    setSearchOpen(true);
+  }
+
   function closeSearch(): void {
     setSearchOpen(false);
     setSearchQuery("");
+    setSearchClosing(true);
   }
   const [expandedIds, setExpandedIds] = useState<ReadonlySet<string>>(new Set());
   const [editorTarget, setEditorTarget] =
@@ -204,7 +223,7 @@ export function CategoryManagerView() {
       }}
       className="flex flex-col gap-stack-gap pb-32"
     >
-      {/* Canonical PageHeader (RC6-01): Title + eyebrow → full-width
+      {/* Canonical PageHeader (RC6-01): Title + count chip → full-width
           stepper → view tabs. Same skeleton as Calendar + Reports; the
           rows are intentionally swapped vs. the legacy layout. */}
       <PageHeader
@@ -218,13 +237,28 @@ export function CategoryManagerView() {
             data-testid="categories-search-toggle"
             aria-label="Search categories"
             aria-expanded={searchOpen}
-            onClick={() => (searchOpen ? closeSearch() : setSearchOpen(true))}
+            onClick={() => (searchOpen ? closeSearch() : openSearch())}
+            // FAB press language (I17): spring-like tap (overshoot easing),
+            // opacity-only press under prefers-reduced-motion. CSS, not
+            // motion — this route carries no motion runtime.
             className={cn(
-              "flex min-h-10 shrink-0 items-center gap-1.5 rounded-full border border-hairline bg-card px-3.5 text-body font-medium text-accent shadow-sm transition-colors hover:bg-hairline/40",
+              "flex min-h-10 shrink-0 items-center gap-1.5 rounded-full border border-hairline bg-card px-3.5 text-body font-medium text-accent shadow-sm transition-[color,background-color,border-color,scale,opacity] duration-200 ease-[cubic-bezier(0.34,1.56,0.64,1)] hover:bg-hairline/40 active:scale-[0.97] motion-reduce:duration-50 motion-reduce:active:scale-100 motion-reduce:active:opacity-90",
               (searchOpen || searching) && "border-accent bg-accent/10"
             )}
           >
-            <Search size={18} strokeWidth={1.5} aria-hidden="true" />
+            {/* Quarter-turn "activating" cue on the magnifier — same
+                spring family as the sliding tab pills; still under
+                reduced motion. */}
+            <span
+              aria-hidden="true"
+              data-testid="categories-search-icon"
+              className={cn(
+                "flex items-center transition-[rotate] duration-300 ease-[cubic-bezier(0.34,1.56,0.64,1)] motion-reduce:rotate-0 motion-reduce:transition-none",
+                searchOpen && "rotate-90"
+              )}
+            >
+              <Search size={18} strokeWidth={1.5} aria-hidden="true" />
+            </span>
             Search
           </button>
         }
@@ -271,9 +305,19 @@ export function CategoryManagerView() {
       />
 
       {/* Collapsible search (RC6-06b): expands below the header only while
-          searching; Escape collapses and clears. */}
-      {searchOpen && (
-        <div className="relative">
+          searching; Escape collapses and clears. Soft fade/slide entrance
+          (@starting-style) and exit (closing state, then unmount) in the
+          app's motion language; instant under reduced motion. */}
+      {(searchOpen || searchClosing) && (
+        <div
+          data-testid="categories-search-wrap"
+          data-state={searchOpen ? "open" : "closing"}
+          inert={!searchOpen}
+          className={cn(
+            "relative transition-[opacity,translate] duration-[160ms] ease-out starting:-translate-y-1.5 starting:opacity-0 motion-reduce:transition-none",
+            !searchOpen && "-translate-y-1.5 opacity-0"
+          )}
+        >
           <Search
             size={18}
             strokeWidth={1.5}

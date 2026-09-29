@@ -108,7 +108,7 @@ describe("CategoryManagerView (S04-T02)", () => {
     ).toBeInTheDocument();
   });
 
-  it("header follows the canonical order: title + eyebrow, stepper, tabs", async () => {
+  it("header follows the canonical order: title + count chip, stepper, tabs", async () => {
     await seedStandardTaxonomy();
     const { container } = renderManager();
 
@@ -218,9 +218,53 @@ describe("CategoryManagerView (S04-T02)", () => {
     ).not.toBeInTheDocument();
 
     // Escape collapses AND clears — reopening shows the full list.
+    // (The CSS exit fade keeps the field mounted — inert, data-state
+    // "closing" — for ~160ms; wait for removal.)
     await user.keyboard("{Escape}");
-    expect(screen.queryByTestId("search-categories")).not.toBeInTheDocument();
+    const closing = screen.queryByTestId("categories-search-wrap");
+    if (closing !== null) {
+      expect(closing).toHaveAttribute("data-state", "closing");
+      expect(closing).toHaveAttribute("inert");
+    }
+    expect(toggle).toHaveAttribute("aria-expanded", "false");
+    await waitFor(() =>
+      expect(
+        screen.queryByTestId("search-categories")
+      ).not.toBeInTheDocument()
+    );
     expect(screen.getByTestId("parent-card-Transport")).toBeInTheDocument();
+  });
+
+  it("search reopened mid-exit stays open, focused and interactive", async () => {
+    await seedStandardTaxonomy();
+    const user = userEvent.setup();
+    renderManager();
+
+    const toggle = await screen.findByTestId("categories-search-toggle");
+    await user.click(toggle);
+    await screen.findByTestId("search-categories");
+    // Close then immediately reopen, inside the 160ms exit window.
+    await user.click(toggle);
+    await user.click(toggle);
+
+    const wrap = screen.getByTestId("categories-search-wrap");
+    expect(wrap).toHaveAttribute("data-state", "open");
+    expect(wrap).not.toHaveAttribute("inert");
+    // Outlive the old exit timer: the field must NOT be unmounted by it.
+    await new Promise((r) => setTimeout(r, 250));
+    expect(screen.getByTestId("search-categories")).toHaveFocus();
+  });
+
+  it("search toggle rotates its magnifier while open (CSS, no motion runtime)", async () => {
+    await seedStandardTaxonomy();
+    const user = userEvent.setup();
+    renderManager();
+
+    const icon = await screen.findByTestId("categories-search-icon");
+    expect(icon.className).not.toMatch(/\brotate-90\b/);
+    expect(icon.className).toMatch(/motion-reduce:rotate-0/);
+    await user.click(screen.getByTestId("categories-search-toggle"));
+    expect(icon.className).toMatch(/\brotate-90\b/);
   });
 
   it("search filters parents/subs case-insensitively and clears cleanly", async () => {
