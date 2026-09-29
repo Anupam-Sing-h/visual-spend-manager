@@ -30,6 +30,9 @@ let repo: DexieRepository;
 beforeEach(async () => {
   await resetDatabaseForTests();
   repo = new DexieRepository();
+  // Hermetic currency fixture: this suite proves rollup math, not
+  // first-boot defaults (covered by DexieSettings/StorageProvider specs).
+  await repo.updateSettings({ currencyCode: "USD" });
 });
 
 function renderManager() {
@@ -105,6 +108,35 @@ describe("CategoryManagerView (S04-T02)", () => {
     ).toBeInTheDocument();
   });
 
+  it("header follows the canonical order: title + count chip, stepper, tabs", async () => {
+    await seedStandardTaxonomy();
+    const { container } = renderManager();
+
+    await waitFor(() =>
+      expect(screen.getByTestId("counts-badge")).toHaveTextContent(
+        "2 parents · 3 subs"
+      )
+    );
+    const header = container.querySelector('[data-testid="categories-header"]');
+    expect(header).not.toBeNull();
+    const at = (selector: string): number =>
+      Array.prototype.indexOf.call(
+        header!.querySelectorAll("h1, [data-testid]"),
+        header!.querySelector(selector)
+      );
+    const title = at("h1");
+    const eyebrow = at('[data-testid="counts-badge"]');
+    const stepper = at('[data-testid="categories-month-label"]');
+    const tabs = at('[data-testid="segment-list"]');
+    expect(title).toBeGreaterThan(-1);
+    expect(eyebrow).toBeGreaterThan(-1);
+    expect(stepper).toBeGreaterThan(-1);
+    expect(tabs).toBeGreaterThan(-1);
+    expect(title).toBeLessThan(eyebrow);
+    expect(eyebrow).toBeLessThan(stepper);
+    expect(stepper).toBeLessThan(tabs);
+  });
+
   it("shows month spend from transactions with tabular currency", async () => {
     const { cafesId } = await seedStandardTaxonomy();
     await repo.addTransaction({
@@ -164,11 +196,83 @@ describe("CategoryManagerView (S04-T02)", () => {
     void foodId;
   });
 
+  it("search toggle expands the field; Escape collapses and clears (RC6-06b)", async () => {
+    await seedStandardTaxonomy();
+    const user = userEvent.setup();
+    renderManager();
+
+    // Collapsed by default — the list owns the freed row.
+    expect(screen.queryByTestId("search-categories")).not.toBeInTheDocument();
+
+    const toggle = await screen.findByTestId("categories-search-toggle");
+    expect(toggle).toHaveAttribute("aria-expanded", "false");
+    await user.click(toggle);
+
+    const input = await screen.findByTestId("search-categories");
+    expect(toggle).toHaveAttribute("aria-expanded", "true");
+    expect(input).toHaveFocus();
+
+    await user.type(input, "cafes");
+    expect(
+      screen.queryByTestId("parent-card-Transport")
+    ).not.toBeInTheDocument();
+
+    // Escape collapses AND clears — reopening shows the full list.
+    // (The CSS exit fade keeps the field mounted — inert, data-state
+    // "closing" — for ~160ms; wait for removal.)
+    await user.keyboard("{Escape}");
+    const closing = screen.queryByTestId("categories-search-wrap");
+    if (closing !== null) {
+      expect(closing).toHaveAttribute("data-state", "closing");
+      expect(closing).toHaveAttribute("inert");
+    }
+    expect(toggle).toHaveAttribute("aria-expanded", "false");
+    await waitFor(() =>
+      expect(
+        screen.queryByTestId("search-categories")
+      ).not.toBeInTheDocument()
+    );
+    expect(screen.getByTestId("parent-card-Transport")).toBeInTheDocument();
+  });
+
+  it("search reopened mid-exit stays open, focused and interactive", async () => {
+    await seedStandardTaxonomy();
+    const user = userEvent.setup();
+    renderManager();
+
+    const toggle = await screen.findByTestId("categories-search-toggle");
+    await user.click(toggle);
+    await screen.findByTestId("search-categories");
+    // Close then immediately reopen, inside the 160ms exit window.
+    await user.click(toggle);
+    await user.click(toggle);
+
+    const wrap = screen.getByTestId("categories-search-wrap");
+    expect(wrap).toHaveAttribute("data-state", "open");
+    expect(wrap).not.toHaveAttribute("inert");
+    // Outlive the old exit timer: the field must NOT be unmounted by it.
+    await new Promise((r) => setTimeout(r, 250));
+    expect(screen.getByTestId("search-categories")).toHaveFocus();
+  });
+
+  it("search toggle rotates its magnifier while open (CSS, no motion runtime)", async () => {
+    await seedStandardTaxonomy();
+    const user = userEvent.setup();
+    renderManager();
+
+    const icon = await screen.findByTestId("categories-search-icon");
+    expect(icon.className).not.toMatch(/\brotate-90\b/);
+    expect(icon.className).toMatch(/motion-reduce:rotate-0/);
+    await user.click(screen.getByTestId("categories-search-toggle"));
+    expect(icon.className).toMatch(/\brotate-90\b/);
+  });
+
   it("search filters parents/subs case-insensitively and clears cleanly", async () => {
     await seedStandardTaxonomy();
     const user = userEvent.setup();
     renderManager();
 
+    await user.click(await screen.findByTestId("categories-search-toggle"));
     const input = await screen.findByTestId("search-categories");
     await user.type(input, "cafes");
 
@@ -187,17 +291,20 @@ describe("CategoryManagerView (S04-T02)", () => {
     expect(screen.getByTestId("parent-card-Transport")).toBeInTheDocument();
   });
 
-  it("interactive rows meet the 44pt floor", async () => {
+  it("key rows meet their height contracts", async () => {
     await seedStandardTaxonomy();
     renderManager();
 
     const toggle = await screen.findByTestId(`toggle-Food & Dining`);
     expect(toggle.className).toMatch(/min-h-11/);
+    // Compact tab metrics (min-h-9 buttons) per product direction.
     for (const id of ["segment-list", "segment-tree"]) {
-      expect(screen.getByTestId(id).className).toMatch(/min-h-11|h-11/);
+      expect(screen.getByTestId(id).className).toMatch(/min-h-9/);
     }
     // Page-owned create FAB is 56pt (h-14) — exceeds the 44pt floor on its own.
     expect(screen.getByTestId("categories-create-fab").className).toMatch(/h-14/);
+    // Search toggle mirrors the Reports Export pill metrics (RC6-07b).
+    expect(screen.getByTestId("categories-search-toggle").className).toMatch(/min-h-10/);
   });
 
   it("create FAB opens a fresh editor sheet (FR-CAT-01 entry point)", async () => {
@@ -318,6 +425,15 @@ describe("CategoryManagerView (S04-T02)", () => {
     await waitFor(() =>
       expect(screen.getByTestId("manager-root").textContent).toContain("$50.00")
     );
+
+    // Stepper shares the tabs' depth chrome (RC6-07c): inset + shadow,
+    // compact chevrons (min-h-9).
+    const stepperPill = screen.getByTestId("categories-month-label").parentElement!;
+    expect(stepperPill.className).toMatch(/p-1/);
+    expect(stepperPill.className).toMatch(/shadow-sm/);
+    for (const id of ["categories-month-prev", "categories-month-next"]) {
+      expect(screen.getByTestId(id).className).toMatch(/min-h-9/);
+    }
 
     // Step forward: shared store moves, rollups re-scope to September.
     await user.click(screen.getByTestId("categories-month-next"));

@@ -9,7 +9,7 @@ import {
   useLiveDailySpend,
   useLiveSettings,
 } from "@/services/storage/live";
-import { formatCents } from "@/utils/money";
+import { formatCents, formatDayTotal } from "@/utils/money";
 import {
   buildHeatBands,
   effectiveDailyCapCents,
@@ -118,6 +118,11 @@ export function CalendarGrid({ yearMonth, todayIso }: CalendarGridProps) {
                 totalLabel={
                   total === undefined || total === 0
                     ? null
+                    : formatDayTotal(total, settings?.currencyCode ?? "USD")
+                }
+                totalExactLabel={
+                  total === undefined || total === 0
+                    ? undefined
                     : formatCents(total, settings?.currencyCode ?? "USD")
                 }
                 heatClassName={

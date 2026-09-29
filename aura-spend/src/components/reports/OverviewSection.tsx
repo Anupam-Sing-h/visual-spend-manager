@@ -23,6 +23,7 @@ import {
   KPI_STATUS_CLASS,
   kpiUsageStatus,
   projectEom,
+  type KpiStatus,
 } from "@/utils/projection";
 import {
   computeDailyBurnCents,
@@ -41,6 +42,13 @@ import {
  * render with coral accents and explicit signs; empty months render calm
  * empty states (FR-X-02).
  */
+
+/** Pace-verdict pill for the projection card (RC6-05c). Flat tints only. */
+const PACE_PILL: Record<KpiStatus, { label: string; className: string }> = {
+  ok: { label: "On track", className: "bg-mint/15 text-mint" },
+  warn: { label: "Over pace", className: "bg-amber/15 text-amber" },
+  over: { label: "Over budget", className: "bg-coral/15 text-coral" },
+};
 export function OverviewSection() {
   const activeMonth = useAppStore((s) => s.activeMonth);
   const setReportsTab = useAppStore((s) => s.setReportsTab);
@@ -111,6 +119,19 @@ export function OverviewSection() {
   const capCents = budget && budget.totalBudgetCapCents > 0 ? budget.totalBudgetCapCents : null;
   const projectedEom = projectEom(expenseTotalCents, elapsed, daysInMonth);
   const gaugeRatio = capCents === null ? 0 : projectedEom / capCents;
+  const projectedStatus = kpiUsageStatus(projectedEom, capCents);
+
+  // Pace verdict (RC6-05c): remaining days include today (same convention
+  // as the calendar KPI's daily allowance); all integer math.
+  const remainingDays = Math.max(1, daysInMonth - elapsed + 1);
+  const allowedDailyCents =
+    capCents === null
+      ? null
+      : Math.max(0, Math.round((capCents - expenseTotalCents) / remainingDays));
+  const overPerDayCents =
+    allowedDailyCents === null
+      ? 0
+      : Math.max(0, dailyBurn - allowedDailyCents);
 
   const peakTxCount =
     peakDay === null
@@ -210,37 +231,85 @@ export function OverviewSection() {
         />
       </div>
 
-      {/* Burn-rate projection gauge (FR-RPT-01 · S05-T03) */}
+      {/* Burn-rate projection (FR-RPT-01 · S05-T03 · RC6-05c redesign):
+          verdict pill + hero figure + gauge + daily-pace strip. */}
       <section
         aria-label="Burn rate projection"
         data-testid="overview-gauge"
         className="rounded-card border border-hairline bg-card p-card-padding"
       >
-        <h3 className="text-label uppercase text-text-secondary">
-          Projected End of Month
-        </h3>
+        <div className="flex items-center justify-between gap-2">
+          <h3 className="text-label uppercase text-text-secondary">
+            Projected End of Month
+          </h3>
+          {capCents !== null && (
+            <span
+              data-testid="overview-pace-pill"
+              className={cn(
+                "rounded-full px-2 py-0.5 text-[11px] font-semibold",
+                PACE_PILL[projectedStatus].className
+              )}
+            >
+              {PACE_PILL[projectedStatus].label}
+            </span>
+          )}
+        </div>
         {capCents === null ? (
           <p className="mt-stack-gap text-body text-text-secondary">
             Set a monthly budget to see your burn-rate projection.
           </p>
         ) : (
           <>
-            <GaugeArc
-              ratio={gaugeRatio}
-              label={`${Math.round(gaugeRatio * 100)}%`}
-              sublabel={`${formatCents(projectedEom, currency)} projected`}
-              ariaLabel={`Projected end-of-month burn ${formatCents(
-                projectedEom,
-                currency
-              )} vs ${formatCents(capCents, currency)} cap`}
-              monthLabel={activeMonth}
-              projectedCents={projectedEom}
-              capCents={capCents}
-              currency={currency}
-            />
-            <p className="mt-1 text-center text-body text-text-secondary">
-              Ticks mark 75% (amber) and 100% (coral) of the{" "}
-              {formatCents(capCents, currency)} cap
+            <p
+              className={cn(
+                "mt-2 text-currency tabular",
+                KPI_STATUS_CLASS[projectedStatus]
+              )}
+            >
+              {formatCents(projectedEom, currency)}
+            </p>
+            <p className="mt-1 text-body tabular text-text-secondary">
+              {Math.round(gaugeRatio * 100)}% of {formatCents(capCents, currency)}{" "}
+              cap
+            </p>
+            <div className="mt-stack-gap">
+              <GaugeArc
+                ratio={gaugeRatio}
+                label={`${Math.round(gaugeRatio * 100)}%`}
+                sublabel={`${formatCents(projectedEom, currency)} projected`}
+                ariaLabel={`Projected end-of-month burn ${formatCents(
+                  projectedEom,
+                  currency
+                )} vs ${formatCents(capCents, currency)} cap`}
+                monthLabel={activeMonth}
+                projectedCents={projectedEom}
+                capCents={capCents}
+                currency={currency}
+              />
+            </div>
+            <div
+              data-testid="overview-pace-strip"
+              className="mt-stack-gap flex items-center justify-between rounded-xl bg-hairline/60 px-3 py-2 text-[12px]"
+            >
+              <span className="text-text-secondary">
+                {remainingDays}d left in{" "}
+                {format(parseISO(`${activeMonth}-01`), "MMM")}
+              </span>
+              <span
+                className={cn(
+                  "font-semibold tabular",
+                  projectedStatus === "over"
+                    ? "text-coral"
+                    : "text-text-primary"
+                )}
+              >
+                {projectedStatus === "over"
+                  ? `over by ${formatCents(overPerDayCents, currency)}/day`
+                  : `${formatCents(allowedDailyCents ?? 0, currency)}/day to finish in cap`}
+              </span>
+            </div>
+            <p className="mt-2 text-center text-[12px] text-text-secondary">
+              Ticks mark 75% · 100% of cap
             </p>
           </>
         )}

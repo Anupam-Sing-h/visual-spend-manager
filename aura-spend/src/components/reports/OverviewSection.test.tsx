@@ -6,7 +6,7 @@ import { resetDatabaseForTests } from "@/services/storage/DexieDatabase";
 import { DexieRepository } from "@/services/storage/DexieRepository";
 import { hydrateViewPrefs, useAppStore } from "@/stores/useAppStore";
 import { currentIsoDate } from "@/hooks/useCalendarMatrix";
-import { daysElapsedFor, projectEom } from "@/utils/projection";
+import { daysElapsedFor, kpiUsageStatus, projectEom } from "@/utils/projection";
 import { formatCents } from "@/utils/money";
 
 /**
@@ -122,6 +122,39 @@ describe("OverviewSection (S05-T02)", () => {
     expect(gauge.textContent).toContain(formatCents(projected, "USD"));
     expect(gauge.textContent).toContain(`${Math.round((projected / 500_000) * 100)}%`);
     expect(screen.getByTestId("gauge-arc")).toHaveAttribute("role", "img");
+  });
+
+  it("projection card shows the pace verdict pill + daily-pace strip (RC6-05c)", async () => {
+    await seedAugust(); // expenses 2500.00, cap 5000.00
+    await renderOverview();
+
+    const elapsed = daysElapsedFor("2026-08", currentIsoDate(), 31);
+    const projected = projectEom(250_000, elapsed, 31);
+    const status = kpiUsageStatus(projected, 500_000);
+    const remainingDays = Math.max(1, 31 - elapsed + 1);
+    const allowed = Math.max(0, Math.round((500_000 - 250_000) / remainingDays));
+
+    const pill = screen.getByTestId("overview-pace-pill");
+    expect(pill).toHaveTextContent(
+      status === "over" ? "Over budget" : status === "warn" ? "Over pace" : "On track"
+    );
+    const strip = screen.getByTestId("overview-pace-strip");
+    expect(strip).toHaveTextContent(`${remainingDays}d left in Aug`);
+    expect(strip).toHaveTextContent(
+      status === "over"
+        ? "over by"
+        : `${formatCents(allowed, "USD")}/day to finish in cap`
+    );
+  });
+
+  it("projection card verdict flips to Over budget past the cap (RC6-05c)", async () => {
+    const cat = await repo.addCategoryNode({ name: "Splurge", icon: "zap", colorHex: "#FF3B30", parentId: null, orderIndex: 0 });
+    await repo.setMonthlyBudget({ monthYear: "2026-08", totalBudgetCapCents: 10_000 });
+    await repo.addTransaction({ amountCents: 60_000, type: "expense", date: "2026-08-05", categoryId: cat.id, isRecurring: false });
+    await renderOverview();
+
+    expect(screen.getByTestId("overview-pace-pill")).toHaveTextContent("Over budget");
+    expect(screen.getByTestId("overview-pace-strip")).toHaveTextContent("over by");
   });
 
   it("gauge degrades to guidance copy when no budget exists", async () => {

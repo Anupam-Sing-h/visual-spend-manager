@@ -20,9 +20,9 @@ describe("settings singleton (ADR-15 / FR-SET)", () => {
     const settings = await repo.getSettings();
 
     expect(settings.id).toBe("app-settings");
-    expect(settings.theme).toBe("aurora-sage");
+    expect(settings.theme).toBe("frost-light");
     expect(settings.accentColor).toBe("emerald");
-    expect(settings.currencyCode).toBe("USD");
+    expect(settings.currencyCode).toBe("INR");
     expect(settings.autoSnapshotEnabled).toBe(true);
     expect(settings.hapticFeedbackEnabled).toBe(true);
     expect(settings.reduceTransparency).toBe(false);
@@ -61,9 +61,9 @@ describe("settings singleton (ADR-15 / FR-SET)", () => {
       repo.updateSettings({ theme: "solar-flare" } as unknown as Partial<AppSettings>)
     ).rejects.toBeInstanceOf(SchemaValidationError);
 
-    // rejected patch left the row untouched
+    // rejected patch left the row untouched (fresh seed = new defaults)
     const settings = await repo.getSettings();
-    expect(settings.currencyCode).toBe("USD");
+    expect(settings.currencyCode).toBe("INR");
   });
 });
 

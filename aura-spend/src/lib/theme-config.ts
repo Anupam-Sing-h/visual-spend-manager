@@ -16,7 +16,7 @@ export const THEMES = [
 
 export type ThemeName = (typeof THEMES)[number];
 
-export const DEFAULT_THEME: ThemeMode = "aurora-sage";
+export const DEFAULT_THEME: ThemeMode = "frost-light";
 
 export const ACCENTS = [
   "emerald",

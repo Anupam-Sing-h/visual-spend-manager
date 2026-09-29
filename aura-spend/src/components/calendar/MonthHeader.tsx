@@ -62,9 +62,10 @@ export function MonthHeader() {
   // Pill chrome matches the Reports + Categories month steppers (shared
   // design language): chevrons and label live inside one rounded-full
   // hairline container. Drag/keyboard/store behavior below is unchanged.
-  // NOTE: this component renders WITHOUT outer centering — the parent header
-  // row (h1 + pill side by side, Reports pattern) owns alignment, so the
-  // pill shrink-wraps and the page column keeps a constant height.
+  // NOTE (RC6-01): the stepper is ALWAYS full-width — the compact
+  // shrink-wrapped variant is retired. PageHeader docks this in the row-2
+  // slot on every month-scoped screen, so the month target sits at
+  // identical coordinates across tabs.
   return (
     <motion.div
       data-testid="month-header"
@@ -76,21 +77,21 @@ export function MonthHeader() {
         if (info.offset.x <= -SWIPE_THRESHOLD_PX) goNext();
         else if (info.offset.x >= SWIPE_THRESHOLD_PX) goPrev();
       }}
-      className="flex shrink-0 items-center"
+      className="flex w-full items-center"
     >
-      <div className="flex items-center rounded-full border border-hairline bg-card">
+      <div className="flex w-full items-center rounded-full border border-hairline bg-card p-1 shadow-sm">
         <button
           type="button"
           onClick={goPrev}
           aria-label="Previous month"
           data-testid="month-prev"
-          className="flex min-h-10 min-w-10 items-center justify-center rounded-full text-text-secondary transition-colors hover:text-text-primary"
+          className="flex min-h-9 min-w-11 items-center justify-center rounded-full text-text-secondary transition-colors hover:bg-hairline/40 hover:text-text-primary"
         >
-          <ChevronLeft size={18} strokeWidth={1.5} aria-hidden="true" />
+          <ChevronLeft size={15} strokeWidth={1.5} aria-hidden="true" />
         </button>
 
         <h2
-          className="min-w-24 select-none text-center text-body tabular text-text-primary"
+          className="min-w-24 flex-1 select-none text-center text-body tabular text-text-primary"
           suppressHydrationWarning
         >
           {title}
@@ -101,9 +102,9 @@ export function MonthHeader() {
           onClick={goNext}
           aria-label="Next month"
           data-testid="month-next"
-          className="flex min-h-10 min-w-10 items-center justify-center rounded-full text-text-secondary transition-colors hover:text-text-primary"
+          className="flex min-h-9 min-w-11 items-center justify-center rounded-full text-text-secondary transition-colors hover:bg-hairline/40 hover:text-text-primary"
         >
-          <ChevronRight size={18} strokeWidth={1.5} aria-hidden="true" />
+          <ChevronRight size={15} strokeWidth={1.5} aria-hidden="true" />
         </button>
       </div>
     </motion.div>

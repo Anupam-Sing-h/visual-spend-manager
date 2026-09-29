@@ -34,7 +34,7 @@ export function BudgetBar({ spentCents, capCents, label }: BudgetBarProps) {
         aria-hidden="true"
         data-band="none"
         data-testid={`budget-bar-${label}`}
-        className="h-2 w-full overflow-hidden rounded-full bg-hairline"
+        className="h-1.5 w-full overflow-hidden rounded-full bg-hairline"
       />
     );
   }
@@ -50,7 +50,7 @@ export function BudgetBar({ spentCents, capCents, label }: BudgetBarProps) {
       aria-valuenow={Math.min(100, progress.percent!)}
       data-band={progress.band}
       data-testid={`budget-bar-${label}`}
-      className="h-2 w-full overflow-hidden rounded-full bg-hairline"
+      className="h-1.5 w-full overflow-hidden rounded-full bg-hairline"
     >
       <div
         className="h-full rounded-full transition-[width] duration-300"

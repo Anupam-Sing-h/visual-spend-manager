@@ -10,7 +10,7 @@ test("storage seam serves settings through the provider layer", async ({
 }) => {
   await page.goto("/settings");
 
-  await expect(page.getByTestId("settings-current-currency")).toContainText("USD");
+  await expect(page.getByTestId("settings-current-currency")).toContainText("INR");
   await expect(page.getByTestId("settings-theme-link")).toBeVisible();
 });
 

@@ -4,9 +4,9 @@ import { useTheme } from "@/components/providers/ThemeProvider";
 import { THEMES } from "@/components/providers/ThemeProvider";
 
 const THEME_LABELS: Record<string, string> = {
-  "aurora-sage": "Aurora Sage (default)",
+  "aurora-sage": "Aurora Sage",
   "twilight-slate": "Twilight Slate",
-  "frost-light": "Frost Light",
+  "frost-light": "Frost Light (default)",
   "oled-black": "OLED Black",
 };
 

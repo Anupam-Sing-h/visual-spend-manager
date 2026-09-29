@@ -6,7 +6,6 @@ import { CalendarGrid } from "./CalendarGrid";
 import { resetDatabaseForTests } from "@/services/storage/DexieDatabase";
 import { DexieRepository } from "@/services/storage/DexieRepository";
 import { useAppStore } from "@/stores/useAppStore";
-import { formatCents } from "@/utils/money";
 
 /**
  * Component-integration suite: the grid renders against a REAL (fake-
@@ -87,11 +86,12 @@ describe("CalendarGrid + DayCell (S03-T02)", () => {
     renderGrid();
 
     // Aug 14 holds TWO transactions (14250 + 650) — folded into ONE total.
-    const aug14 = await waitFor(() => screen.getByText(formatCents(14900, "USD")));
+    // Whole totals drop paise in the cell (formatDayTotal contract).
+    const aug14 = await waitFor(() => screen.getByText("$149"));
     expect(aug14).toHaveClass("tabular");
 
-    expect(screen.getByText(formatCents(21000, "USD"))).toBeInTheDocument();
-    expect(screen.getByText(formatCents(8000, "USD"))).toBeInTheDocument();
+    expect(screen.getByText("$210")).toBeInTheDocument();
+    expect(screen.getByText("$80")).toBeInTheDocument();
 
     // Context days render MUTED WITHOUT totals (stitch screen 1: bare day
     // numbers) — their spend belongs to their own month's view.
@@ -100,7 +100,56 @@ describe("CalendarGrid + DayCell (S03-T02)", () => {
       .find((el) => el.getAttribute("data-iso-date") === "2026-07-31");
     expect(julyCell).toBeDefined();
     expect(julyCell).toHaveTextContent("—");
-    expect(julyCell).not.toHaveTextContent(formatCents(4500, "USD"));
+    expect(julyCell).not.toHaveTextContent("$45");
+  });
+
+  it("large day totals fit the cell (paise-drop/compact) while aria stays exact", async () => {
+    const category = await repo.addCategoryNode({
+      name: "Splurge",
+      icon: "zap",
+      colorHex: "#FF3B30",
+      parentId: null,
+      orderIndex: 0,
+    });
+    await repo.addTransaction({
+      amountCents: 5128000, // ₹51,280.00 spills a ~46px cell at 10px type
+      type: "expense",
+      date: "2026-08-21",
+      categoryId: category.id,
+      isRecurring: false,
+    });
+    await repo.addTransaction({
+      amountCents: 128050, // ₹1,280.50 needs compacting
+      type: "expense",
+      date: "2026-08-22",
+      categoryId: category.id,
+      isRecurring: false,
+    });
+    renderGrid();
+
+    // No provider mounted → USD fallback (matching the suites above).
+    // Wait for the live total to land first — the cell exists before data.
+    await waitFor(() =>
+      expect(screen.getByText("$51,280")).toBeInTheDocument()
+    );
+    const cell21 = screen
+      .getAllByTestId("day-cell")
+      .find((el) => el.getAttribute("data-iso-date") === "2026-08-21")!;
+    expect(cell21).toHaveTextContent("$51,280");
+    expect(cell21).not.toHaveTextContent("$51,280.00");
+    expect(cell21).toHaveAttribute(
+      "aria-label",
+      expect.stringContaining("spent $51,280.00")
+    );
+
+    const cell22 = screen
+      .getAllByTestId("day-cell")
+      .find((el) => el.getAttribute("data-iso-date") === "2026-08-22")!;
+    expect(cell22).toHaveTextContent("$1.3K");
+    expect(cell22).toHaveAttribute(
+      "aria-label",
+      expect.stringContaining("spent $1,280.50")
+    );
   });
 
   it("empty and zero-spend days show the calm em-dash, never $0.00", async () => {
@@ -108,14 +157,14 @@ describe("CalendarGrid + DayCell (S03-T02)", () => {
     renderGrid();
 
     await waitFor(() =>
-      expect(screen.getByText(formatCents(14900, "USD"))).toBeInTheDocument()
+      expect(screen.getByText("$149")).toBeInTheDocument()
     );
 
     const dashes = screen.getAllByText("—");
     expect(dashes.length).toBeGreaterThan(20); // every other day of August
 
-    // No cell ever renders a formatted zero.
-    expect(screen.queryByText(formatCents(0, "USD"))).not.toBeInTheDocument();
+    // No cell ever renders a formatted zero (paise-dropped or otherwise).
+    expect(screen.queryByText("$0")).not.toBeInTheDocument();
     expect(screen.queryByText("$0.00")).not.toBeInTheDocument();
   });
 
@@ -179,7 +228,7 @@ describe("CalendarGrid + DayCell (S03-T02)", () => {
     });
 
     await waitFor(() =>
-      expect(screen.getByText(formatCents(12300, "USD"))).toBeInTheDocument()
+      expect(screen.getByText("$123")).toBeInTheDocument()
     );
     expect(screen.getAllByText("—")).toHaveLength(dashCountBefore - 1);
   });

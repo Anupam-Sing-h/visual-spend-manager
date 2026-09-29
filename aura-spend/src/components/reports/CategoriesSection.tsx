@@ -151,12 +151,20 @@ export function CategoriesSection() {
       >
         {(() => {
           const activeSeg = segments.find((s) => s.id === activeSegmentId);
+          const activeSharePct =
+            activeSeg === undefined
+              ? null
+              : ((activeSeg.cents / (cashflow.expenseTotalCents || 1)) * 100).toFixed(1);
           const dynamicCenterLabel = activeSeg
             ? formatCents(activeSeg.cents, currency)
             : formatCents(cashflow.expenseTotalCents, currency);
-          const dynamicCenterSublabel = activeSeg
-            ? `${activeSeg.name} (${((activeSeg.cents / (cashflow.expenseTotalCents || 1)) * 100).toFixed(1)}%)`
-            : "Total Outflow";
+          // Hole-safe: the donut hole only ever holds two short numbers
+          // (amount + share). The name lives in the HTML caption below,
+          // where it truncates gracefully instead of bleeding under the
+          // ring — long names like "Housing & Utilities" overlapped the
+          // arcs at 9px SVG type.
+          const dynamicCenterSublabel =
+            activeSharePct === null ? "Total Outflow" : `${activeSharePct}%`;
           return (
             <DonutChart
               segments={segments}
@@ -173,6 +181,27 @@ export function CategoriesSection() {
             />
           );
         })()}
+        {activeSegmentId !== null &&
+          (() => {
+            const activeSeg = segments.find((s) => s.id === activeSegmentId);
+            if (!activeSeg) return null;
+            return (
+              <p
+                data-testid="donut-active-caption"
+                aria-live="polite"
+                className="mt-3 flex min-w-0 items-center justify-center gap-2 text-body text-text-primary"
+              >
+                <span
+                  aria-hidden="true"
+                  className="h-2.5 w-2.5 shrink-0 rounded-full"
+                  style={{ backgroundColor: activeSeg.colorHex }}
+                />
+                <span className="min-w-0 truncate font-medium">
+                  {activeSeg.name}
+                </span>
+              </p>
+            );
+          })()}
         {segments.length > 0 ? (
           <div
             role="list"

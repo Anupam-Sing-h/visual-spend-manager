@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it, vi } from "vitest";
-import { formatCents, getCurrencyFormatter, parseAmountToCents } from "@/utils/money";
+import { DAY_TOTAL_MAX_CHARS, formatCents, formatDayTotal, getCurrencyFormatter, parseAmountToCents } from "@/utils/money";
 
 // deterministic PRNG for the fuzz corpus
 function mulberry32(seed: number): () => number {
@@ -123,6 +123,55 @@ describe("formatCents (Intl-only display)", () => {
     vi.stubGlobal("navigator", { language: "" });
     expect(formatCents(123456, "USD")).toBe("$1,234.56");
     vi.unstubAllGlobals();
+  });
+});
+
+describe("formatDayTotal (grid-cell display contract: 8 glyphs max)", () => {
+  it.each([
+    // small values pass through untouched (paise kept when present)
+    [4525, "INR", "en-IN", "₹45.25"],
+    [99999, "USD", "en-US", "$999.99"],
+    // whole values drop paise (week-strip language); fits as-is
+    [4500, "INR", "en-IN", "₹45"],
+    [5128000, "INR", "en-IN", "₹51,280"],
+    [5128000, "USD", "en-US", "$51,280"],
+    // over 8 glyphs compacts in the locale's short scale
+    [128050, "INR", "en-IN", "₹1.3K"],
+    [5128050, "USD", "en-US", "$51.3K"],
+    [123456, "USD", "en-US", "$1.2K"],
+    // en-IN short scale: lakh and crore, zero-fraction trimmed
+    [10000000, "INR", "en-IN", "₹1L"],
+    [10547223, "INR", "en-IN", "₹1.1L"],
+  ])("formatDayTotal(%i, %s, %s) -> %s", (cents, currency, locale, expected) => {
+    expect(formatDayTotal(cents, currency as never, locale)).toBe(expected);
+  });
+
+  it("never exceeds the 8-glyph cell budget across a sweep of magnitudes", () => {
+    const random = mulberry32(0xd09ca1);
+    for (let i = 0; i < 500; i++) {
+      const cents = Math.floor(random() * 99999999999);
+      for (const currency of ["USD", "INR", "EUR", "GBP"] as const) {
+        expect(formatDayTotal(cents, currency, "en-US").length).toBeLessThanOrEqual(DAY_TOTAL_MAX_CHARS);
+        expect(formatDayTotal(cents, currency, "en-IN").length).toBeLessThanOrEqual(DAY_TOTAL_MAX_CHARS);
+      }
+    }
+  });
+
+  it("holds the budget at rounding edges (9.99…/99.95 of every magnitude)", () => {
+    for (let e = 0; e <= 11; e++) {
+      for (const m of [1, 1.05, 1.28, 9.99, 9.9999, 99.95]) {
+        const base = Math.floor(m * 10 ** e);
+        for (const cents of [base, base + 50]) {
+          for (const currency of ["USD", "INR", "EUR", "GBP"] as const) {
+            for (const locale of ["en-US", "en-IN"]) {
+              expect(
+                formatDayTotal(cents, currency, locale).length
+              ).toBeLessThanOrEqual(DAY_TOTAL_MAX_CHARS);
+            }
+          }
+        }
+      }
+    }
   });
 });
 

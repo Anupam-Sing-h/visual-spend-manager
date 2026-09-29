@@ -24,6 +24,7 @@ Thumbs.db
 
 # local files
 local.env
+session-*.md
 
 # docs
 

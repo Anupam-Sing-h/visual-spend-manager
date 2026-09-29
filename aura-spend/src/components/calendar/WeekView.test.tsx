@@ -1,7 +1,17 @@
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { act } from "react";
+
+const { pushMock } = vi.hoisted(() => ({ pushMock: vi.fn() }));
+vi.mock("next/navigation", () => ({
+  useRouter: () => ({
+    push: pushMock,
+    replace: vi.fn(),
+    back: vi.fn(),
+    prefetch: vi.fn(),
+  }),
+}));
 import { CalendarModeToggle } from "./CalendarModeToggle";
 import { DayTimeline } from "./DayTimeline";
 import { WeekStrip } from "./WeekStrip";
@@ -294,5 +304,37 @@ describe("DayTimeline (S03-T05)", () => {
       name: "quick-log",
       prefillDate: TODAY,
     });
+  });
+
+  it("empty day offers the ledger link beside the Log CTA (RC6-03 parity)", async () => {
+    pushMock.mockClear();
+    const user = userEvent.setup();
+    render(<DayTimeline />);
+    const ledgerLink = await waitFor(() =>
+      screen.getByTestId("timeline-empty-ledger")
+    );
+    expect(ledgerLink).toHaveTextContent("View full ledger");
+    await user.click(ledgerLink);
+    expect(pushMock).toHaveBeenCalledWith("/ledger");
+  });
+
+  it("populated day offers the ledger button below Add Expense (RC6-03 parity)", async () => {
+    pushMock.mockClear();
+    const user = userEvent.setup();
+    const category = await seedCategory("Food & Dining", "utensils", "#34C759");
+    await repo.addTransaction({
+      amountCents: 650,
+      type: "expense",
+      date: TODAY,
+      categoryId: category.id,
+      isRecurring: false,
+    });
+
+    render(<DayTimeline />);
+    const ledgerBtn = await waitFor(() =>
+      screen.getByTestId("timeline-view-ledger")
+    );
+    await user.click(ledgerBtn);
+    expect(pushMock).toHaveBeenCalledWith("/ledger");
   });
 });

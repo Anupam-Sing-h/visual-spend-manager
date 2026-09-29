@@ -1,13 +1,19 @@
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { useState } from "react";
 import type { AppSettingsRecord } from "@/types/models";
 import type { IExpenseRepository } from "@/services/storage/IExpenseRepository";
+import { resetDatabaseForTests } from "@/services/storage/DexieDatabase";
+import { DexieRepository } from "@/services/storage/DexieRepository";
 import {
   StorageProvider,
   useRepository,
 } from "./StorageProvider";
+
+beforeEach(async () => {
+  await resetDatabaseForTests();
+});
 
 function SeamProbe() {
   const getRepository = useRepository();
@@ -47,7 +53,7 @@ describe("storage seam (S01-T06, swapped S03-T01)", () => {
 
     await user.click(screen.getByRole("button", { name: "read" }));
     await waitFor(() =>
-      expect(screen.getByText("USD")).toBeInTheDocument()
+      expect(screen.getByText("INR")).toBeInTheDocument()
     );
   });
 
@@ -89,5 +95,23 @@ describe("storage seam (S01-T06, swapped S03-T01)", () => {
     const errorSpy = vi.spyOn(console, "error").mockImplementation(() => undefined);
     expect(() => render(<SeamProbe />)).toThrow(/StorageProvider/);
     errorSpy.mockRestore();
+  });
+
+  it("boot-seeds the settings singleton so live settings resolve on fresh installs (RC6-02)", async () => {
+    // Default engine (no injection): mounting alone must create the row —
+    // previously nothing seeded until the user changed a setting, leaving
+    // every `?? fallback` on screen on fresh installs.
+    render(
+      <StorageProvider>
+        <span>boot</span>
+      </StorageProvider>
+    );
+
+    const probe = new DexieRepository();
+    await waitFor(async () => {
+      const settings = await probe.getSettings();
+      expect(settings.currencyCode).toBe("INR");
+      expect(settings.theme).toBe("frost-light");
+    });
   });
 });

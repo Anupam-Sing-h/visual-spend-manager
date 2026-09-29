@@ -89,3 +89,79 @@ export function formatCents(
   // rounded defensively so a stray computed float cannot distort output.
   return formatter.format(Math.round(cents) / 100);
 }
+
+const wholeFormatterCache = new Map<string, Intl.NumberFormat>();
+const compactFormatterCache = new Map<string, Intl.NumberFormat>();
+
+function getWholeCurrencyFormatter(
+  currencyCode: SupportedCurrency,
+  locale?: string
+): Intl.NumberFormat {
+  const loc = locale ?? defaultLocale();
+  const key = `${currencyCode}::${loc}`;
+  let formatter = wholeFormatterCache.get(key);
+  if (!formatter) {
+    formatter = new Intl.NumberFormat(loc, {
+      style: "currency",
+      currency: currencyCode,
+      minimumFractionDigits: 0,
+      maximumFractionDigits: 0,
+    });
+    wholeFormatterCache.set(key, formatter);
+  }
+  return formatter;
+}
+
+function getCompactCurrencyFormatter(
+  currencyCode: SupportedCurrency,
+  locale?: string
+): Intl.NumberFormat {
+  const loc = locale ?? defaultLocale();
+  const key = `${currencyCode}::${loc}`;
+  let formatter = compactFormatterCache.get(key);
+  if (!formatter) {
+    formatter = new Intl.NumberFormat(loc, {
+      style: "currency",
+      currency: currencyCode,
+      notation: "compact",
+      maximumFractionDigits: 1,
+    });
+    compactFormatterCache.set(key, formatter);
+  }
+  return formatter;
+}
+
+/** Drop the ".0" compact leaves behind ("₹1.0L" -> "₹1L"). */
+function stripWholeFraction(text: string): string {
+  return text.replace(/([.,])0(\D*)$/, "$2");
+}
+
+/**
+ * Day-cell display budget: 8 glyphs at 10px tabular inside a ~46px cell.
+ * Longer full formats compact instead of spilling past the cell edge.
+ */
+export const DAY_TOTAL_MAX_CHARS = 8;
+
+/**
+ * Space-fitted day total for the month grid (cell-overflow fix):
+ * whole values drop paise ("₹51,280.00" -> "₹51,280", matching the week
+ * strip's language); anything still over 8 glyphs compacts in the locale's
+ * short scale ("₹1,280.50" -> "₹1.3K", en-IN "₹1,00,000" -> "₹1L").
+ * Exact figures stay available via `formatCents` for aria-labels, drawers
+ * and the ledger — this is display-only, never a second source of truth.
+ */
+export function formatDayTotal(
+  cents: Cents,
+  currencyCode: SupportedCurrency,
+  locale?: string
+): string {
+  const rounded = Math.round(cents);
+  const full =
+    rounded % 100 === 0
+      ? getWholeCurrencyFormatter(currencyCode, locale).format(rounded / 100)
+      : formatCents(rounded, currencyCode, locale);
+  if (full.length <= DAY_TOTAL_MAX_CHARS) return full;
+  return stripWholeFraction(
+    getCompactCurrencyFormatter(currencyCode, locale).format(rounded / 100)
+  );
+}

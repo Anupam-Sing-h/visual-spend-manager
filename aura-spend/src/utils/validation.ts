@@ -589,16 +589,18 @@ export function migrateV30ToV40(
   });
 
   const rawSettings = (legacy.settings || {}) as Record<string, unknown>;
+  // Corrupt/missing currency falls back to the CURRENT first-boot default
+  // (PRD FR-SET-07: fixed INR); stored valid codes are preserved verbatim.
   const currencyCode =
     rawSettings.currencyCode === "EUR" ||
     rawSettings.currencyCode === "GBP" ||
     rawSettings.currencyCode === "INR" ||
     rawSettings.currencyCode === "USD"
       ? rawSettings.currencyCode
-      : "USD";
+      : "INR";
 
   const settings: AppSettings = {
-    theme: "aurora-sage",
+    theme: "frost-light",
     accentColor: "emerald",
     currencyCode,
     autoSnapshotEnabled: false,

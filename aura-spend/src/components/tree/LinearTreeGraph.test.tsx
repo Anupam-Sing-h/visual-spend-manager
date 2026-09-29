@@ -1,7 +1,7 @@
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it } from "vitest";
-import { LinearTreeGraph } from "./LinearTreeGraph";
+import { LinearTreeGraph, MIN_FIT_SCALE } from "./LinearTreeGraph";
 import type { CategoryNode, CategoryTreeItem } from "@/types/models";
 import {
   flattenCategoryTree,
@@ -78,9 +78,26 @@ beforeEach(() => {
   seq = 0;
 });
 
-describe("LinearTreeGraph (S04-T05)", () => {
+describe("LinearTreeGraph (S04-T05, folded-first horizontal)", () => {
+  it("starts folded: parents visible, children pruned until expanded", async () => {
+    renderGraph();
+
+    // Calm parent column on entry — no 25-node wall. The toggle stays
+    // reachable so each parent unfolds on demand.
+    await screen.findByTestId("tree-node-Food");
+    expect(screen.getByTestId("tree-node-Transport")).toBeInTheDocument();
+    expect(screen.queryByTestId("tree-node-Cafes")).not.toBeInTheDocument();
+    expect(screen.getByTestId("tree-toggle-Food")).toHaveAttribute(
+      "aria-label",
+      "Expand Food"
+    );
+  });
+
   it("renders every visible node with the required accessible name format", async () => {
     renderGraph();
+    const user = userEvent.setup();
+
+    await user.click(await screen.findByTestId("tree-toggle-Food"));
 
     const food = await screen.findByTestId("tree-node-Food");
     const treeitem = food.closest('[role="treeitem"]')!;
@@ -118,25 +135,45 @@ describe("LinearTreeGraph (S04-T05)", () => {
     expect(within(sheet).getAllByText("Food").length).toBeGreaterThan(0);
   });
 
-  it("collapsing a parent prunes its subtree; expanding restores it", async () => {
+  it("expanding a parent reveals its subtree; collapsing prunes it again", async () => {
     renderGraph();
     const user = userEvent.setup();
 
-    const statsBefore = await screen.findByTestId("tree-stats");
-    expect(statsBefore).toHaveTextContent("4 shown");
-
-    await user.click(await screen.findByTestId("tree-toggle-Food"));
+    // Folded-first: children absent until the user unfolds.
+    await screen.findByTestId("tree-node-Food");
     expect(screen.queryByTestId("tree-node-Cafes")).not.toBeInTheDocument();
-    expect(screen.queryByTestId("branch-id-1->id-2")).not.toBeInTheDocument();
-    expect(screen.getByTestId("tree-stats")).toHaveTextContent("2 shown");
 
     await user.click(screen.getByTestId("tree-toggle-Food"));
     await waitFor(() =>
       expect(screen.getByTestId("tree-node-Cafes")).toBeInTheDocument()
     );
+    // Both child edges render (Food → Cafes, Food → Groceries).
+    expect(
+      document.body.querySelectorAll('[data-testid^="branch-"]').length
+    ).toBe(2);
+
+    await user.click(screen.getByTestId("tree-toggle-Food"));
+    expect(screen.queryByTestId("tree-node-Cafes")).not.toBeInTheDocument();
+    expect(
+      document.body.querySelectorAll('[data-testid^="branch-"]').length
+    ).toBe(0);
   });
 
-  it("selecting a node lights its own branch, leaving siblings hairline", async () => {
+  it("reset view refolds every branch", async () => {
+    renderGraph();
+    const user = userEvent.setup();
+
+    await user.click(await screen.findByTestId("tree-toggle-Food"));
+    await waitFor(() =>
+      expect(screen.getByTestId("tree-node-Cafes")).toBeInTheDocument()
+    );
+
+    await user.click(screen.getByTestId("zoom-reset"));
+    expect(screen.queryByTestId("tree-node-Cafes")).not.toBeInTheDocument();
+    expect(screen.getByTestId("tree-node-Food")).toBeInTheDocument();
+  });
+
+  it("selecting a node lights its lineage, leaving siblings hairline", async () => {
     const fx = renderGraph();
     const user = userEvent.setup();
 
@@ -144,12 +181,62 @@ describe("LinearTreeGraph (S04-T05)", () => {
     const cafesId = fx.flat.find((n) => n.name === "Cafes")!.id;
     const groceriesId = fx.flat.find((n) => n.name === "Groceries")!.id;
 
+    await user.click(await screen.findByTestId("tree-toggle-Food"));
     await user.click(await screen.findByTestId("tree-node-Cafes"));
 
     const own = await screen.findByTestId(`branch-${foodId}->${cafesId}`);
     expect(own.getAttribute("stroke")).toBe("var(--accent-primary)");
     const sibling = screen.getByTestId(`branch-${foodId}->${groceriesId}`);
     expect(sibling.getAttribute("stroke")).toBe("var(--hairline)");
+  });
+
+  it("canvas exposes the horizontal tree orientation", async () => {
+    renderGraph();
+
+    const canvas = await screen.findByTestId("tree-canvas");
+    expect(canvas).toHaveAttribute("aria-orientation", "horizontal");
+  });
+
+  it("fit-to-width never shrinks below MIN_FIT_SCALE and publishes --tree-scale", async () => {
+    // Narrow canvas stub: the folded column is 180 layout px, so a 50px
+    // measurement would fit at ~0.23× without the floor — the floor must
+    // hold it at MIN_FIT_SCALE.
+    const original = globalThis.ResizeObserver;
+    class NarrowRO {
+      constructor(private cb: ResizeObserverCallback) {}
+      observe(): void {
+        this.cb(
+          [{ contentRect: { width: 50 } } as ResizeObserverEntry],
+          this as unknown as ResizeObserver
+        );
+      }
+      unobserve(): void {}
+      disconnect(): void {}
+    }
+    globalThis.ResizeObserver = NarrowRO as unknown as typeof ResizeObserver;
+    try {
+      renderGraph();
+      const canvas = await screen.findByTestId("tree-canvas");
+      const panLayer = canvas.firstElementChild as HTMLElement;
+      await waitFor(() =>
+        expect(panLayer.style.transform).toContain(`scale(${MIN_FIT_SCALE})`)
+      );
+      expect(panLayer.style.getPropertyValue("--tree-scale")).toBe(
+        String(MIN_FIT_SCALE)
+      );
+    } finally {
+      globalThis.ResizeObserver = original;
+    }
+  });
+
+  it("node + toggle buttons carry the scale-compensated ≥44pt hit zone", async () => {
+    renderGraph();
+    const node = await screen.findByTestId("tree-node-Food");
+    const toggle = screen.getByTestId("tree-toggle-Food");
+    for (const el of [node, toggle]) {
+      expect(el.className).toMatch(/\brelative\b/);
+      expect(el.className).toContain("calc(44px/var(--tree-scale,1))");
+    }
   });
 
   it("zoom controls expose labeled ≥44pt buttons with disabled bookends", async () => {

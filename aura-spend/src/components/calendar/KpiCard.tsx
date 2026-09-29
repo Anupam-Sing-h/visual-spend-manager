@@ -23,6 +23,25 @@ interface KpiCardProps {
 }
 
 /**
+ * Device-level UI preference (RC6-04): the card boots COLLAPSED into the
+ * slim summary banner on fresh installs, freeing the month grid viewport;
+ * an explicit user toggle persists across sessions. Stored as an explicit
+ * "collapsed" | "expanded" string — absence means collapsed (the default).
+ * localStorage-only on purpose: viewport chrome is per-device, not profile
+ * data, so it stays out of the Dexie schema and the encrypted vault.
+ */
+export const KPI_COLLAPSED_KEY = "auraspend-kpi-collapsed";
+
+function readCollapsedInitial(): boolean {
+  if (typeof window === "undefined") return true;
+  try {
+    return window.localStorage.getItem(KPI_COLLAPSED_KEY) !== "expanded";
+  } catch {
+    return true; // private mode: fall back to the collapsed default
+  }
+}
+
+/**
  * Month-at-a-glance KPI card (PRD FR-CAL-05 · stitch weekly-budget card
  * promoted to the month scope): Spent MTD · Remaining · Projected EOM.
  * Supports interactive collapse into a slim summary banner to free up
@@ -35,7 +54,19 @@ interface KpiCardProps {
  * disagree on "Spent".
  */
 export function KpiCard({ yearMonth, todayIso }: KpiCardProps) {
-  const [isCollapsed, setIsCollapsed] = useState(false);
+  const [isCollapsed, setIsCollapsed] = useState(readCollapsedInitial);
+
+  function setCollapsed(next: boolean): void {
+    setIsCollapsed(next);
+    try {
+      window.localStorage.setItem(
+        KPI_COLLAPSED_KEY,
+        next ? "collapsed" : "expanded"
+      );
+    } catch {
+      // private mode: the toggle still works for this session
+    }
+  }
   const dailySpend = useLiveDailySpend(yearMonth);
   const budget = useLiveBudgetForMonth(yearMonth);
   const settings = useLiveSettings();
@@ -110,7 +141,7 @@ export function KpiCard({ yearMonth, todayIso }: KpiCardProps) {
         <button
           type="button"
           data-testid="kpi-collapse-toggle"
-          onClick={() => setIsCollapsed(false)}
+          onClick={() => setCollapsed(false)}
           aria-label="Expand KPI card"
           className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-text-secondary hover:bg-hairline hover:text-text-primary transition-colors"
         >
@@ -127,18 +158,7 @@ export function KpiCard({ yearMonth, todayIso }: KpiCardProps) {
       className="rounded-hero border border-hairline bg-card p-card-padding"
     >
       <div className="flex items-center justify-between gap-2">
-        <div className="flex items-center gap-1.5">
-          <span className="text-label uppercase text-text-secondary">Spent</span>
-          <button
-            type="button"
-            data-testid="kpi-collapse-toggle"
-            onClick={() => setIsCollapsed(true)}
-            aria-label="Collapse KPI card"
-            className="flex h-6 w-6 items-center justify-center rounded-full text-text-secondary hover:bg-hairline hover:text-text-primary transition-colors"
-          >
-            <ChevronUp size={14} strokeWidth={1.5} aria-hidden="true" />
-          </button>
-        </div>
+        <span className="text-label uppercase text-text-secondary">Spent</span>
         <span
           className={cn("text-currency tabular currency-sensitive", KPI_STATUS_CLASS[spentStatus])}
           data-status={spentCents === null ? undefined : spentStatus}
@@ -221,15 +241,29 @@ export function KpiCard({ yearMonth, todayIso }: KpiCardProps) {
         </div>
       )}
 
-      <p className="mt-stack-gap text-right text-label text-text-secondary">
-        {usedPercent === null ? (
-          "No monthly budget set"
-        ) : (
-          <>
-            {usedPercent}% of budget used
-          </>
-        )}
-      </p>
+      {/* Bottom row (RC6-07a): caption LEFT, collapse toggle RIGHT as a
+          44pt thumb target — one-hand access. Mirrors the collapsed
+          banner, whose toggle already sits on the right. */}
+      <div className="mt-stack-gap flex items-center justify-between gap-2">
+        <p className="text-left text-label text-text-secondary">
+          {usedPercent === null ? (
+            "No monthly budget set"
+          ) : (
+            <>
+              {usedPercent}% of budget used
+            </>
+          )}
+        </p>
+        <button
+          type="button"
+          data-testid="kpi-collapse-toggle"
+          onClick={() => setCollapsed(true)}
+          aria-label="Collapse KPI card"
+          className="flex h-10 w-11 shrink-0 items-center justify-center rounded-full text-text-secondary hover:bg-hairline hover:text-text-primary transition-colors"
+        >
+          <ChevronUp size={18} strokeWidth={1.5} aria-hidden="true" />
+        </button>
+      </div>
     </section>
   );
 }

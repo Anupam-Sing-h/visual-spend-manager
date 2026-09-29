@@ -21,6 +21,9 @@ let repo: DexieRepository;
 beforeEach(async () => {
   await resetDatabaseForTests();
   repo = new DexieRepository();
+  // Hermetic currency fixture: this suite proves allocation math, not
+  // first-boot defaults (covered by DexieSettings/StorageProvider specs).
+  await repo.updateSettings({ currencyCode: "USD" });
 });
 
 async function seedParentWithKids() {

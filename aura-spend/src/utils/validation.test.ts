@@ -680,7 +680,7 @@ describe("migrateV30ToV40 (S06-T06)", () => {
         },
       ],
       settings: {
-        currencyCode: "JPY", // unsupported in v4.0 -> defaults to USD
+        currencyCode: "JPY", // unsupported in v4.0 -> defaults to INR (FR-SET-07)
       },
     };
 
@@ -690,7 +690,7 @@ describe("migrateV30ToV40 (S06-T06)", () => {
     expect(migrated.budgets[0]!.dailyBurnCapCents).toBe(500);
     expect(migrated.budgets[0]!.paydayStartDay).toBe(1);
     expect(migrated.budgets[1]!.paydayStartDay).toBe(15);
-    expect(migrated.settings.currencyCode).toBe("USD");
+    expect(migrated.settings.currencyCode).toBe("INR");
   });
 
   it.each(["EUR", "GBP", "INR", "USD"] as const)(
@@ -901,7 +901,7 @@ describe("Detailed schema branch coverage", () => {
     expect(migrated.transactions).toEqual([]);
     expect(migrated.budgets).toEqual([]);
     expect(migrated.receipts).toEqual([]);
-    expect(migrated.settings.currencyCode).toBe("USD");
+    expect(migrated.settings.currencyCode).toBe("INR");
   });
 
   it("handles unmapped but valid UUID categoryId and invalid string receiptId in migration", () => {
