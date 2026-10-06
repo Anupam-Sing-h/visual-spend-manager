@@ -1,6 +1,6 @@
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act } from "react";
 import { toast, Toaster } from "sonner";
 import { TransactionEditSheet } from "./TransactionEditSheet";
@@ -130,6 +130,26 @@ describe("TransactionEditSheet — edit / delete with undo (S03-T11)", () => {
     expect(restored!.note).toBe("Blue Bottle pour-over");
     expect(restored!.tags).toEqual(["morning"]);
     expect(restored!.amountCents).toBe(650);
+  }, 60000);
+
+  it("haptics (P0-12): two-tap delete-confirm warns", async () => {
+    const user = userEvent.setup();
+    const vibrate = vi.fn().mockReturnValue(true);
+    const original = navigator.vibrate;
+    navigator.vibrate = vibrate;
+    try {
+      openEditor(txId);
+      renderSheet();
+      await waitFor(() => expect(screen.getByTestId("delete-start")).toBeInTheDocument());
+      await user.click(screen.getByTestId("delete-start"));
+      await user.click(screen.getByTestId("delete-confirm-yes"));
+      await waitFor(() =>
+        expect(useAppStore.getState().activeDrawer).toBeNull()
+      );
+      expect(vibrate).toHaveBeenCalledWith([10, 30]);
+    } finally {
+      navigator.vibrate = original;
+    }
   }, 60000);
 
   it("expiry (no undo click) leaves the tombstone in place", async () => {

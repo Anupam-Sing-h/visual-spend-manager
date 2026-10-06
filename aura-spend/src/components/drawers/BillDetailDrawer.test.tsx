@@ -1,6 +1,6 @@
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { act } from "react";
 import { Toaster } from "sonner";
 import { BillDetailDrawer } from "./BillDetailDrawer";
@@ -231,6 +231,35 @@ describe("Bill dots + Bill Detail sheet rendering", () => {
     expect(skipped!.nextDueDate).toBe("2026-11-05");
     const afterSkip = await repo.getTransactionsByDate("2026-09-05");
     expect(afterSkip).toHaveLength(beforeSkip.length); // skip wrote nothing
+  }, 60000);
+
+  it("haptics (P0-12): mark-paid commits, delete-confirm warns", async () => {
+    const user = userEvent.setup();
+    const vibrate = vi.fn().mockReturnValue(true);
+    const original = navigator.vibrate;
+    navigator.vibrate = vibrate;
+    try {
+      const created = await repo.addBill(makeBill());
+      act(() => useAppStore.getState().openBillDetail(created.id));
+      renderWith(<BillDetailDrawer todayIso={TODAY} />);
+      await user.click(await screen.findByTestId("mark-paid"));
+      await waitFor(() =>
+        expect(useAppStore.getState().activeDrawer).toBeNull()
+      );
+      expect(vibrate).toHaveBeenCalledWith(16);
+
+      // Reopen for the two-tap destructive path.
+      vibrate.mockClear();
+      act(() => useAppStore.getState().openBillDetail(created.id));
+      await user.click(await screen.findByTestId("bill-delete-start"));
+      await user.click(await screen.findByTestId("bill-delete-confirm"));
+      await waitFor(() =>
+        expect(useAppStore.getState().activeDrawer).toBeNull()
+      );
+      expect(vibrate).toHaveBeenCalledWith([10, 30]);
+    } finally {
+      navigator.vibrate = original;
+    }
   }, 60000);
 
   it("auto-log toggle persists onto the definition", async () => {

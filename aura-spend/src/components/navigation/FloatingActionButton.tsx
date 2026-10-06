@@ -5,6 +5,7 @@ import { Plus } from "lucide-react";
 import { motion, useReducedMotion } from "motion/react";
 import { isCalendarContext } from "@/lib/navigation";
 import { useAppStore } from "@/stores/useAppStore";
+import { useHapticFeedback } from "@/hooks/useHapticFeedback";
 
 export interface FloatingActionButtonProps {
   /** Icon rendered inside the button — defaults to Plus (quick-log). */
@@ -27,7 +28,8 @@ export interface FloatingActionButtonProps {
  * spring suppressed under prefers-reduced-motion (I17).
  *
  * Default instance (no props): visible only on Calendar-context routes and
- * opens Quick-Log prefilled with the selected date — the entry point of the
+ * opens Quick-Log on TODAY (P0-03 — the last viewed day is never inherited;
+ * day sheets pass their own date) — the entry point of the
  * 2-Tap fast path (I15). Page-owned instances (categories create, reports
  * ledger shortcut) pass explicit icon/label/testId/action/visible.
  */
@@ -43,11 +45,14 @@ export function FloatingActionButton({
   const router = useRouter();
   const reduceMotion = useReducedMotion();
   const openQuickLog = useAppStore((s) => s.openQuickLog);
+  // P0-12: light tick on every FAB press (Tier 1, no-op where unsupported).
+  const haptics = useHapticFeedback();
 
   const isVisible = visible ?? isCalendarContext(pathname);
   if (!isVisible) return null;
 
   const handlePress = () => {
+    haptics.tap();
     if (href !== undefined) {
       router.push(href);
       return;
@@ -80,7 +85,7 @@ export function FloatingActionButton({
             ? { duration: 0.05 }
             : { type: "spring", stiffness: 500, damping: 28 }
         }
-        className="specular-top relative flex h-14 w-14 items-center justify-center rounded-full text-white"
+        className="specular-top relative flex h-14 w-14 items-center justify-center rounded-full text-on-accent"
         style={{
           // Translucent accent glass with lensed rim (UI_DESIGN_SPEC screen 1).
           backgroundColor:
