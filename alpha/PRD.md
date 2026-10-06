@@ -39,6 +39,8 @@
 | A13 | Icon registry kept at **33 curated keys + legacy aliases** (`cart`/`bag` resolve, never break old data); drift-guard test pins list ≡ map | Review F2 decision: keep universe, amend spec instead of trimming |
 | A14 | Ledger made reachable beyond reports drill-down (**FR-DAY-04** day-sheet link) and exports its **filtered view via the print/PDF pipeline** (**FR-LDG-05**) | Ledger was reachable only via donut deep-link; exports previously lived only in Reports/Settings |
 | A15 | Ledger export prints the **filtered view grouped by day** (filter contract travels as print-route query params); categories gains the **shared month stepper** (**FR-CAT-07**); calendar month nav restyled to the **shared pill chrome** | Print showed whole months regardless of filters; categories had no month scoping; three headers used three different styles |
+| A16 | Custom SVG chart kit kept, Recharts stays demoted (GATE G1 PASS, Sprint 05) | Covered trends scrubbing at ~3.4 KB gzip, 26× smaller than Recharts; budgets hold (TECH §23, 2026-08-27) |
+| A17 | Premium-UX P0 trust & consistency decisions (2026-10-06, roadmap §10): **D1** deep fills + white text on v2 light themes, legacy 4 themes frozen byte-identical; **D6** KPIs always as-of-today (**FR-CAL-05** amendment); **D8** RC6 `PageHeader` kept; Quick-Log always opens on today + save toast with Undo (**FR-LOG-05** scope); over-budget copy states money (`₹518 over`) not percentages; vault card states backups-only encryption; 4 additive v2 themes (porcelain/sandstone/evergreen/midnight) | Unreadable accents, wrong-day logging, jumping projections, inaccurate privacy claim, shouting over-budget states; D2–D5, D7, D9–D10 stay open for P1–P3 |
 
 ---
 
@@ -380,6 +382,8 @@ System stack (`-apple-system/SF Pro Text` first); Display 48px bold (amount), Ti
 | OLED Black | `#000000` | True black; max contrast | emerald |
 
 Accents: emerald · violet · cyan · amber. Full token values: `../design/UI_DESIGN_SPEC.md` + `globals.css` mapping (`TECH_STACK.md` §12).
+
+*P0 amendment (A17, 2026-10-06):* 4 additive v2 themes — porcelain · sandstone · evergreen · midnight — implement the §5.1 accent roles (`--accent` fill / `--accent-ink` / `--on-accent` / `--accent-soft`, all AA) with heat-ramp v2 + inset over-budget ring. The 4 legacy themes above are frozen byte-identical (contrast-exempted by test); all new themes pass the strict AA contrast gate.
 
 ---
 
