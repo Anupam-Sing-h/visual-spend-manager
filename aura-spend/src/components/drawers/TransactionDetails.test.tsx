@@ -1,6 +1,6 @@
 import { render, screen, waitFor, fireEvent } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act } from "react";
 import { QuickLogDrawer } from "./QuickLogDrawer";
 import { StorageProvider } from "@/components/providers/StorageProvider";
@@ -12,7 +12,15 @@ const TODAY = "2026-08-14";
 
 let repo: DexieRepository;
 
+// Quick-Log opens on the real 'today' (P0-03), so pin the clock to the
+// fixture day. Only Date is faked; userEvent/waitFor timers stay real.
+afterEach(() => {
+  vi.useRealTimers();
+});
+
 beforeEach(async () => {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(new Date(`${TODAY}T12:00:00`));
   await resetDatabaseForTests();
   repo = new DexieRepository();
   useAppStore.setState({
