@@ -7,6 +7,8 @@ import { ThemeCardPreview } from "@/components/settings/ThemeCardPreview";
 import { useLiveSettings } from "@/services/storage/live";
 import { useRepository } from "@/components/providers/StorageProvider";
 import { useThemeStore } from "@/stores/useThemeStore";
+import { isV2Theme } from "@/lib/theme-config";
+import { THEME_SWATCHES } from "@/lib/theme-swatches";
 import type { ThemeMode, AccentColor } from "@/types/models";
 
 const THEME_METADATA: Record<
@@ -15,7 +17,7 @@ const THEME_METADATA: Record<
 > = {
   "aurora-sage": {
     name: "Aurora Sage",
-    description: "Zen Biophilic · Calming greens & soft white",
+    description: "Zen Biophilic · Deep sage night with green ink",
   },
   "twilight-slate": {
     name: "Twilight Slate",
@@ -28,6 +30,22 @@ const THEME_METADATA: Record<
   "oled-black": {
     name: "OLED Black",
     description: "True Black · Maximum contrast & battery efficiency",
+  },
+  porcelain: {
+    name: "Porcelain",
+    description: "Neutral daylight · High-legibility ink & calm heatmap",
+  },
+  sandstone: {
+    name: "Sandstone",
+    description: "Warm paper daylight · Soft, easy on the eyes",
+  },
+  evergreen: {
+    name: "Evergreen",
+    description: "Forest night · Neutral sage ink, luminous accents",
+  },
+  midnight: {
+    name: "Midnight",
+    description: "Navy night · Slate ink, luminous accents",
   },
 };
 
@@ -98,7 +116,7 @@ export default function ThemeSettingsPage() {
   };
 
   return (
-    <div className="p-container-margin max-w-lg mx-auto pb-40">
+    <div className="p-container-margin max-w-lg mx-auto pb-content-clearance">
       {/* Top bar */}
       <header className="mb-6 flex items-center justify-between">
         <Link
@@ -136,6 +154,8 @@ export default function ThemeSettingsPage() {
                   themeId={themeId}
                   name={meta.name}
                   description={meta.description}
+                  accent={accent}
+                  badge={isV2Theme(themeId) ? "New" : undefined}
                   isSelected={theme === themeId}
                   onSelect={handleThemeSelect}
                 />
@@ -174,10 +194,10 @@ export default function ThemeSettingsPage() {
                     className={`w-9 h-9 rounded-full flex items-center justify-center transition-transform ${
                       isSelected ? "scale-110 shadow-md ring-2 ring-white" : ""
                     }`}
-                    style={{ backgroundColor: meta.hex }}
+                    style={{ backgroundColor: THEME_SWATCHES[theme].accent[accentId].fill }}
                   >
                     {isSelected ? (
-                      <Sparkles size={14} className="text-white" />
+                      <Sparkles size={14} style={{ color: THEME_SWATCHES[theme].accent[accentId].on }} />
                     ) : null}
                   </div>
                   <span className="text-[11px] font-medium text-text-primary">

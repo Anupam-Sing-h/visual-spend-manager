@@ -2,12 +2,11 @@
 
 import { useTheme } from "@/components/providers/ThemeProvider";
 import { THEMES } from "@/components/providers/ThemeProvider";
+import { THEME_LABELS as BASE_THEME_LABELS } from "@/lib/theme-config";
 
 const THEME_LABELS: Record<string, string> = {
-  "aurora-sage": "Aurora Sage",
-  "twilight-slate": "Twilight Slate",
+  ...BASE_THEME_LABELS,
   "frost-light": "Frost Light (default)",
-  "oled-black": "OLED Black",
 };
 
 /**

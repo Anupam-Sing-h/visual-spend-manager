@@ -129,7 +129,7 @@ export function NodeInspectorSheet({
                 type="button"
                 onClick={onEdit}
                 data-testid="inspector-edit"
-                className="flex min-h-11 items-center justify-center gap-2 rounded-xl bg-accent px-4 py-2 text-body font-semibold text-white"
+                className="flex min-h-11 items-center justify-center gap-2 rounded-xl bg-accent px-4 py-2 text-body font-semibold text-on-accent"
               >
                 <Pencil size={16} strokeWidth={1.5} /> Edit details
               </button>

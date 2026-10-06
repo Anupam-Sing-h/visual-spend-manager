@@ -66,7 +66,7 @@ export function InstallPromptCard() {
             type="button"
             data-testid="open-ios-install-sheet"
             onClick={() => setIsIosSheetOpen(true)}
-            className="px-3.5 py-1.5 rounded-full bg-accent text-white text-sm font-medium hover:opacity-90 transition-opacity"
+            className="px-3.5 py-1.5 rounded-full bg-accent text-on-accent text-sm font-medium hover:opacity-90 transition-opacity"
           >
             Instructions
           </button>
@@ -106,7 +106,7 @@ export function InstallPromptCard() {
           type="button"
           data-testid="pwa-install-button"
           onClick={() => promptInstall()}
-          className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-accent text-white text-sm font-medium hover:opacity-90 transition-opacity"
+          className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-accent text-on-accent text-sm font-medium hover:opacity-90 transition-opacity"
         >
           <Download size={15} />
           Install

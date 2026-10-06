@@ -118,3 +118,78 @@ describe("Theme & Accent Picker (S06-T03 · PRD FR-SET-01/02)", () => {
     });
   });
 });
+
+describe("v2 palettes in the picker (Premium UX P0-01/08/10)", () => {
+  beforeEach(async () => {
+    await resetDatabaseForTests();
+    await new DexieRepository().getSettings();
+    useThemeStore.setState({ theme: "frost-light", accentColor: "emerald" });
+    document.head.querySelector('meta[name="theme-color"]')?.remove();
+    const meta = document.createElement("meta");
+    meta.name = "theme-color";
+    meta.content = "#007AFF";
+    document.head.appendChild(meta);
+  });
+
+  afterEach(() => {
+    delete document.documentElement.dataset.theme;
+    delete document.documentElement.dataset.accent;
+    document.head.querySelector('meta[name="theme-color"]')?.remove();
+  });
+
+  const renderPage = () =>
+    render(
+      <StorageProvider>
+        <ThemeProvider>
+          <ThemeSettingsPage />
+        </ThemeProvider>
+      </StorageProvider>
+    );
+
+  it("lists the four new themes alongside the four legacy ones, tagged New", () => {
+    renderPage();
+    for (const id of ["porcelain", "sandstone", "evergreen", "midnight"]) {
+      const card = screen.getByTestId(`theme-card-${id}`);
+      expect(card).toHaveTextContent("New");
+    }
+    expect(screen.getByTestId("theme-card-frost-light")).not.toHaveTextContent("New");
+    expect(screen.getByTestId("theme-palette-grid").children).toHaveLength(8);
+  });
+
+  it("previews paint each theme's real canvas (aurora-sage is dark, not light)", () => {
+    renderPage();
+    expect(screen.getByTestId("theme-preview-aurora-sage")).toHaveAttribute(
+      "data-preview-canvas",
+      "#0f1412"
+    );
+    expect(screen.getByTestId("theme-preview-porcelain")).toHaveAttribute(
+      "data-preview-canvas",
+      "#f2f2f7"
+    );
+  });
+
+  it("selecting a v2 theme applies it and retints the browser chrome; legacy keeps #007AFF", async () => {
+    renderPage();
+    const meta = () => document.head.querySelector('meta[name="theme-color"]');
+
+    await waitFor(() => expect(meta()).toHaveAttribute("content", "#007AFF"));
+
+    fireEvent.click(screen.getByTestId("theme-card-midnight"));
+    await waitFor(() => {
+      expect(document.documentElement.dataset.theme).toBe("midnight");
+    });
+    expect(meta()).toHaveAttribute("content", "#0b0f19");
+
+    fireEvent.click(screen.getByTestId("theme-card-oled-black"));
+    await waitFor(() => expect(meta()).toHaveAttribute("content", "#007AFF"));
+  });
+
+  it("persists a v2 theme through the settings schema", async () => {
+    renderPage();
+    fireEvent.click(screen.getByTestId("theme-card-sandstone"));
+    await waitFor(async () => {
+      const settings = await new DexieRepository().getSettings();
+      expect(settings.theme).toBe("sandstone");
+    });
+  });
+});

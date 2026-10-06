@@ -176,7 +176,7 @@ export function AllocationPanel({
         data-testid="apply-allocation"
         onClick={() => void apply()}
         disabled={!hasPositiveWeight || applying}
-        className="min-h-11 rounded-xl bg-accent px-4 py-2 text-body font-semibold text-white disabled:opacity-50"
+        className="min-h-11 rounded-xl bg-accent px-4 py-2 text-body font-semibold text-on-accent disabled:opacity-50"
       >
         Apply caps to sub-categories
       </button>

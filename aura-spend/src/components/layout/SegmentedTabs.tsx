@@ -71,7 +71,7 @@ export function SegmentedTabs<T extends string>({
             className={cn(
               "relative z-10 flex min-h-9 flex-1 items-center justify-center rounded-full px-4 text-body font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent",
               active
-                ? "text-white font-semibold"
+                ? "text-on-accent font-semibold"
                 : "text-text-secondary hover:text-text-primary"
             )}
           >

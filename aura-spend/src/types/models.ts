@@ -119,7 +119,12 @@ export type ThemeMode =
   | "aurora-sage"
   | "twilight-slate"
   | "frost-light"
-  | "oled-black";
+  | "oled-black"
+  // v2 palettes (Premium UX P0-01/02) — additive; legacy ids unchanged.
+  | "porcelain"
+  | "sandstone"
+  | "evergreen"
+  | "midnight";
 export type AccentColor = "emerald" | "violet" | "cyan" | "amber";
 
 export interface AppSettings {

@@ -199,7 +199,16 @@ export type BillDefinitionInput = v.InferOutput<typeof BillDefinitionInputSchema
 
 /** Settings payload (unknown currency codes are rejected here — PRD FR-SET-03). */
 export const AppSettingsSchema = v.object({
-  theme: v.picklist(["aurora-sage", "twilight-slate", "frost-light", "oled-black"]),
+  theme: v.picklist([
+    "aurora-sage",
+    "twilight-slate",
+    "frost-light",
+    "oled-black",
+    "porcelain",
+    "sandstone",
+    "evergreen",
+    "midnight",
+  ]),
   accentColor: v.picklist(["emerald", "violet", "cyan", "amber"]),
   currencyCode: v.picklist(["USD", "EUR", "GBP", "INR"]),
   autoSnapshotEnabled: v.boolean(),

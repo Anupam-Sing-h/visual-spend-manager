@@ -224,7 +224,7 @@ export function CategoriesSection() {
                   }
                   className={`flex min-h-9 items-center justify-between gap-1.5 rounded-full border px-3 py-1.5 text-[12px] font-medium transition-all ${
                     isActive
-                      ? "border-accent bg-accent text-white shadow-sm ring-1 ring-accent"
+                      ? "border-accent bg-accent text-on-accent shadow-sm ring-1 ring-accent"
                       : "border-hairline bg-card/60 text-text-secondary hover:text-text-primary hover:border-hairline/80"
                   }`}
                 >
