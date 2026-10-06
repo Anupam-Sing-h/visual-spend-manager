@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { ChevronLeft, ChevronRight, TrendingDown, TrendingUp } from "lucide-react";
+import { ChevronLeft, ChevronRight, Lightbulb, TrendingDown, TrendingUp } from "lucide-react";
 import { motion, useReducedMotion } from "motion/react";
 import {
   useLiveBudgetForMonth,
@@ -259,12 +259,12 @@ export function TrendsSection() {
   if (weekdayAvgCents > 0 || weekendAvgCents > 0) {
     if (weekendAvgCents > weekdayAvgCents && weekdayAvgCents > 0) {
       const diffPct = Math.round(((weekendAvgCents - weekdayAvgCents) / weekdayAvgCents) * 100);
-      velocityInsight = `💡 Weekend spending averages ${diffPct}% higher than weekdays (${formatCents(weekendAvgCents, currency)} vs ${formatCents(weekdayAvgCents, currency)})`;
+      velocityInsight = `Weekend spending averages ${diffPct}% higher than weekdays (${formatCents(weekendAvgCents, currency)} vs ${formatCents(weekdayAvgCents, currency)})`;
     } else if (weekdayAvgCents > weekendAvgCents && weekendAvgCents > 0) {
       const diffPct = Math.round(((weekdayAvgCents - weekendAvgCents) / weekendAvgCents) * 100);
-      velocityInsight = `💡 Weekday spending averages ${diffPct}% higher than weekends (${formatCents(weekdayAvgCents, currency)} vs ${formatCents(weekendAvgCents, currency)})`;
+      velocityInsight = `Weekday spending averages ${diffPct}% higher than weekends (${formatCents(weekdayAvgCents, currency)} vs ${formatCents(weekendAvgCents, currency)})`;
     } else {
-      velocityInsight = `💡 Spending is evenly balanced between weekdays and weekends (${formatCents(weekdayAvgCents, currency)}/day)`;
+      velocityInsight = `Spending is evenly balanced between weekdays and weekends (${formatCents(weekdayAvgCents, currency)}/day)`;
     }
   }
 
@@ -276,6 +276,7 @@ export function TrendsSection() {
           data-testid="trends-insight-banner"
           className="flex items-center gap-2 rounded-card border border-accent/25 bg-accent/5 p-3 text-body text-text-primary"
         >
+          <Lightbulb size={16} strokeWidth={1.5} aria-hidden="true" className="shrink-0 text-accent" />
           <span className="text-[13px] font-medium leading-snug">
             {velocityInsight}
           </span>
@@ -349,7 +350,7 @@ export function TrendsSection() {
               className={cn(
                 "relative z-10 flex h-7 min-w-[62px] shrink-0 items-center justify-center rounded-full px-2.5 text-center text-[12px] font-medium whitespace-nowrap transition-colors focus-visible:outline-2 focus-visible:outline-accent",
                 paceViewMode === "bars"
-                  ? "text-white font-semibold"
+                  ? "text-on-accent font-semibold"
                   : "text-text-secondary hover:text-text-primary"
               )}
             >
@@ -375,7 +376,7 @@ export function TrendsSection() {
               className={cn(
                 "relative z-10 flex h-7 min-w-[62px] shrink-0 items-center justify-center rounded-full px-2.5 text-center text-[12px] font-medium whitespace-nowrap transition-colors focus-visible:outline-2 focus-visible:outline-accent",
                 paceViewMode === "cumulative"
-                  ? "text-white font-semibold"
+                  ? "text-on-accent font-semibold"
                   : "text-text-secondary hover:text-text-primary"
               )}
             >

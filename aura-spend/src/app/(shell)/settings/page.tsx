@@ -27,13 +27,7 @@ import { InstallPromptCard } from "@/components/pwa/InstallPromptCard";
 import { getStorageEstimate, type StorageEstimateResult } from "@/utils/storagePersistence";
 import type { SupportedCurrency } from "@/utils/money";
 import { toast } from "sonner";
-
-const THEME_LABELS: Record<string, string> = {
-  "aurora-sage": "Aurora Sage",
-  "twilight-slate": "Twilight Slate",
-  "frost-light": "Frost Light",
-  "oled-black": "OLED Black",
-};
+import { THEME_LABELS } from "@/lib/theme-config";
 
 const CURRENCY_SYMBOLS: Record<SupportedCurrency, string> = {
   USD: "$",
@@ -112,7 +106,7 @@ export default function SettingsPage() {
   };
 
   return (
-    <div className="p-container-margin max-w-lg mx-auto pb-32">
+    <div className="p-container-margin max-w-lg mx-auto pb-content-clearance">
       {/* Header */}
       <header className="mb-6 flex items-center justify-between">
         <h1 className="text-headline font-semibold text-text-primary">
@@ -145,7 +139,9 @@ export default function SettingsPage() {
                     AuraSpend Local Vault
                   </h2>
                   <p className="text-[12px] text-text-secondary">
-                    100% Client-Side · Fully Encrypted
+                    {/* P0-06: only backups are encrypted (AES-GCM); the
+                        on-device database is not — say exactly that. */}
+                    Stored only on this device · Backups encrypted (AES-256)
                   </p>
                 </div>
               </div>
