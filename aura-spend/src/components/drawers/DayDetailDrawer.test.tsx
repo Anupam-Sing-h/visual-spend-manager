@@ -151,9 +151,11 @@ describe("DayDetailDrawer (S03-T06)", () => {
     await waitFor(() =>
       expect(screen.getAllByTestId("day-detail-row")).toHaveLength(2)
     );
-    // Header pill recomputed live: 2450 remains.
+    // Header pill recomputed live: 2450 remains (split across <Money> spans).
     await waitFor(() =>
-      expect(screen.getByText("Spent $24.50")).toBeInTheDocument()
+      expect(screen.getByText("Spent").closest("span")!.textContent).toContain(
+        "$24.50"
+      )
     );
   });
 

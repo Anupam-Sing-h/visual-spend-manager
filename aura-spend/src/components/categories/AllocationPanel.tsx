@@ -3,7 +3,8 @@
 import { useMemo, useState } from "react";
 import { Minus, Plus, Split } from "lucide-react";
 import { cn } from "@/lib/cn";
-import { formatCents, type SupportedCurrency } from "@/utils/money";
+import type { SupportedCurrency } from "@/utils/money";
+import { Money } from "@/components/common/Money";
 import { allocateBudget } from "@/utils/mathAllocation";
 import type { Cents, CategoryTreeItem } from "@/types/models";
 
@@ -77,7 +78,7 @@ export function AllocationPanel({
     >
       <h4 className="flex items-center gap-2 text-label uppercase text-text-secondary">
         <Split size={14} strokeWidth={1.5} />
-        Distribute {formatCents(parentCapCents, currency)} across{" "}
+        Distribute <Money cents={parentCapCents} currency={currency} precision="auto" /> across{" "}
         {childNodes.length} sub-categories
       </h4>
 
@@ -133,7 +134,7 @@ export function AllocationPanel({
                   data-expected-cents={allocations[i]}
                   className="ml-1 w-20 text-right text-body font-medium tabular text-text-primary"
                 >
-                  {formatCents(allocations[i] ?? 0, currency)}
+                  <Money cents={allocations[i] ?? 0} currency={currency} precision="auto" />
                 </span>
               </span>
             </li>
@@ -153,7 +154,7 @@ export function AllocationPanel({
                 ✓ 100% Allocated
               </span>
               <span className="text-body font-medium text-text-primary">
-                {formatCents(parentCapCents, currency)} matched
+                <Money cents={parentCapCents} currency={currency} precision="auto" /> matched
               </span>
             </div>
             <div>

@@ -4,8 +4,8 @@ import { cn } from "@/lib/cn";
 interface MetricCardProps {
   /** Small caps label above the value. */
   label: string;
-  /** Pre-formatted value (callers own currency/percent formatting + I16). */
-  value: string;
+  /** Value node — callers pass <Money/> or pre-formatted text (I16). */
+  value: ReactNode;
   /** Optional status/accent class for the value (KPI_STATUS_CLASS family). */
   valueClass?: string;
   /** Secondary line under the value. */

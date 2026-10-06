@@ -10,6 +10,7 @@ import {
 import { useCategoryForest } from "@/hooks/useCategoryTree";
 import { useAppStore } from "@/stores/useAppStore";
 import { formatCents, type SupportedCurrency } from "@/utils/money";
+import { Money } from "@/components/common/Money";
 import {
   computeMonthCashflow,
   rankTreeCategories,
@@ -263,7 +264,7 @@ export function CategoriesSection() {
               Back
             </button>
             <h3 className="text-title text-text-primary">
-              {drilledItem.name} {formatCents(drilledItem.totalMonthlySpentCents, currency)}
+              {drilledItem.name} <Money cents={drilledItem.totalMonthlySpentCents} currency={currency} precision="auto" />
             </h3>
           </div>
           <div className="mt-stack-gap">

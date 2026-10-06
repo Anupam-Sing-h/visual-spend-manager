@@ -10,7 +10,7 @@ import {
 } from "@/services/storage/live";
 import { categoryIcon } from "@/lib/categoryIcons";
 import { useAppStore } from "@/stores/useAppStore";
-import { formatCents } from "@/utils/money";
+import { Money } from "@/components/common/Money";
 import { GlassButton } from "@/components/common/GlassButton";
 
 /**
@@ -42,10 +42,7 @@ export function DayTimeline() {
     0
   );
 
-  const totalLabel =
-    totalCents === 0
-      ? "—"
-      : `${totalCents > 0 ? "+" : "−"}${formatCents(Math.abs(totalCents), currencyCode)}`;
+  const totalSign = totalCents > 0 ? "+" : "−";
 
   return (
     <section aria-label={`Transactions on ${activeDate}`} className="mt-section-margin">
@@ -54,7 +51,11 @@ export function DayTimeline() {
           {format(parseISO(activeDate), "EEEE, MMM d, yyyy")}
         </h3>
         <span className="text-title tabular currency-sensitive text-text-primary">
-          {totalLabel}
+          {totalCents === 0 ? (
+            "—"
+          ) : (
+            <>{totalSign}<Money cents={Math.abs(totalCents)} currency={currencyCode} precision="exact" /></>
+          )}
         </span>
       </header>
 
@@ -126,7 +127,7 @@ export function DayTimeline() {
                       }`}
                     >
                       {isExpense ? "−" : "+"}
-                      {formatCents(tx.amountCents, currencyCode)}
+                      <Money cents={tx.amountCents} currency={currencyCode} precision="exact" />
                     </span>
                   </button>
                 </li>

@@ -1,7 +1,8 @@
 "use client";
 
 import { CategoryIconBadge } from "@/components/categories/CategoryIconBadge";
-import { formatCents, type SupportedCurrency } from "@/utils/money";
+import type { SupportedCurrency } from "@/utils/money";
+import { Money } from "@/components/common/Money";
 import { formatBpAsPercent } from "@/utils/reportAggregates";
 import { cn } from "@/lib/cn";
 
@@ -75,7 +76,7 @@ export function RankedCategoryList({
                 {row.shareBp === null ? "—" : formatBpAsPercent(row.shareBp)}
               </span>
               <span className="shrink-0 text-right text-body tabular text-text-primary">
-                {formatCents(row.cents, currency)}
+                <Money cents={row.cents} currency={currency} precision="auto" />
               </span>
             </button>
             <div

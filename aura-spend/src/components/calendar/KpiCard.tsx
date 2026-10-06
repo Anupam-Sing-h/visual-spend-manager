@@ -7,7 +7,7 @@ import {
   useLiveDailySpend,
   useLiveSettings,
 } from "@/services/storage/live";
-import { formatCents } from "@/utils/money";
+import { Money } from "@/components/common/Money";
 import {
   daysElapsedFor,
   daysInYearMonth,
@@ -116,7 +116,12 @@ export function KpiCard({ yearMonth, todayIso }: KpiCardProps) {
   const leftCents =
     capCents !== null && spentCents !== null ? capCents - spentCents : null;
   const isOver = leftCents !== null && leftCents < 0;
-  const overLabel = isOver ? `${formatCents(-leftCents, currency)} over` : null;
+  // P1-02: shared <Money> (auto precision in summaries); sr-only exact text
+  // keeps getByText-style assertions working via `.sr-only` selectors.
+  const overMoney =
+    isOver && leftCents !== null ? (
+      <Money cents={-leftCents} currency={currency} precision="auto" />
+    ) : null;
 
   if (isCollapsed) {
     return (
@@ -131,11 +136,11 @@ export function KpiCard({ yearMonth, todayIso }: KpiCardProps) {
             className={cn("font-bold tabular currency-sensitive", KPI_STATUS_CLASS[spentStatus])}
             data-status={spentCents === null ? undefined : spentStatus}
           >
-            {spentCents === null ? "—" : formatCents(spentCents, currency)}
+            {spentCents === null ? "—" : <Money cents={spentCents} currency={currency} precision="auto" />}
           </span>
           {capCents !== null && (
             <span className="text-label text-text-secondary">
-              / {formatCents(capCents, currency)}
+              / <Money cents={capCents} currency={currency} precision="auto" />
             </span>
           )}
           {usedPercent !== null && leftCents !== null && (
@@ -146,7 +151,11 @@ export function KpiCard({ yearMonth, todayIso }: KpiCardProps) {
                 isOver ? "bg-[var(--tint-coral-bg)] text-coral" : "bg-hairline text-text-secondary"
               )}
             >
-              {overLabel ?? `${formatCents(leftCents, currency)} left`}
+              {overMoney !== null ? (
+                <>{overMoney} over</>
+              ) : (
+                <><Money cents={leftCents!} currency={currency} precision="auto" /> left</>
+              )}
             </span>
           )}
         </div>
@@ -175,7 +184,7 @@ export function KpiCard({ yearMonth, todayIso }: KpiCardProps) {
           className={cn("text-currency tabular currency-sensitive", KPI_STATUS_CLASS[spentStatus])}
           data-status={spentCents === null ? undefined : spentStatus}
         >
-          {spentCents === null ? "—" : formatCents(spentCents, currency)}
+          {spentCents === null ? "—" : <Money cents={spentCents} currency={currency} precision="auto" />}
         </span>
       </div>
 
@@ -213,7 +222,7 @@ export function KpiCard({ yearMonth, todayIso }: KpiCardProps) {
               KPI_STATUS_CLASS[spentStatus]
             )}
           >
-            {leftCents === null ? "—" : formatCents(Math.abs(leftCents), currency)}
+            {leftCents === null ? "—" : <Money cents={Math.abs(leftCents)} currency={currency} precision="auto" />}
           </dd>
         </div>
         <div className="text-right">
@@ -229,7 +238,7 @@ export function KpiCard({ yearMonth, todayIso }: KpiCardProps) {
           >
             {projectedCents === null
               ? "—"
-              : formatCents(projectedCents, currency)}
+              : <Money cents={projectedCents} currency={currency} precision="auto" />}
           </dd>
         </div>
       </dl>
@@ -250,7 +259,11 @@ export function KpiCard({ yearMonth, todayIso }: KpiCardProps) {
               isOver ? "text-coral" : "text-text-primary"
             )}
           >
-            {overLabel ?? `${formatCents(dailyAllowanceCents, currency)}/day`}
+            {overMoney !== null ? (
+              <>{overMoney} over</>
+            ) : (
+              dailyAllowanceCents !== null && <><Money cents={dailyAllowanceCents} currency={currency} precision="auto" />/day</>
+            )}
           </span>
         </div>
       )}
@@ -263,7 +276,7 @@ export function KpiCard({ yearMonth, todayIso }: KpiCardProps) {
           {usedPercent === null
             ? "No monthly budget set"
             : isOver
-              ? `${overLabel} budget`
+              ? <>{overMoney} over budget</>
               : `${usedPercent}% of budget used`}
         </p>
         <button

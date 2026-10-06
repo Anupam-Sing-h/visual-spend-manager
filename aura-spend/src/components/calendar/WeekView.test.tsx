@@ -258,11 +258,11 @@ describe("DayTimeline (S03-T05)", () => {
     });
 
     render(<DayTimeline />);
-    await waitFor(() =>
-      expect(
-        screen.getByText(`−${formatCents(14900, "USD")}`)
-      ).toBeInTheDocument()
+    // Sign renders outside <Money>; assert on the header's full text.
+    const exact = await waitFor(() =>
+      screen.getByText(formatCents(14900, "USD"), { selector: ".sr-only" })
     );
+    expect(exact.closest("header")!.textContent).toMatch(/−.*149\.00/);
   });
 
   it("income rows are visually distinguished and offset the header total", async () => {
@@ -289,7 +289,10 @@ describe("DayTimeline (S03-T05)", () => {
     );
     expect(incomeRow).toBeDefined();
     // Net header: income 120000 − expense 5000 = +115000 → net inflow.
-    expect(screen.getByText(`+${formatCents(115000, "USD")}`)).toBeInTheDocument();
+    const netExact = screen.getByText(formatCents(115000, "USD"), {
+      selector: ".sr-only",
+    });
+    expect(netExact.closest("header")!.textContent).toMatch(/\+.*1,150\.00/);
   });
 
   it("empty day shows the calm placeholder with its own CTA (FR-WEEK-03)", async () => {

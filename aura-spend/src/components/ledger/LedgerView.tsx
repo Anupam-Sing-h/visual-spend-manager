@@ -16,7 +16,8 @@ import {
   type LedgerFilters,
 } from "@/utils/ledgerQuery";
 import { openPrintReport } from "@/services/export/printReport";
-import { formatCents, type SupportedCurrency } from "@/utils/money";
+import { type SupportedCurrency } from "@/utils/money";
+import { Money } from "@/components/common/Money";
 import { cn } from "@/lib/cn";
 import { currentIsoDate } from "@/hooks/useCalendarMatrix";
 import {
@@ -365,7 +366,16 @@ export function LedgerView() {
       <div className="flex items-center justify-between gap-2">
         <p className="text-body tabular currency-sensitive text-text-secondary" data-testid="ledger-summary">
           {filtered.length} {filtered.length === 1 ? "record" : "records"}
-          {filtered.length > 0 ? ` · ${formatCents(filtered.reduce((s, tx) => s + tx.amountCents, 0), currency)}` : ""}
+          {filtered.length > 0 ? (
+            <span>
+              {" · "}
+              <Money
+                cents={filtered.reduce((s, tx) => s + tx.amountCents, 0)}
+                currency={currency}
+                precision="exact"
+              />
+            </span>
+          ) : null}
         </p>
         <button
           type="button"
@@ -413,7 +423,7 @@ export function LedgerView() {
                   {formatDayHeader(group.isoDate, todayIso)}
                 </span>
                 <span className="text-body tabular currency-sensitive text-text-primary" data-testid="ledger-day-total">
-                  {formatCents(group.totalCents, currency)}
+                  <Money cents={group.totalCents} currency={currency} precision="exact" />
                 </span>
               </div>
               <ul>
@@ -452,8 +462,8 @@ export function LedgerView() {
                           )}
                           data-testid="ledger-row-amount"
                         >
-                          {tx.type === "expense" ? "-" : tx.type === "income" ? "+" : ""}
-                          {formatCents(tx.amountCents, currency)}
+                          {tx.type === "expense" ? "−" : tx.type === "income" ? "+" : ""}
+                          <Money cents={tx.amountCents} currency={currency} precision="exact" />
                         </span>
                       </button>
                     </li>

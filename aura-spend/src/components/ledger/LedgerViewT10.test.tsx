@@ -81,7 +81,9 @@ describe("Ledger grouping, sticky headers & windowing (S05-T10)", () => {
     const incomeAmount = incomeRow.querySelector('[data-testid="ledger-row-amount"]')!;
     expect(incomeAmount.textContent).toContain("+");
     const expenseAmount = expenseRow.querySelector('[data-testid="ledger-row-amount"]')!;
-    expect(expenseAmount.textContent).toContain("-");
+    // P1-02 §6: true minus (U+2212) everywhere — no hyphen-minus in the UI.
+    expect(expenseAmount.textContent).toContain("−");
+    expect(expenseAmount.textContent).not.toContain("-");
   });
 
   it("row tap opens the edit sheet (S03-T11 wiring)", async () => {

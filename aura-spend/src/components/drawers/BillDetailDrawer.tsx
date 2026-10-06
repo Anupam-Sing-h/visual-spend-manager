@@ -15,7 +15,7 @@ import { useRepository } from "@/components/providers/StorageProvider";
 import { categoryIcon } from "@/lib/categoryIcons";
 import { useAppStore } from "@/stores/useAppStore";
 import { useHapticFeedback } from "@/hooks/useHapticFeedback";
-import { formatCents } from "@/utils/money";
+import { Money } from "@/components/common/Money";
 import { diffDays } from "@/utils/billProjection";
 
 function currentIsoDate(): string {
@@ -145,7 +145,7 @@ export function BillDetailDrawer({ todayIso }: BillDetailDrawerProps = {}) {
             </p>
 
             <p className="mt-stack-gap text-[40px] font-bold leading-none tracking-tight text-text-primary tabular">
-              {formatCents(bill.amountCents, currency)}
+              <Money cents={bill.amountCents} currency={currency} precision="exact" />
             </p>
             <p className="mt-1 text-body text-text-secondary" suppressHydrationWarning>
               Due {format(parseISO(bill.nextDueDate), "EEEE, MMM d, yyyy")}

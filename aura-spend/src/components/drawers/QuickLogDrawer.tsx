@@ -21,6 +21,7 @@ import { useRepository } from "@/components/providers/StorageProvider";
 import { useAppStore } from "@/stores/useAppStore";
 import { useHapticFeedback } from "@/hooks/useHapticFeedback";
 import { formatCents, parseAmountToCents, type SupportedCurrency } from "@/utils/money";
+import { Money } from "@/components/common/Money";
 import { cn } from "@/lib/cn";
 import { toast } from "sonner";
 import { announceSavedWithUndo, savedToastMessage } from "@/lib/saveWithUndo";
@@ -301,10 +302,7 @@ export function QuickLogDrawer() {
         {/* Explicit Save Button when details are open or a category is chosen */}
         {(detailsOpen || selectedCategoryId !== null) && (() => {
           const displayCents = parseAmountToCents(display);
-          const formattedSaveAmount =
-            displayCents !== null && displayCents > 0
-              ? formatCents(displayCents, (settings?.currencyCode ?? "USD") as SupportedCurrency)
-              : null;
+          const saveCurrency = (settings?.currencyCode ?? "USD") as SupportedCurrency;
           return (
             <div className="w-full">
               <button
@@ -325,7 +323,10 @@ export function QuickLogDrawer() {
                 }
                 className="flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-accent px-4 text-body font-semibold text-on-accent shadow-md transition-all active:scale-(--press-scale) disabled:opacity-40"
               >
-                Save Expense {formattedSaveAmount ? `(${formattedSaveAmount})` : ""}
+                Save Expense{" "}
+                {displayCents !== null && displayCents > 0 ? (
+                  <>(<Money cents={displayCents} currency={saveCurrency} precision="exact" />)</>
+                ) : null}
               </button>
             </div>
           );

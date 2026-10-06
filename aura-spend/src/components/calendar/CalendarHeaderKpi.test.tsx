@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act } from "react";
@@ -172,15 +172,20 @@ describe("KpiCard (S03-T04)", () => {
     await renderExpandedKpi();
 
     await waitFor(() =>
-      expect(screen.getByText(formatCents(14250, "USD"))).toBeInTheDocument()
+      expect(
+        screen.getByText(formatCents(14250, "USD"), { selector: ".sr-only" })
+      ).toBeInTheDocument()
     );
-    expect(screen.getByText(formatCents(40000 - 14250, "USD"))).toBeInTheDocument();
+    expect(
+      screen.getByText(formatCents(40000 - 14250, "USD"), { selector: ".sr-only" })
+    ).toBeInTheDocument();
 
     // Projection: round(14250 × 31 / 14) = 31554
-    expect(screen.getByText(formatCents(31554, "USD"))).toHaveAttribute(
-      "data-projected-status",
-      "warn"
-    );
+    expect(
+      screen
+        .getByText(formatCents(31554, "USD"), { selector: ".sr-only" })
+        .closest("[data-projected-status]")
+    ).toHaveAttribute("data-projected-status", "warn");
   });
 
   it("amber accent at exactly ≥75% projected usage", async () => {
@@ -191,12 +196,17 @@ describe("KpiCard (S03-T04)", () => {
     await renderExpandedKpi();
 
     const projected = await waitFor(() =>
-      screen.getByText(formatCents(Math.round((13600 * 31) / 14), "USD"))
+      screen.getByText(formatCents(Math.round((13600 * 31) / 14), "USD"), {
+        selector: ".sr-only",
+      })
     );
-    expect(projected).toHaveAttribute("data-projected-status", "warn");
+    expect(projected.closest("[data-projected-status]")).toHaveAttribute(
+      "data-projected-status",
+      "warn"
+    );
 
-    const spentEl = screen.getByText(formatCents(13600, "USD"));
-    expect(spentEl).toHaveAttribute("data-status", "ok");
+    const spentEl = screen.getByText(formatCents(13600, "USD"), { selector: ".sr-only" });
+    expect(spentEl.closest("[data-status]")).toHaveAttribute("data-status", "ok");
   });
 
   it("coral accent at ≥100% usage and bar caps at 100%", async () => {
@@ -204,15 +214,20 @@ describe("KpiCard (S03-T04)", () => {
     await seedSpent(45000); // over the cap already
     await renderExpandedKpi();
 
-    const spentEl = await waitFor(() => screen.getByText(formatCents(45000, "USD")));
-    expect(spentEl).toHaveAttribute("data-status", "over");
+    const spentEl = await waitFor(() =>
+      screen.getByText(formatCents(45000, "USD"), { selector: ".sr-only" })
+    );
+    expect(spentEl.closest("[data-status]")).toHaveAttribute("data-status", "over");
 
     const bar = screen.getByTestId("kpi-progress");
     expect(bar.style.width).toBe("100%");
     // Remaining goes negative and renders honestly
     // P0-05: overage reads as a positive "Over by" figure, not "-$50.00".
     expect(screen.getByText("Over by")).toBeInTheDocument();
-    expect(screen.getByText(formatCents(5000, "USD"))).toBeInTheDocument();
+    const overBy = screen.getByText("Over by").closest("div") as HTMLElement;
+    expect(
+      within(overBy).getByText(formatCents(5000, "USD"), { selector: ".sr-only" })
+    ).toBeInTheDocument();
   });
 
   it("no budget configured → Remaining stays calm; projection still works", async () => {
@@ -220,13 +235,19 @@ describe("KpiCard (S03-T04)", () => {
     await renderExpandedKpi();
 
     await waitFor(() =>
-      expect(screen.getByText(formatCents(5000, "USD"))).toBeInTheDocument()
+      expect(
+        screen.getByText(formatCents(5000, "USD"), { selector: ".sr-only" })
+      ).toBeInTheDocument()
     );
     // Only Remaining collapses to an em-dash (no cap to subtract from).
     expect(screen.getAllByText("—")).toHaveLength(1);
     // Projection is budget-independent: round(5000×31/14) still renders.
     expect(
-      screen.getByText(formatCents(Math.round((5000 * 31) / 14), "USD"))
+      screen
+        .getByText(formatCents(Math.round((5000 * 31) / 14), "USD"), {
+          selector: ".sr-only",
+        })
+        .closest("[data-projected-status]")
     ).toHaveAttribute("data-projected-status", "ok");
     expect(screen.getByText("No monthly budget set")).toBeInTheDocument();
     expect(screen.queryByTestId("kpi-progress")).not.toBeInTheDocument();
@@ -237,10 +258,16 @@ describe("KpiCard (S03-T04)", () => {
     await repo.setMonthlyBudget({ monthYear: "2026-09", totalBudgetCapCents: 50000 });
     await renderExpandedKpi("2026-09");
 
-    const projected = await waitFor(() =>
-      screen.getByText("$0.00", { selector: "[data-projected-status]" })
+    const projected = await waitFor(() => {
+      const dd = screen
+        .getByTestId("kpi-card")
+        .querySelector("[data-projected-status]") as HTMLElement;
+      return within(dd).getByText("$0.00");
+    });
+    expect(projected.closest("[data-projected-status]")).toHaveAttribute(
+      "data-projected-status",
+      "ok"
     );
-    expect(projected).toHaveAttribute("data-projected-status", "ok");
   });
 
   it("store writes propagate live into the figures", async () => {
@@ -249,7 +276,9 @@ describe("KpiCard (S03-T04)", () => {
 
     await waitFor(() =>
       expect(
-        screen.getByText("$0.00", { selector: "[data-status]" })
+        within(
+          screen.getByTestId("kpi-card").querySelector("[data-status]") as HTMLElement
+        ).getByText("$0.00")
       ).toBeInTheDocument()
     );
 
@@ -257,7 +286,9 @@ describe("KpiCard (S03-T04)", () => {
       await seedSpent(1000);
     });
     await waitFor(() =>
-      expect(screen.getByText(formatCents(1000, "USD"))).toBeInTheDocument()
+      expect(
+        screen.getByText(formatCents(1000, "USD"), { selector: ".sr-only" })
+      ).toBeInTheDocument()
     );
   });
 
@@ -269,7 +300,9 @@ describe("KpiCard (S03-T04)", () => {
 
     // Fresh-install default: slim banner — total visible, details hidden.
     await waitFor(() =>
-      expect(screen.getByText(formatCents(14250, "USD"))).toBeInTheDocument()
+      expect(
+        screen.getByText(formatCents(14250, "USD"), { selector: ".sr-only" })
+      ).toBeInTheDocument()
     );
     expect(screen.queryByText("Remaining")).not.toBeInTheDocument();
     expect(screen.getByText("Spent:")).toBeInTheDocument();
@@ -289,7 +322,9 @@ describe("KpiCard (S03-T04)", () => {
     await seedSpent(5000);
     render(<KpiCard yearMonth={MONTH} todayIso={TODAY} />);
     await waitFor(() =>
-      expect(screen.getByText(formatCents(5000, "USD"))).toBeInTheDocument()
+      expect(
+        screen.getByText(formatCents(5000, "USD"), { selector: ".sr-only" })
+      ).toBeInTheDocument()
     );
 
     await user.click(screen.getByTestId("kpi-collapse-toggle"));
@@ -380,7 +415,8 @@ describe("Over-budget language (P0-05)", () => {
     expect(allowance).toHaveTextContent("Over budget (18d left)");
     expect(allowance).toHaveTextContent(over);
     expect(allowance.textContent).not.toMatch(/\/day/);
-    expect(screen.getByText(`${over} budget`)).toBeInTheDocument();
+    // Caption splits the amount across spans — assert on text content.
+    expect(screen.getByTestId("kpi-card").textContent).toContain(`${over} budget`);
     expect(screen.queryByText(/100% of budget/)).toBeNull();
   });
 });

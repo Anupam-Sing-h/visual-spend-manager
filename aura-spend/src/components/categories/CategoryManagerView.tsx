@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { ChevronLeft, ChevronRight, Pencil, Plus, Search, Tags, X } from "lucide-react";
 import { cn } from "@/lib/cn";
 import { useCategoryForest } from "@/hooks/useCategoryTree";
@@ -8,7 +8,8 @@ import { useLiveSettings } from "@/services/storage/live";
 import { useRepository } from "@/components/providers/StorageProvider";
 import type { CategoryTreeItem, UUID } from "@/types/models";
 import { budgetProgress, type BudgetBand } from "@/utils/budgetProgress";
-import { formatCents, type SupportedCurrency } from "@/utils/money";
+import type { SupportedCurrency } from "@/utils/money";
+import { Money } from "@/components/common/Money";
 import {
   CategoryEditDrawer,
   type CategoryEditorTarget,
@@ -117,7 +118,10 @@ export function CategoryManagerView() {
   const forest = useCategoryForest(monthKey);
   const settings = useLiveSettings();
   const currency: SupportedCurrency = settings?.currencyCode ?? "USD";
-  const money = (cents: number) => formatCents(cents, currency);
+  // P1-02: summary amounts render through the shared <Money> (auto precision).
+  const money = (cents: number) => (
+    <Money cents={cents} currency={currency} precision="auto" />
+  );
 
   const query = searchQuery.trim().toLowerCase();
   const searching = query.length > 0;
@@ -498,7 +502,7 @@ interface ListSegmentProps {
   query: string;
   expandedIds: ReadonlySet<string>;
   onToggle: (id: string) => void;
-  money: (cents: number) => string;
+  money: (cents: number) => ReactNode;
   onEditNode: (id: UUID) => void;
   onAddCategory: () => void;
 }
@@ -605,7 +609,7 @@ interface ParentCardProps {
   forceExpanded: boolean;
   expandedIds: ReadonlySet<string>;
   onToggle: (id: string) => void;
-  money: (cents: number) => string;
+  money: (cents: number) => ReactNode;
   onEditNode: (id: UUID) => void;
 }
 
@@ -627,7 +631,7 @@ function ParentCard({
   const caption =
     progress.band !== null && progress.percent !== null
       ? node.totalBudgetCapCents > 0 && overCents > 0
-        ? `${money(overCents)} over`
+        ? <>{money(overCents)} over</>
         : `${progress.percent}% of budget`
       : "No budget set";
 
@@ -713,7 +717,7 @@ function SubRow({
   onEditNode,
 }: {
   node: CategoryTreeItem;
-  money: (cents: number) => string;
+  money: (cents: number) => ReactNode;
   onEditNode: (id: UUID) => void;
 }) {
   const own = budgetProgress(

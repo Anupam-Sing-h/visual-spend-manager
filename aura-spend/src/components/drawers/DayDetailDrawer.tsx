@@ -13,7 +13,7 @@ import {
 } from "@/services/storage/live";
 import { categoryIcon } from "@/lib/categoryIcons";
 import { useAppStore } from "@/stores/useAppStore";
-import { formatCents } from "@/utils/money";
+import { Money } from "@/components/common/Money";
 import { groupTransactionsByCategory } from "@/utils/transactionGroups";
 
 /**
@@ -63,7 +63,7 @@ export function DayDetailDrawer() {
         </h2>
         <div className="mt-1 flex items-center gap-2">
           <span className="rounded-full border border-hairline bg-card px-3 py-1 text-body tabular text-text-primary">
-            Spent {formatCents(breakdown.expenseTotalCents, currencyCode)}
+            Spent <Money cents={breakdown.expenseTotalCents} currency={currencyCode} precision="exact" />
           </span>
           <span className="text-[12px] text-text-secondary">
             {transactions?.length ?? 0} {(transactions?.length ?? 0) === 1 ? "transaction" : "transactions"}
@@ -102,7 +102,7 @@ export function DayDetailDrawer() {
                           {group.category?.name ?? "Uncategorized"}
                         </span>
                         <span className="text-[13px] tabular font-semibold text-text-primary">
-                          {formatCents(group.subtotalCents, currencyCode)}
+                          <Money cents={group.subtotalCents} currency={currencyCode} precision="exact" />
                         </span>
                       </div>
 
@@ -124,7 +124,7 @@ export function DayDetailDrawer() {
                                 ) : null}
                               </span>
                               <span className="shrink-0 text-body tabular text-text-primary">
-                                −{formatCents(tx.amountCents, currencyCode)}
+                                −<Money cents={tx.amountCents} currency={currencyCode} precision="exact" />
                               </span>
                             </button>
                           </li>
@@ -152,7 +152,7 @@ export function DayDetailDrawer() {
                           Income · {group.category?.name ?? "Uncategorized"}
                         </span>
                         <span className="text-body tabular text-mint">
-                          +{formatCents(tx.amountCents, currencyCode)}
+                          +<Money cents={tx.amountCents} currency={currencyCode} precision="exact" />
                         </span>
                       </button>
                     </li>
