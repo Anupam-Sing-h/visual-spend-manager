@@ -113,7 +113,7 @@ export function CurrencySelectSheet({
                 {isSelected ? (
                   <div
                     data-testid={`currency-check-${curr.code}`}
-                    className="w-5 h-5 rounded-full bg-accent text-white flex items-center justify-center"
+                    className="w-5 h-5 rounded-full bg-accent text-on-accent flex items-center justify-center"
                   >
                     <Check size={12} strokeWidth={3} />
                   </div>

@@ -156,7 +156,8 @@ describe("WeekStrip (S03-T05)", () => {
 
     render(<WeekStrip todayIso={TODAY} />);
     const badge = await waitFor(() => screen.getByTestId("calm-week-badge"));
-    expect(badge).toHaveTextContent("🌿 Calm Week — On Track");
+    expect(badge).toHaveTextContent("Calm Week — On Track");
+    expect(badge.textContent).not.toMatch(/\p{Emoji_Presentation}/u);
   });
 });
 

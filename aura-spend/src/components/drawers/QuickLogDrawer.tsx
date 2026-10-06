@@ -22,6 +22,8 @@ import { useAppStore } from "@/stores/useAppStore";
 import { useHapticFeedback } from "@/hooks/useHapticFeedback";
 import { formatCents, parseAmountToCents, type SupportedCurrency } from "@/utils/money";
 import { cn } from "@/lib/cn";
+import { toast } from "sonner";
+import { announceSavedWithUndo, savedToastMessage } from "@/lib/saveWithUndo";
 
 function currentIsoDate(): string {
   return format(new Date(), "yyyy-MM-dd");
@@ -68,10 +70,14 @@ export function QuickLogDrawer() {
   const settings = useLiveSettings();
   const getRepository = useRepository();
   const haptics = useHapticFeedback();
-  const activeDate = useAppStore((s) => s.activeDate);
   const closeDrawer = useAppStore((s) => s.closeDrawer);
 
-  const targetDate = prefillDate ?? activeDate ?? currentIsoDate();
+  // P0-03: the FAB / manifest shortcut open on TODAY. Only day contexts
+  // (day sheet, timeline) pass an explicit date — the last viewed day is
+  // never inherited silently. Re-evaluated per render, so midnight rolls over.
+  const todayIso = currentIsoDate();
+  const targetDate = prefillDate ?? todayIso;
+  const isToday = targetDate === todayIso;
   const symbol = useMemo(
     () => currencySymbol(settings?.currencyCode ?? "USD"),
     [settings?.currencyCode]
@@ -115,6 +121,18 @@ export function QuickLogDrawer() {
     setDetails((current) => ({ ...current, ...next }));
   }
 
+  function categoryNameFor(categoryId: string): string | undefined {
+    const chip = chips?.find((c) => c.id === categoryId);
+    if (chip) return chip.name;
+    const stack = [...(categoryTree ?? [])];
+    while (stack.length > 0) {
+      const node = stack.pop()!;
+      if (node.id === categoryId) return node.name;
+      stack.push(...node.children);
+    }
+    return undefined;
+  }
+
   async function saveWithCategory(categoryId: string): Promise<void> {
     const cents = parseAmountToCents(display);
     if (cents === null || cents <= 0) {
@@ -151,6 +169,18 @@ export function QuickLogDrawer() {
     if (receiptFile !== null) {
       await repository.attachReceipt(saved.id, receiptFile, receiptFile.type);
     }
+    // P0-03: say what landed where, with a 5 s Undo (no extra taps).
+    announceSavedWithUndo(
+      repository,
+      saved,
+      savedToastMessage(
+        formatCents(cents, (settings?.currencyCode ?? "USD") as SupportedCurrency),
+        categoryNameFor(categoryId),
+        writeDate,
+        currentIsoDate()
+      ),
+      { toast }
+    );
   }
 
   const handleCategorySelection = (categoryId: string) => {
@@ -170,9 +200,22 @@ export function QuickLogDrawer() {
       <div className="flex flex-col gap-stack-gap px-container-margin pb-4 pt-3">
         {/* Date pill + amount display */}
         <div className="flex flex-col items-center">
-          <span className="flex items-center gap-1.5 rounded-full border border-hairline bg-card px-3 py-1 text-[12px] text-text-secondary" suppressHydrationWarning>
+          <span
+            data-testid="quick-log-date"
+            data-today={isToday ? "true" : "false"}
+            className={cn(
+              "flex items-center gap-1.5 rounded-full border px-3 py-1 text-[12px]",
+              // Not-today is emphasised so a back-dated log is never a surprise.
+              isToday
+                ? "border-hairline bg-card text-text-secondary"
+                : "border-accent bg-card font-semibold text-text-primary"
+            )}
+            suppressHydrationWarning
+          >
             <CalendarDays size={13} strokeWidth={1.5} aria-hidden="true" />
+            {isToday ? "Today · " : null}
             {format(parseISO(targetDate), "EEE, MMM d")}
+            {isToday ? null : <span className="sr-only"> (not today)</span>}
           </span>
           <p
             className="mt-2 flex items-baseline gap-1 text-text-primary"
@@ -280,7 +323,7 @@ export function QuickLogDrawer() {
                   displayCents <= 0 ||
                   detailsInvalid
                 }
-                className="flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-accent px-4 text-body font-semibold text-white shadow-md transition-all active:scale-[0.98] disabled:opacity-40"
+                className="flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-accent px-4 text-body font-semibold text-on-accent shadow-md transition-all active:scale-[0.98] disabled:opacity-40"
               >
                 Save Expense {formattedSaveAmount ? `(${formattedSaveAmount})` : ""}
               </button>

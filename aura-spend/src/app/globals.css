@@ -27,6 +27,9 @@
   --color-text-primary: var(--text-primary);
   --color-text-secondary: var(--text-secondary);
   --color-accent: var(--accent-primary);
+  /* Text/icons placed ON an accent fill (P0-01). White in the four legacy
+     themes (unchanged); per-accent AA values in the v2 themes. */
+  --color-on-accent: var(--on-accent);
   /* Budget-health scale (heatmap/budget/deltas ONLY — UI_DESIGN_SPEC §3.1) */
   --color-mint: var(--tint-mint-fg);
   --color-amber: var(--tint-amber-fg);
@@ -105,6 +108,14 @@ body {
 
 :root {
   --scrim: rgba(0, 0, 0, 0.35);
+  /* Legacy default: every pre-v2 theme renders white on accent fills. */
+  --on-accent: #ffffff;
+  /* P0-09: one shared bottom inset for every scroll container — clears the
+     fixed tab bar (≈72pt chrome + margin) plus the fixed FAB (56pt at
+     88px + safe-area). Shell layout keeps its own base pb-28; route roots
+     use .pb-content-clearance below (8rem + safe-area, ≈240px total with
+     the shell). CSS-only, no JS budget impact. */
+  --content-clearance: 8rem;
 }
 
 /* ===============================================================
@@ -284,6 +295,218 @@ body {
   --accent-primary: #f59e0b;
 }
 
+/* ===============================================================
+ * v2 THEMES (Premium UX P0-01/02 · PREMIUM_UX_ROADMAP §5).
+ * Added alongside — never replacing — the four legacy palettes above,
+ * which stay byte-identical. Every v2 value is WCAG 2.x AA-verified by
+ * src/test/theme-contrast.test.ts, which parses THIS file:
+ *   text ≥ 4.5:1 on canvas + card · accent fill ≥ 3:1 on canvas ·
+ *   accent as text ≥ 4.5:1 · on-accent ≥ 4.5:1 on its fill ·
+ *   heat ramp luminance-monotonic with an inset over-budget ring.
+ * Accent values per theme family live in the accent blocks below.
+ * =============================================================== */
+
+/* THEME 5 — Porcelain (neutral daylight · readable Frost successor) */
+:root[data-theme="porcelain"] {
+  color-scheme: light;
+
+  --bg-canvas: #f2f2f7;
+  --card-solid: #ffffff;
+  --glass-surface: rgba(255, 255, 255, 0.78);
+  --glass-surface-nested: rgba(255, 255, 255, 0.85);
+  --glass-border: rgba(60, 60, 67, 0.12);
+  --glass-specular: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.6) 0%,
+    rgba(255, 255, 255, 0.1) 100%
+  );
+  --glass-blur: 20px;
+  --glass-saturation: 180%;
+  --solid-equivalent: #f7f7fa;
+  --hairline: #e5e5ea;
+  --text-primary: #1c1c1e;
+  --text-secondary: #6c6c70;
+  /* Secondary ink for labels sitting on the stronger heat bands. */
+  --text-secondary-on-heat: #48484c;
+  /* Pre-accent fallback (emerald); per-accent blocks below override. */
+  --accent-primary: #047857;
+  --on-accent: #ffffff;
+
+  --tint-mint-bg: #e7f5ec;
+  --tint-mint-fg: #1f6f3a;
+  --tint-amber-bg: #fff4d6;
+  --tint-amber-fg: #a15c07;
+  --tint-coral-bg: #fdecec;
+  --tint-coral-fg: #b42318;
+
+  --heat-band-1-bg: #e9f6ee;
+  --heat-band-2-bg: #c9ecd7;
+  --heat-band-3-bg: #f3cf7d;
+  --heat-over-bg: #f3aba3;
+  --heat-over-ring: #b42318;
+}
+
+/* THEME 6 — Sandstone (warm paper daylight) */
+:root[data-theme="sandstone"] {
+  color-scheme: light;
+
+  --bg-canvas: #f5f1ea;
+  --card-solid: #fffdf8;
+  --glass-surface: rgba(255, 253, 248, 0.8);
+  --glass-surface-nested: rgba(255, 253, 248, 0.88);
+  --glass-border: rgba(80, 64, 44, 0.12);
+  --glass-specular: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.6) 0%,
+    rgba(255, 255, 255, 0.1) 100%
+  );
+  --glass-blur: 20px;
+  --glass-saturation: 160%;
+  --solid-equivalent: #faf6ef;
+  --hairline: #e8e1d6;
+  --text-primary: #211c16;
+  --text-secondary: #6b6158;
+  --text-secondary-on-heat: #4d463f;
+  --accent-primary: #047857;
+  --on-accent: #ffffff;
+
+  --tint-mint-bg: #e7f5ec;
+  --tint-mint-fg: #1f6f3a;
+  --tint-amber-bg: #fff4d6;
+  --tint-amber-fg: #a15c07;
+  --tint-coral-bg: #fdecec;
+  --tint-coral-fg: #b42318;
+
+  --heat-band-1-bg: #eef4e6;
+  --heat-band-2-bg: #d3e8c6;
+  --heat-band-3-bg: #f1cf80;
+  --heat-over-bg: #f0aa9c;
+  --heat-over-ring: #b42318;
+}
+
+/* THEME 7 — Evergreen (deep forest night · neutral sage ink) */
+:root[data-theme="evergreen"] {
+  color-scheme: dark;
+
+  --bg-canvas: #0f1412;
+  --card-solid: #1a2420;
+  --glass-surface: rgba(28, 38, 34, 0.65);
+  --glass-surface-nested: rgba(40, 54, 48, 0.75);
+  --glass-border: rgba(163, 181, 171, 0.16);
+  --glass-specular: linear-gradient(
+    135deg,
+    rgba(255, 255, 255, 0.35) 0%,
+    rgba(163, 181, 171, 0.08) 40%,
+    transparent 100%
+  );
+  --glass-blur: 20px;
+  --glass-saturation: 160%;
+  --solid-equivalent: #202b27;
+  --hairline: rgba(255, 255, 255, 0.08);
+  --text-primary: #eef5f1;
+  --text-secondary: #a3b5ab;
+  --text-secondary-on-heat: #cddbd3;
+  --accent-primary: #10b981;
+  --on-accent: #022c22;
+
+  --tint-mint-bg: rgba(46, 125, 50, 0.22);
+  --tint-mint-fg: #81c995;
+  --tint-amber-bg: rgba(245, 158, 11, 0.18);
+  --tint-amber-fg: #fdd663;
+  --tint-coral-bg: rgba(211, 47, 47, 0.24);
+  --tint-coral-fg: #ff8a80;
+
+  --heat-band-1-bg: #1f3229;
+  --heat-band-2-bg: #24493a;
+  --heat-band-3-bg: #5a4a1c;
+  --heat-over-bg: #9a3a33;
+  --heat-over-ring: #ff8a80;
+}
+
+/* THEME 8 — Midnight (navy night · neutral slate ink) */
+:root[data-theme="midnight"] {
+  color-scheme: dark;
+
+  --bg-canvas: #0b0f19;
+  --card-solid: #131c2e;
+  --glass-surface: rgba(23, 32, 51, 0.65);
+  --glass-surface-nested: rgba(33, 44, 68, 0.75);
+  --glass-border: rgba(160, 174, 196, 0.16);
+  --glass-specular: linear-gradient(
+    135deg,
+    rgba(255, 255, 255, 0.35) 0%,
+    rgba(160, 174, 196, 0.08) 45%,
+    transparent 100%
+  );
+  --glass-blur: 20px;
+  --glass-saturation: 180%;
+  --solid-equivalent: #182238;
+  --hairline: rgba(255, 255, 255, 0.09);
+  --text-primary: #eef2ff;
+  --text-secondary: #a0aec4;
+  --text-secondary-on-heat: #c8d2e3;
+  --accent-primary: #10b981;
+  --on-accent: #022c22;
+
+  --tint-mint-bg: rgba(46, 125, 50, 0.22);
+  --tint-mint-fg: #81c995;
+  --tint-amber-bg: rgba(245, 158, 11, 0.18);
+  --tint-amber-fg: #fdd663;
+  --tint-coral-bg: rgba(211, 47, 47, 0.24);
+  --tint-coral-fg: #ff8a80;
+
+  --heat-band-1-bg: #17283a;
+  --heat-band-2-bg: #1c3d44;
+  --heat-band-3-bg: #51451f;
+  --heat-over-bg: #8f3546;
+  --heat-over-ring: #ff8a80;
+}
+
+/* v2 accents — light family: deep fills that double as AA text ink,
+   white on-accent. (0,3,0) specificity beats the legacy accent blocks. */
+:root[data-theme="porcelain"][data-accent="emerald"],
+:root[data-theme="sandstone"][data-accent="emerald"] {
+  --accent-primary: #047857;
+  --on-accent: #ffffff;
+}
+:root[data-theme="porcelain"][data-accent="violet"],
+:root[data-theme="sandstone"][data-accent="violet"] {
+  --accent-primary: #6d28d9;
+  --on-accent: #ffffff;
+}
+:root[data-theme="porcelain"][data-accent="cyan"],
+:root[data-theme="sandstone"][data-accent="cyan"] {
+  --accent-primary: #0e7490;
+  --on-accent: #ffffff;
+}
+:root[data-theme="porcelain"][data-accent="amber"],
+:root[data-theme="sandstone"][data-accent="amber"] {
+  --accent-primary: #a4520b;
+  --on-accent: #ffffff;
+}
+
+/* v2 accents — dark family: luminous fills, deep on-accent ink. */
+:root[data-theme="evergreen"][data-accent="emerald"],
+:root[data-theme="midnight"][data-accent="emerald"] {
+  --accent-primary: #10b981;
+  --on-accent: #022c22;
+}
+:root[data-theme="evergreen"][data-accent="violet"],
+:root[data-theme="midnight"][data-accent="violet"] {
+  --accent-primary: #a78bfa;
+  --on-accent: #2e1065;
+}
+:root[data-theme="evergreen"][data-accent="cyan"],
+:root[data-theme="midnight"][data-accent="cyan"] {
+  --accent-primary: #22d3ee;
+  --on-accent: #083344;
+}
+:root[data-theme="evergreen"][data-accent="amber"],
+:root[data-theme="midnight"][data-accent="amber"] {
+  --accent-primary: #fbbf24;
+  --on-accent: #451a03;
+}
+
 /* ---------------------------------------------------------------
  * Base layer — canvas + typography defaults.
  * --------------------------------------------------------------- */
@@ -336,8 +559,29 @@ body {
   background-color: var(--heat-over-bg);
 }
 
+/* v2 themes only (legacy cells untouched): stronger bands carry a darker
+   secondary ink for day numbers, and over-budget days get an inset ring —
+   a non-colour cue for colour-blind users. Flat outline, inside the cell (I18);
+   skipped while focused so the focus outline stays unambiguous. */
+:root:is([data-theme="porcelain"], [data-theme="sandstone"], [data-theme="evergreen"], [data-theme="midnight"])
+  :is(.heat-band-2, .heat-band-3, .heat-over) {
+  --text-secondary: var(--text-secondary-on-heat);
+}
+:root:is([data-theme="porcelain"], [data-theme="sandstone"], [data-theme="evergreen"], [data-theme="midnight"])
+  .heat-over:not(:focus-visible) {
+  outline: 1.5px solid var(--heat-over-ring);
+  outline-offset: -1.5px;
+}
+
 .safe-bottom {
   padding-bottom: env(safe-area-inset-bottom);
+}
+
+/* P0-09 shared content clearance — every route scroll container uses this
+   instead of ad-hoc pb-32/pb-40/pb-44. Unlayered (like .safe-bottom) so it
+   wins over Tailwind's p-container-margin bottom. */
+.pb-content-clearance {
+  padding-bottom: calc(env(safe-area-inset-bottom, 0px) + var(--content-clearance));
 }
 
 /* Liquid Glass material primitive (control layer ONLY — I18).

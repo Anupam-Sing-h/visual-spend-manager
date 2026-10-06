@@ -104,4 +104,30 @@ describe("Wipe-All Danger Zone (S06-T07 · PRD FR-VLT-04)", () => {
     expect(nextSettings.currencyCode).toBe("INR");
     expect(nextSettings.theme).toBe("frost-light");
   });
+
+  it("haptics (P0-12): wipe-confirm warns", async () => {
+    const vibrate = vi.fn().mockReturnValue(true);
+    const original = navigator.vibrate;
+    navigator.vibrate = vibrate;
+    try {
+      render(
+        <StorageProvider>
+          <WipeAllConfirmModal
+            isOpen={true}
+            onClose={vi.fn()}
+            onSuccess={vi.fn()}
+          />
+        </StorageProvider>
+      );
+      fireEvent.change(screen.getByTestId("wipe-confirm-input"), {
+        target: { value: "DELETE" },
+      });
+      fireEvent.click(screen.getByTestId("wipe-confirm-submit"));
+      await waitFor(() => {
+        expect(vibrate).toHaveBeenCalledWith([10, 30]);
+      });
+    } finally {
+      navigator.vibrate = original;
+    }
+  });
 });

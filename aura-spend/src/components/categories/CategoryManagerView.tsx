@@ -221,7 +221,7 @@ export function CategoryManagerView() {
       onTouchCancel={() => {
         touchStartRef.current = null;
       }}
-      className="flex flex-col gap-stack-gap pb-32"
+      className="flex flex-col gap-stack-gap pb-content-clearance"
     >
       {/* Canonical PageHeader (RC6-01): Title + count chip → full-width
           stepper → view tabs. Same skeleton as Calendar + Reports; the
@@ -545,7 +545,7 @@ function ListSegment({
             type="button"
             data-testid="empty-create-category-btn"
             onClick={onAddCategory}
-            className="mt-2 flex items-center gap-1.5 rounded-xl bg-accent px-4 py-2.5 text-body font-semibold text-white shadow-md transition-all active:scale-95"
+            className="mt-2 flex items-center gap-1.5 rounded-xl bg-accent px-4 py-2.5 text-body font-semibold text-on-accent shadow-md transition-all active:scale-95"
           >
             <Plus size={16} strokeWidth={2} />
             Create Category
@@ -622,9 +622,13 @@ function ParentCard({
     node.totalMonthlySpentCents,
     node.totalBudgetCapCents
   );
+  // P0-05: over budget says by how much ("₹46,274 over"), not "678%".
+  const overCents = node.totalMonthlySpentCents - node.totalBudgetCapCents;
   const caption =
     progress.band !== null && progress.percent !== null
-      ? `${progress.percent}% of budget`
+      ? node.totalBudgetCapCents > 0 && overCents > 0
+        ? `${money(overCents)} over`
+        : `${progress.percent}% of budget`
       : "No budget set";
 
   return (

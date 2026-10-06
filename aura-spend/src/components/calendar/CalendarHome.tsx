@@ -115,7 +115,7 @@ export default function CalendarHome() {
 
   return (
     <div
-      className="flex flex-col gap-stack-gap p-container-margin pb-32"
+      className="flex flex-col gap-stack-gap p-container-margin pb-content-clearance"
       onTouchStart={onTouchStart}
       onTouchEnd={onTouchEnd}
     >
@@ -133,7 +133,9 @@ export default function CalendarHome() {
 
       {viewMode === "month" ? (
         <div className="flex flex-col gap-stack-gap transition-opacity duration-150">
-          <KpiCard yearMonth={activeMonth} todayIso={activeDate} />
+          {/* P0-04: KPIs are "as of today" — never the selected day, or the
+              projection/days-left jump whenever a past day is tapped. */}
+          <KpiCard yearMonth={activeMonth} todayIso={today} />
           <CalendarGrid yearMonth={activeMonth} todayIso={undefined} />
         </div>
       ) : (

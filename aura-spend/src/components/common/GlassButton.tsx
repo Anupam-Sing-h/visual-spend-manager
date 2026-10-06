@@ -13,7 +13,7 @@ interface GlassButtonProps extends HTMLMotionProps<"button"> {
 const VARIANT_CLASS: Record<Variant, string> = {
   glass:
     "border border-glass-border bg-glass text-accent specular-top relative",
-  solid: "bg-accent text-white",
+  solid: "bg-accent text-on-accent",
 };
 
 /**

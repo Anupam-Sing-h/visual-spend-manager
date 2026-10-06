@@ -17,7 +17,9 @@ describe("PWA Manifest & Installability (S07-T02)", () => {
     expect(m.short_name).toBe("AuraSpend");
     expect(m.display).toBe("standalone");
     expect(m.orientation).toBe("portrait");
-    expect(m.background_color).toBe("#0F1412");
+    // P0-10: launch splash matches the default light canvas (was #0F1412,
+    // which flashed dark before a light first paint).
+    expect(m.background_color).toBe("#F2F2F7");
     expect(m.theme_color).toBe("#007AFF");
     expect(m.start_url).toBe("/");
 

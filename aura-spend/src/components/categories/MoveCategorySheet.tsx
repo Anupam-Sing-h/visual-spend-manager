@@ -168,7 +168,7 @@ export function MoveCategorySheet({
               type="button"
               data-testid="confirm-move"
               onClick={() => void confirm()}
-              className="flex min-h-11 items-center justify-center gap-2 rounded-xl bg-accent px-4 py-2 text-body font-semibold text-white"
+              className="flex min-h-11 items-center justify-center gap-2 rounded-xl bg-accent px-4 py-2 text-body font-semibold text-on-accent"
             >
               <CornerUpRight size={16} strokeWidth={1.5} />
               {isReorder

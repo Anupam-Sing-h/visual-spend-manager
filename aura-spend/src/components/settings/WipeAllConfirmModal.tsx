@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { AlertTriangle, Trash2, X } from "lucide-react";
 import { GlassButton } from "@/components/common/GlassButton";
+import { useHapticFeedback } from "@/hooks/useHapticFeedback";
 import { useRepository } from "@/components/providers/StorageProvider";
 
 interface WipeAllConfirmModalProps {
@@ -20,6 +21,8 @@ export function WipeAllConfirmModal({
   const [confirmInput, setConfirmInput] = useState("");
   const [isProcessing, setIsProcessing] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  // P0-12: vault-wipe confirm warns (Tier 1 no-op off-Android).
+  const haptics = useHapticFeedback();
 
   if (!isOpen) return null;
 
@@ -29,6 +32,7 @@ export function WipeAllConfirmModal({
     e.preventDefault();
     if (!isExactDelete || isProcessing) return;
 
+    haptics.error();
     setIsProcessing(true);
     setErrorMessage(null);
 

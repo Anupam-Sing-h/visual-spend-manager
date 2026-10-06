@@ -15,6 +15,7 @@ import {
   useLiveTransactionById,
 } from "@/services/storage/live";
 import { deleteWithUndo } from "@/lib/deleteWithUndo";
+import { useHapticFeedback } from "@/hooks/useHapticFeedback";
 import { toast } from "sonner";
 import { parseAmountToCents } from "@/utils/money";
 import { useAppStore } from "@/stores/useAppStore";
@@ -45,6 +46,8 @@ export function TransactionEditSheet() {
   const transaction = useLiveTransactionById(transactionId);
   const getRepository = useRepository();
   const closeDrawer = useAppStore((s) => s.closeDrawer);
+  // P0-12: two-tap destructive confirm warns (Tier 1 no-op off-Android).
+  const haptics = useHapticFeedback();
 
   const [display, setDisplay] = useState("0");
   const [details, setDetails] = useState<DetailsState>({
@@ -116,6 +119,7 @@ export function TransactionEditSheet() {
 
   async function handleDelete(): Promise<void> {
     if (transactionId === null || transaction === null || transaction === undefined) return;
+    haptics.error();
     closeDrawer();
     const repository = await getRepository();
     deleteWithUndo(repository, transaction, { toast });

@@ -354,7 +354,7 @@ export function LedgerView() {
             type="button"
             onClick={clearAll}
             data-testid="ledger-clear-all"
-            className="min-h-8 rounded-full bg-accent px-3 text-body text-white"
+            className="min-h-8 rounded-full bg-accent px-3 text-body text-on-accent"
           >
             Clear all
           </button>
@@ -395,7 +395,7 @@ export function LedgerView() {
               type="button"
               onClick={clearAll}
               data-testid="ledger-empty-clear"
-              className="mt-stack-gap min-h-11 rounded-full bg-accent px-4 text-body text-white"
+              className="mt-stack-gap min-h-11 rounded-full bg-accent px-4 text-body text-on-accent"
             >
               Clear filters
             </button>

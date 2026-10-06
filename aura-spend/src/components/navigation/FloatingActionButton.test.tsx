@@ -66,6 +66,21 @@ describe("FloatingActionButton page-owned instances", () => {
     unmount();
   });
 
+  it("fires a light tap haptic on press (P0-12)", async () => {
+    const vibrate = vi.fn().mockReturnValue(true);
+    const original = navigator.vibrate;
+    navigator.vibrate = vibrate;
+    try {
+      mockPathname = "/";
+      const { unmount } = render(<FloatingActionButton />);
+      screen.getByRole("button", { name: "Add expense" }).click();
+      expect(vibrate).toHaveBeenCalledWith(8);
+      unmount();
+    } finally {
+      navigator.vibrate = original;
+    }
+  });
+
   it("honors visible override on non-calendar routes and onPress action", async () => {
     const onPress = vi.fn();
     mockPathname = "/settings";

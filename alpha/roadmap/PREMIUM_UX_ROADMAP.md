@@ -1,0 +1,329 @@
+# AuraSpend — Premium UX Roadmap (Proposal)
+
+**Status:** ☐ PROPOSAL, awaiting owner approval. Not a work order and not canonical: do not implement until approved. No code has been changed.
+**Baseline:** `feat/rc6-header-unification` @ `42f5a98` (2026-09-29). All gates green: 792 unit tests, 28 e2e, size-limit 4/4.
+**Scope:** UI, colour palette, lightweight motion, interaction, first run and PWA polish. The goal is an app that feels worth paying for.
+**Evidence:** 20 screenshots of the current static export (390×844 @2x in all 4 themes, plus 1280×800 desktop), a code audit (tokens, motion, interactions, states, PWA), `PRD.md`, `TECH_STACK.md` §4/§13/§18, `UI_DESIGN_SPEC.md`. Every contrast ratio quoted here was computed (WCAG 2.x formula). Screenshots are kept outside the repo in `%TEMP%\aura-ux-shots\`; `NN` below refers to `NN-*.png`.
+
+On approval, each phase becomes a `SPRINT_*`-style work order with the full ticket anatomy from `00_MASTER_ROADMAP.md` §4.1 (Deliverables, Invariants, Verification).
+
+---
+
+## 1. Summary
+
+AuraSpend already has premium foundations: 2-tap logging, a calendar heatmap, Liquid Glass chrome and privacy by design. The main thing holding it back is trust leaks rather than missing features. The accent colours are unreadable, an expense can silently land on the wrong day, the projection jumps, and a privacy label is inaccurate. On top of that, the motion layer doesn't yet answer the user's actions.
+
+| Phase | Goal | Size (rough) | JS budget impact (estimate) |
+| --- | --- | --- | --- |
+| **P0 Trust & consistency** | Nothing on screen is wrong, unreadable or inconsistent | ~3–4 dev days · 14 tickets | ≈ +1 KB calendar |
+| **P1 Signature moments** | One colour/type/motion system, plus memorable first run, logging and month view | ~7–8 dev days · 12 tickets | ≈ +4–6 KB calendar (onboarding lazy-loaded) |
+| **P2 Interaction depth** | Gestures, shortcuts, richer charts, tree and ledger | ~5 dev days · 11 tickets | ≈ +2–3 KB (ledger has only 4.9 KB left) |
+| **P3 Premium features** | What people pay for: desktop hub, recaps, year view, themes, app lock | decision-gated · 7 items | own lazy chunks |
+
+P0 comes first. Adding animation on top of broken trust signals would make the product look cheaper, not better.
+
+## 2. What already works (keep)
+
+- 2-tap Quick-Log with a large, clear amount (06); one `SheetShell` for every drawer.
+- Liquid Glass tab bar with a sliding active pill; persistent shell (no tab flicker).
+- The heatmap concept, bill dots, fitted day totals (`formatDayTotal`).
+- Live mini-UI theme cards, reduced-transparency setting, delete-with-undo, AES-GCM backups, backup-nudge banners.
+- CI-enforced budgets and tests, so polish can land without regressions.
+
+## 3. Findings
+
+| # | Finding | Evidence | Why it matters |
+| --- | --- | --- | --- |
+| F1 | Default Emerald accent fails contrast. White on `#10B981` = **2.54:1**; emerald text on white 2.54:1, on canvas 2.27:1 (AA text needs 4.5:1). Cyan 2.43:1, Amber 2.15:1 on white. | `globals.css:274-284`; Month/Week pill, "Add Expense for this Day", FAB icon, every accent link | Legibility; PRD §8.4. The contrast test hard-codes `#007AFF` for every theme (`theme-contrast.test.ts:25-49`), so CI cannot catch this. |
+| F2 | Secondary text `#8E8E93` = 3.26:1 on cards, 2.92:1 on canvas; the test only asks for 3:1. | `theme-contrast.test.ts:93-105` | Labels and captions are hard to read; PRD requires 4.5:1 for text. |
+| F3 | Quick-Log silently reuses the last opened day. The FAB passes no date, so `prefillDate ?? activeDate ?? today` picks the old day. | `QuickLogDrawer.tsx:74`; 06/07: after viewing Sep 15, ₹450 was saved to Sep 15, not today | Money logged on the wrong date, unnoticed. |
+| F4 | No confirmation or Undo after a Quick-Log save. | 07; `QuickLogDrawer.tsx` has no toast | Users can't tell a save happened when the day is off-screen. |
+| F5 | KPI follows the selected day. After viewing Sep 15 it shows "16d left" and Projected EOM ₹1,61,936 instead of "2d left" and ₹83,294. | 03 vs 07 | Headline number doubles for no visible reason. Check against FR-CAL-05. |
+| F6 | Vault card says "100% Client-Side · Fully Encrypted", but only backup snapshots are encrypted; the storage layer has no encryption. | `settings/page.tsx:148`; AES-GCM exists only in `cryptoVault.ts` | Inaccurate privacy claim in a paid privacy product. |
+| F7 | Over-budget states shout but don't inform: "100%" chip at ₹80,518 of ₹80,000, "Daily Allowance ₹0.00/day", five coral elements on one card, "678% OF BUDGET". | 02, 03, 08 | "Calm" is the brand promise (PRD §1.1). |
+| F8 | Heat bands are nearly indistinguishable: band 1 vs card 1.09:1, band 2 vs band 1 1.03:1. Green vs coral is the only over-budget cue. | heat tokens in `globals.css`; 02 | The core "velocity at a glance" pillar is hard to read, and fails for red-green colour-blind users. |
+| F9 | Without a budget the heatmap stays neutral forever, and first run never asks for one. The first screen is a blank grid of 31 em-dashes with no CTA besides the FAB. | `heatBands.ts:44-59`; 01 | New users never see the signature feature. FR-X-02 requires illustrated empty states with a CTA. |
+| F10 | Dark themes colour all secondary text saturated green (`#86EFAC`, Aurora Sage) or blue (`#93C5FD`, Twilight). | 18, 19 | Green reads as "under budget" and clashes with coral. |
+| F11 | Theme previews don't match the themes. The Aurora Sage preview is light but the theme is dark, and previews ignore the chosen accent. | 15 vs 19 | The picker misrepresents the result. |
+| F12 | Emoji in production UI (💡, 🌿). | `TrendsSection.tsx:262-267`, `WeekStrip.tsx:96` | UI_DESIGN_SPEC §4.2 forbids emoji. |
+| F13 | The FAB covers amounts at rest on Reports and Categories. On desktop the grid runs under the tab bar and FAB, with 170 px cells. | 10–12, 20 | Hidden data; desktop feels unfinished. |
+| F14 | Browser/status-bar colour is fixed `#007AFF` for every theme. Manifest `background_color` is dark `#0F1412` while the default theme is light. No iOS splash images or manifest screenshots. | `layout.tsx` viewport; `manifest.ts` | Blue bar and dark flash on a light app make it feel like a web page, not an app. |
+| F15 | Two React #418 hydration errors on first boot. | capture console | Possible first-paint flicker on the first impression; I07. |
+| F16 | Motion has no tokens: four spring configs for similar interactions (FAB 500/28, GlassButton 500/30, tab pill 500/38, segmented pills 350/28), a tween for tree nodes, a duplicated segmented pill in `TrendsSection`. Charts have no entrance motion; amounts change without transition. | code audit | Inconsistency reads as low quality. |
+| F17 | Haptics are wired only to the keypad and Quick-Log. TECH_STACK §13 also lists "bill paid" and "destructive confirm". There is no tactile channel on iOS at all. | `useHapticFeedback.ts`; TECH_STACK:711 | Spec gap, and iPhone is the primary target. |
+| F18 | Ledger rows repeat the category as title and subtitle, show ISO dates, use an ASCII hyphen as minus ("−" elsewhere), have no icon badge, and use native `<select>` and date inputs. | 13; `DayTimeline.tsx:48,128` | Breaks the row-anatomy rule (UI_DESIGN_SPEC §7 rule 4); looks generic. |
+| F19 | Quick-Log chips are uppercase and truncated ("RESTAURAN…"); Restaurants and Groceries share one icon. | 06 | The most-used control is the least legible. |
+| F20 | The Emerald accent is also the "under budget" green, so the today ring, CTAs and good-budget cells all use one colour. | 02 | Ambiguity between "interactive" and "good". |
+
+## 4. Design direction: calm, tactile, precise
+
+1. **Calm by default, loud only when it matters.** Neutral surfaces, one accent, budget colour only on budget state, one alarm per card.
+2. **Every action answers back.** Press response under 100 ms; every save visibly lands and can be undone.
+3. **Numbers are the hero.** Quiet currency symbols and decimals, tabular digits, and values that roll rather than jump.
+
+## 5. Colour system v2
+
+### 5.1 Accent roles
+
+Replace the single `--accent-primary` with four roles, defined per theme × accent:
+
+- `--accent`: fills (primary buttons, today disc, FAB).
+- `--accent-ink`: accent text and icons on surfaces.
+- `--on-accent`: text and icons on fills.
+- `--accent-soft`: selected backgrounds.
+
+| Accent | Light (Frost): fill / ink · on-fill | Dark (OLED, Twilight, Sage): fill · ink · on-fill |
+| --- | --- | --- |
+| Emerald | `#047857` · white 5.48:1 (ink on canvas 4.91:1) | `#10B981` · ink `#34D399` (≥ 8.29:1 on cards) · `#022C22` 5.97:1 |
+| Violet | `#6D28D9` · white 7.10:1 (canvas 6.37:1) | `#A78BFA` · ink same (≥ 5.86:1) · `#2E1065` 5.60:1 |
+| Cyan | `#0E7490` · white 5.36:1 (canvas 4.80:1) | `#22D3EE` · ink same (≥ 8.82:1) · `#083344` 7.41:1 |
+| Amber | fill `#B45309` · white 5.02:1; ink `#92400E` (canvas 6.35:1) | `#FBBF24` · ink same (≥ 9.55:1) · `#451A03` 8.97:1 |
+
+All fills are ≥ 4.5:1 against their canvas (non-text needs 3:1). A brighter alternative for light themes is to keep `#10B981` fills with `#022C22` text (5.97:1, a Wise-style look); see D1.
+
+### 5.2 Neutrals (tinted, readable)
+
+| Theme | Secondary text now | Proposed |
+| --- | --- | --- |
+| Frost Light | `#8E8E93` (3.26:1 card / 2.92:1 canvas) | `#6C6C70` (5.23 / 4.69) |
+| Aurora Sage | `#86EFAC` (semantic-looking green) | `#A3B5AB` sage grey (7.41 / 8.64) |
+| Twilight Slate | `#93C5FD` | `#A0AEC4` slate grey (7.58 / 8.52) |
+| OLED Black | `#8E8E93` | `#98989F` (6.54 / 7.33) |
+
+The secondary-text test threshold rises from 3:1 to 4.5:1.
+
+### 5.3 Budget semantics (light themes)
+
+| Role | Now | Proposed |
+| --- | --- | --- |
+| Over, text on pill | `#D32F2F` on `#FFEBEE` = 4.36:1 | `#B42318` on `#FDECEC` = 5.76:1 |
+| Near (amber text) | `#F57F17` on white = 2.65:1 | `#A15C07` = 5.19:1 (4.73:1 on pill `#FFF4D6`) |
+| Under (mint text) | `#2E7D32` = 5.13:1 | keep |
+
+### 5.4 Heat ramp v2 (Frost Light, on the white card)
+
+| Band | Now (step vs previous) | Proposed | Step vs previous |
+| --- | --- | --- | --- |
+| 1 (≤ 25% D) | `#F0F7F1` (1.09 vs card) | `#E9F6EE` | 1.11 |
+| 2 (≤ 50% D) | `#E8F5E9` (1.03) | `#C9ECD7` | 1.15 |
+| 3 (≤ 100% D) | `#FFF8E1` (1.06) | `#F3CF7D` | 1.17 |
+| Over | `#FFEBEE` (1.08) | `#F3ABA3` + 1.5 px inset border `#D64545` | 1.26 |
+
+- **Readability:** luminance falls monotonically, so the ramp also reads in greyscale. The inset border is a non-colour over-budget cue, flat and inside the cell (I18).
+- **Text:** day totals stay ≥ 9:1 on every band.
+- **Dark themes:** same structure, as opacity steps over the card, tuned by the same automated step test.
+- **Status:** these values are starting points, finalised in P1-03 with screenshots in all four themes.
+
+### 5.5 Data-viz palette, wide gamut, browser chrome
+
+- **Data-viz palette:** charts currently use unrelated saturated hues (Shopping's hot pink dominates the donut; velocity bars use the old system blue and orange). Proposed: 8 categorical hues at equal OKLCH lightness and chroma, so no hue dominates, with non-selected segments dimmed.
+- **Wide gamut:** author tokens in OKLCH with sRGB hex fallbacks, and add a `@media (color-gamut: p3)` boost for accent, heat and chart hues on iPhone displays. This costs no JS.
+- **Browser chrome:**
+  - Per-theme `theme-color` (the canvas colour), set in the pre-paint bootstrap and by `ThemeProvider`.
+  - Manifest `background_color` `#F2F2F7`.
+
+## 6. Typography and money display
+
+- **`<Money>` component:**
+  - Built on `Intl.NumberFormat.formatToParts` (native, no dependency).
+  - Symbol at 0.8em in the secondary colour, integer part in primary weight, decimals at 0.75em secondary.
+  - `.00` hidden in summaries (`precision="auto"`), always shown in the ledger and drawers (`"exact"`).
+  - True minus `−` (U+2212) everywhere; the aria-label always carries the exact amount.
+  - Display-only over integer cents (I01), tabular (I16).
+- **Type scale:** replace hard-coded `text-[11px]`, `[12px]` and `[48px]` with tokens. Add `text-display` (34/40 semibold) for hero money and `text-caption` (12/16). Keep the 3-sizes-per-screen rule.
+- **Font (D3):** keep SF on Apple devices. Place a self-hosted Inter subset after `-apple-system` in the stack, so only non-Apple devices download it; precache it for offline. Measure the file size before deciding.
+- **Chips and labels:** sentence case, two lines allowed, never truncated.
+
+## 7. Motion system
+
+### 7.1 Tokens (single source: CSS custom properties + `lib/motion.ts`)
+
+| Token | Value | Use |
+| --- | --- | --- |
+| `--dur-press` | 90 ms | press and release |
+| `--dur-quick` | 160 ms | fades, small moves, exits |
+| `--dur-base` | 240 ms | month slide, cell receive, sheet content |
+| `--dur-slow` | 360 ms | hero reveals, progress fills |
+| `--ease-out` | `cubic-bezier(0.2, 0, 0, 1)` | enters |
+| `--ease-in` | `cubic-bezier(0.4, 0, 1, 1)` | exits |
+| `--ease-spring` | `cubic-bezier(0.34, 1.56, 0.64, 1)` | CSS spring stand-in (release, rotate cues) |
+| `spring.press` | stiffness 500, damping 30 | `motion` whileTap |
+| `spring.pill` | stiffness 400, damping 34 | `layoutId` pills |
+
+**Rules:**
+- Animate only transform and opacity (including individual `scale`, `rotate` and `translate`).
+- Exits run at about 70% of the enter duration.
+- List stagger is at most 30 ms per item, capped at 8 items.
+- One hero animation per screen at a time.
+- Reduced motion means an opacity change of 100 ms or less, or nothing.
+- Screen readers get final values only.
+
+**Where each technique applies:**
+- CSS first: `@starting-style`, transitions, and the closing-state pattern already used for Categories search.
+- `motion` only for `layoutId` and drag.
+- View Transitions API for month and segment changes, as progressive enhancement with no bundle cost.
+
+### 7.2 Signature moments
+
+| Moment | Spec | Reduced motion |
+| --- | --- | --- |
+| Log → land | Chip tap → sheet closes → target cell scales 1→1.06→1 (240 ms spring) while its tint crossfades to the new band and the total rolls; toast with date and Undo; commit haptic | Instant update + toast |
+| Rolling numbers | KPI, report heroes and category totals interpolate integer cents over 320 ms ease-out; tabular digits so the width never jitters | Instant |
+| Month change | Grid slides ±16 px and fades in the swipe/chevron direction (160 ms out, 240 ms in); month label cross-slides | 100 ms crossfade |
+| Heatmap bloom | First paint of a month only: tints fade in on a diagonal stagger ((row + col) × 12 ms, ≤ 400 ms total) | None |
+| Today | Filled accent disc behind the day number (Apple Calendar pattern) instead of a ring that competes with tints; 240 ms scale-in | Static |
+| First log | Empty-state card fades out; the cell gets a one-time ring burst (600 ms CSS keyframe); no confetti | Static |
+| Invalid amount | 3-cycle ±4 px shake (240 ms) + error haptic | Colour change only |
+
+---
+
+## 8. Roadmap
+
+### P0 — Trust and consistency
+
+- **P0-00 · Record decisions.** Update PRD (additive amendments), TECH_STACK §23 and UI_DESIGN_SPEC §3/§7 with the answers to §10. *Verify:* docs reviewed; no code.
+- **P0-01 · Accent roles and an honest contrast test** (F1, F20).
+  - *What:* §5.1 roles and values; migrate `text-accent` and `bg-accent text-white` usages; the FAB icon uses `--on-accent`. Rewrite `theme-contrast.test.ts` to read the real tokens from `globals.css` and iterate 4 themes × 4 accents.
+  - *Verify:* the new test fails on today's values and passes after; text ≥ 4.5:1, fills ≥ 3:1 against the canvas.
+- **P0-02 · Readable neutrals and budget semantics** (F2, F10). §5.2 and §5.3 values; secondary threshold raised to 4.5:1. *Verify:* contrast test; Aurora Sage and Twilight labels become grey.
+- **P0-03 · Quick-Log date safety and a save toast with Undo** (F3, F4).
+  - *What:* the FAB, manifest shortcut and keyboard entry always open on today; only day contexts pass a date. The date pill switches to `--accent-soft` with "Not today" when the date isn't today. After a save, show a toast like "₹450 · Restaurants · Tue 15 Sep — Undo" (5 s, same tombstone-restore as FR-LOG-05). No extra taps (I15).
+  - *Verify:* unit tests for date resolution; e2e: open a past day → close → FAB shows today; save → toast → Undo removes the row; the 2-tap e2e is unchanged.
+- **P0-04 · KPI always "as of today"** (F5, D6). Days left, projection and allowance come from today for the current month (final values for past months), independent of the selected day. *Verify:* `KpiCard` tests with a past `activeDate`.
+- **P0-05 · Calm, specific over-budget language** (F7).
+  - *What:*
+    - Chip shows "₹518 over" or "₹12,400 left" instead of a rounded percentage.
+    - Allowance row reads "Over by ₹518 · 2 days left".
+    - One coral element per card (chip and bar); figures stay in the primary colour.
+    - Category cards read "₹46,274 over" instead of "678% OF BUDGET".
+  - *Verify:* under/near/over component tests.
+- **P0-06 · Accurate privacy copy** (F6). Vault card reads "Stored only on this device · Backups encrypted (AES-256)"; audit other absolute claims. *Verify:* no "Fully Encrypted" left in `src`.
+- **P0-07 · No emoji in the UI** (F12). 💡 becomes lucide `Lightbulb`, 🌿 becomes `Leaf` (1.5 px stroke, aria-hidden). *Verify:* no emoji in `src/components`; `WeekView.test.tsx` updated.
+- **P0-08 · Truthful theme previews** (F11). Preview cards render with the real tokens (`data-theme`/`data-accent` scoped to each card); align the Aurora Sage description with the dark palette. *Verify:* a test asserts each preview's canvas equals its theme token.
+- **P0-09 · Content clearance** (F13). One shared bottom inset (tab bar + FAB + safe area) on every scroll container. *Verify:* e2e scrolls each tab to the end and asserts the last row ends above the FAB.
+- **P0-10 · Browser chrome and launch colours** (F14). Per-theme `theme-color`; manifest background `#F2F2F7`. *Verify:* e2e reads `meta[name=theme-color]` after each palette switch.
+- **P0-11 · First-boot hydration errors** (F15). Find and fix the two #418 mismatches (likely locale or date output, I07). *Verify:* first-run e2e with a console listener reports zero errors.
+- **P0-12 · Haptics at the specified trigger points** (F17). Wire tier 1 to "bill paid" and "destructive confirm", plus a tap on FAB press. *Verify:* unit tests with a `vibrate` spy; no-op where unsupported (I17).
+- **P0-13 · Visual baseline capture.** Turn the screenshot script into `e2e/visual-baseline.spec.ts` (tag `@visual`): it seeds a fixed month and saves the 20-screen set in 4 themes as an artifact. It is not pixel-gated, because fonts differ by OS. It is run at the end of every phase. *Verify:* the artifact set is produced.
+
+### P1 — Signature moments
+
+- **P1-01 · Motion tokens** (F16). §7.1 as CSS variables plus `lib/motion.ts`. Consolidate the four spring configs, the tree tween and ad-hoc `active:scale-*`; `TrendsSection` reuses `SegmentedTabs`. *Verify:* no spring literals outside `lib/motion.ts`; existing motion tests green; reduced-motion e2e.
+- **P1-02 · `<Money>` rollout** (§6). Build the component and use it in the KPI, reports, categories, drawers and ledger. *Verify:* tests for INR lakh grouping, USD, EUR, negatives, `auto` vs `exact`; aria-label is exact; `money.ts` keeps 100% branch coverage (I23).
+- **P1-03 · Colour v2** (F8, §5.4–5.5). Heat ramp v2 with the inset over-budget border in all 4 themes; data-viz palette tokens in donut, bars and velocity; P3 boost.
+  - *Verify:* an automated test checks:
+    - adjacent heat steps ≥ 1.1:1, with monotonic luminance;
+    - totals ≥ 4.5:1 on every band;
+    - chart hues ≥ 3:1 against the card.
+
+    Plus a greyscale screenshot check.
+- **P1-04 · Segmented control and today disc** (F1, F20).
+  - *What:*
+    - Segmented control becomes a neutral track with a raised card thumb, keeping the existing `layoutId` spring, and `--accent-ink` labels.
+    - Today is a filled accent disc behind the number.
+    - The selected day gets a hairline ring, so `activeDate` is always visible.
+  - *Verify:* the "identical pill thickness across routes" e2e stays green; `DayCell` tests.
+- **P1-05 · Log → land and rolling numbers** (§7.2). `useRollingNumber` (rAF, integers only, 320 ms), the cell receive animation and tint crossfade. *Verify:* fake-timer tests (exact final value, integers only); e2e checks for `data-just-logged` on the target cell; no layout shift; reduced motion is instant.
+- **P1-06 · Month transitions and one swipe model** (D5). Directional grid and label transition (View Transitions API with CSS fallback). Merge the `MonthHeader` drag and the `CalendarHome` touch handler into one gesture: horizontal swipe goes to the previous or next period. *Verify:* e2e swipes in both directions in month and week views; the long-task (< 50 ms) test stays green.
+- **P1-07 · Heatmap bloom** (§7.2). *Verify:* plays once per month view and not on live data updates; ≤ 400 ms total.
+- **P1-08 · First-run onboarding** (F9, D7).
+  - *What:* three skippable steps.
+    1. Monthly budget on the existing keypad, which calibrates the heatmap.
+    2. Theme and accent with live previews.
+    3. "Log your first expense", which opens Quick-Log.
+
+    Shown with the line "Stays on this device. No account. No tracking." Lazy-loaded; `onboardingCompletedAt` goes in settings via a forward-only schema bump (I04).
+  - *Verify:* fresh-context e2e reaches a tinted cell in ≤ 30 s; the skip path works; returning users never see it; calendar initial JS is unchanged.
+- **P1-09 · Empty states** (F9, FR-X-02, D4).
+  - *What:* stroke-icon composition plus one CTA each, on these screens:
+    - Calendar: a ghost heatmap behind "Set a budget to light up your calendar".
+    - Reports: "Log 3 expenses to unlock insights".
+    - Ledger, Categories and the week-day view.
+  - *Verify:* a component test per empty state.
+- **P1-10 · Quick-Log polish** (F19).
+  - *What:*
+    - Chips in sentence case with two-line labels, and distinct icons for Restaurants and Groceries.
+    - Keypad digits in medium weight.
+    - Digits enter and exit with a 6 px move over 120 ms.
+    - An invalid amount triggers a shake plus the error haptic.
+  - *Verify:* the 2-tap e2e is unchanged; long names never truncate at 390 px.
+- **P1-11 · PWA launch polish** (F14). iOS `apple-touch-startup-image` set (static PNGs from a build script), manifest `screenshots`, and an offline pill ("Offline — everything still works") driven by `PWAProvider.isOnline`. *Verify:* Lighthouse PWA; on-device splash check; offline e2e shows the pill.
+- **P1-12 · Font (only if D3 = Inter).** Self-hosted subset via `next/font/local` (metric-matched fallback, no layout shift), precached. *Verify:* computed font is SF on iOS and Inter on Android/Windows; works offline; file size recorded in TECH_STACK §23.
+
+### P2 — Interaction depth
+
+- **P2-01 · Long-press a day for quick actions** (Log here · View day · Copy total). 350 ms with a tick haptic; `ContextMenu` / `Shift+F10` on desktop.
+- **P2-02 · Row swipe actions** in the ledger and day lists: swipe left to delete with Undo, right to edit. Pointer events, no dependency; measure the ledger budget.
+- **P2-03 · Day Detail snap points** (half and full).
+- **P2-04 · FAB and tab bar on scroll.** The FAB tucks away on scroll-down and returns on scroll-up; "+" rotates to "×" while Quick-Log is open; optional compact tab bar (iOS 26 Liquid Glass behaviour).
+- **P2-05 · Charts and progress motion.** Bars and rings fill from 0 on first view; donut sweep-in; 30 ms bar stagger; over-budget bars show the overflow instead of clamping at 100%. The gauge stays static and only its number rolls.
+- **P2-06 · Tree polish.** Folded nodes use the free width (no "Food & Dini…"), with a child count and mini budget bar; children slide out from the parent edge; collapse gets an exit via a closing state.
+- **P2-07 · Ledger redesign** (F18). Row anatomy: icon badge · note or sub-category · parent · time. Relative dates, U+2212 minus, custom filter pills and a date-range sheet instead of native inputs.
+- **P2-08 · Desktop keyboard shortcuts** (N, ←/→, T, /, 1–4) with a `?` cheat sheet.
+- **P2-09 · Budget quick-adjust.** Tapping the over-budget chip opens a sheet with the categories driving the overspend and inline cap editing.
+- **P2-10 · Tactile sound** (TECH_STACK §13 tier 3, default off). It's the only tactile channel iOS gets. Experiment: iOS 18 switch-input haptic behind feature detection, shipped only if verified on device.
+- **P2-11 · Header density (only if D8).** Make "September 2026" the page title with chevrons, saving one row above the grid.
+
+Every P2 ticket is verified by unit/e2e tests for the behaviour, reduced-motion and keyboard parity, 44 pt targets, and a size-limit check.
+
+### P3 — Premium features (decision-gated)
+
+- **P3-01 · Desktop and tablet layout** at ≥ 1024 px: side rail navigation, calendar plus a persistent day pane, and max widths (F13).
+- **P3-02 · Month recap card** (spent vs budget, calmest day, top category, heatmap thumbnail), shareable as an image rendered offline on canvas.
+- **P3-03 · Year heatmap** (365 days; tap a day to open Day Detail).
+- **P3-04 · Premium palettes.** Two or three new themes on the v2 roles, behind the same contrast gates.
+- **P3-05 · App lock** with passkey/biometrics (WebAuthn platform authenticator) on open. It's a gate, not encryption; ADR required.
+- **P3-06 · Explore with sample data.** A separate sandbox database, clearly labelled, one tap to exit.
+- **P3-07 · Pro packaging.** Decide which P3 items plus Sprint 08 cloud sync form "Pro" (D10).
+
+---
+
+## 9. Guardrails
+
+| Gate | Now | Limit | Headroom | Rule for this track |
+| --- | --- | --- | --- | --- |
+| Calendar initial JS | 164.86 KB | 180 KB | 15.1 KB | keep ≤ 175 KB; onboarding and recap lazy-loaded (I21) |
+| Reports incremental | 6.77 KB | 40 KB | 33.2 KB | chart motion lives here |
+| Ledger incremental | 50.06 KB | 55 KB | 4.9 KB | CSS first; measure every ticket |
+| Export/print | 6.45 KB | 20 KB | 13.6 KB | untouched |
+| `/categories` first load | 243 kB | not gated | — | no regression |
+
+**Invariants that apply throughout:**
+
+| Invariant | What it requires here |
+| --- | --- |
+| I01 | Animations interpolate integer cents, display only |
+| I12 | Everything above is native CSS or Web APIs; no new runtime dependency without an ADR |
+| I14 | Tab switch < 100 ms, no flicker |
+| I15 | Nothing adds a tap to logging |
+| I16 | Tabular numerals |
+| I17 | Feature-detect haptics, sound, View Transitions and WebAuthn |
+| I18 / I19 | Glass only on chrome; ≤ 2 stacked backdrop filters |
+| I20 | Fonts and splash images precached |
+| PRD §8.4 | 44 pt targets, 4.5:1 text, reduced motion and transparency |
+
+**Phase gate:** each phase ends with typecheck, lint, unit, build, size, e2e and the `@visual` capture in all four themes. Commits and branches follow `DEVOPS.md`.
+
+## 10. Decisions needed from you
+
+| # | Decision | Options (recommended first) |
+| --- | --- | --- |
+| D1 | Accent treatment in light themes | Deep fills + white text (§5.1) · bright `#10B981` fills + `#022C22` text · revert the default accent to blue (UI_DESIGN_SPEC §7 rule 7). All pass AA. |
+| D2 | Heat ramp | Stronger pastel steps + inset over-budget border (§5.4) · single-hue ramp (calmer, less information) |
+| D3 | Font | System only (zero cost) · Inter for non-Apple devices (consistent brand; size to be measured) |
+| D4 | Empty-state art | Stroke-icon compositions, which satisfy both PRD FR-X-02 ("illustrated") and UI_DESIGN_SPEC §4.2 ("no illustrations") · full illustrations (spec change) |
+| D5 | Calendar swipe | Horizontal swipe = previous/next period only; Month/Week via the control · keep today's swipe-to-switch-mode |
+| D6 | KPI reference date | Always today · keep "as of selected day" with a visible label |
+| D7 | New behaviours (onboarding, long-press, row swipe, shortcuts, sound, sample data) | Approve as additive PRD FRs · pick a subset |
+| D8 | Header | Keep the RC6 `PageHeader` · month as page title (P2-11) |
+| D9 | Desktop investment | After P2 · now (pull P3-01 into P1) |
+| D10 | Monetisation | Define Pro alongside Sprint 08 cloud sync · later. The PRD has no pricing and Phase 1 has no network, so licensing needs its own decision. |
+
+## 11. How we'll know it worked
+
+- Zero WCAG AA text-contrast failures across 4 themes × 4 accents (automated from P0).
+- A new user reaches a first logged, heat-tinted day in ≤ 30 s (e2e from P1).
+- Routine log stays under 3 s end to end (PRD §1.3) with an unchanged tap count (I15). INP ≤ 100 ms on keypad and chip taps (stricter than the 200 ms budget).
+- All four size gates pass, with the calendar route ≤ 175 KB.
+- Every animation has a documented reduced-motion variant.
+- Optional qualitative check: a 5-user test with "How would you feel if you could no longer use AuraSpend?", aiming for ≥ 40% "very disappointed".

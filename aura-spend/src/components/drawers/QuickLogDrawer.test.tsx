@@ -1,6 +1,6 @@
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act } from "react";
 import { QuickLogDrawer } from "./QuickLogDrawer";
 import { SmartLeafChips } from "./SmartLeafChips";
@@ -10,11 +10,23 @@ import { useAppStore } from "@/stores/useAppStore";
 import { computeLeafShortcuts } from "@/utils/leafShortcuts";
 import { StorageProvider } from "@/components/providers/StorageProvider";
 
+// P0-03 save toast: capture calls without rendering a Toaster.
+const toastMock = vi.hoisted(() => vi.fn());
+vi.mock("sonner", () => ({ toast: toastMock }));
+
 const TODAY = "2026-08-14";
 
 let repo: DexieRepository;
 
+// Quick-Log opens on the real 'today' (P0-03), so pin the clock to the
+// fixture day. Only Date is faked; userEvent/waitFor timers stay real.
+afterEach(() => {
+  vi.useRealTimers();
+});
+
 beforeEach(async () => {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(new Date(`${TODAY}T12:00:00`));
   await resetDatabaseForTests();
   repo = new DexieRepository();
   useAppStore.setState({
@@ -247,6 +259,82 @@ describe("QuickLogDrawer — the 2-Tap core path (S03-T08)", () => {
 
     const julyRows = await repo.getTransactionsByDate("2026-07-31");
     expect(julyRows.some((t) => t.amountCents === 900)).toBe(true);
+  }, 30000);
+
+  it("P0-03: FAB open ignores the last viewed day and saves to TODAY", async () => {
+    const { coffee } = await seedTaxonomyWithUsage();
+    const user = userEvent.setup();
+    // User browsed a past day, closed it, then hit the FAB.
+    useAppStore.setState({ activeDate: "2026-08-02", activeMonth: "2026-08" });
+    openQuickLog();
+    renderDrawer();
+
+    await waitFor(() => expect(screen.getByTestId("numpad")).toBeInTheDocument());
+    expect(screen.getByTestId("quick-log-date")).toHaveAttribute("data-today", "true");
+    expect(screen.getByTestId("quick-log-date")).toHaveTextContent("Today");
+
+    await user.click(screen.getByTestId("key-7"));
+    await user.click(
+      screen.getAllByTestId("leaf-chip").find((chip) =>
+        chip.getAttribute("data-category-id") === coffee.id
+      )!
+    );
+
+    await waitFor(async () => {
+      const rows = await repo.getTransactionsByDate(TODAY);
+      expect(rows.some((t) => t.amountCents === 700)).toBe(true);
+    });
+    expect(
+      (await repo.getTransactionsByDate("2026-08-02")).some((t) => t.amountCents === 700)
+    ).toBe(false);
+  }, 30000);
+
+  it("P0-03: a back-dated open is flagged as not today", async () => {
+    await seedTaxonomyWithUsage();
+    openQuickLog("2026-07-31");
+    renderDrawer();
+    await waitFor(() => expect(screen.getByTestId("numpad")).toBeInTheDocument());
+    const pill = screen.getByTestId("quick-log-date");
+    expect(pill).toHaveAttribute("data-today", "false");
+    expect(pill).toHaveTextContent("Fri, Jul 31");
+    expect(pill).toHaveTextContent("(not today)");
+  }, 30000);
+
+  it("P0-03: save shows what landed where, and Undo tombstones the new row", async () => {
+    const { coffee } = await seedTaxonomyWithUsage();
+    const toastSpy = toastMock;
+    toastSpy.mockClear();
+    const user = userEvent.setup();
+    openQuickLog("2026-07-31");
+    renderDrawer();
+
+    await waitFor(() => expect(screen.getByTestId("numpad")).toBeInTheDocument());
+    await user.click(screen.getByTestId("key-4"));
+    await user.click(screen.getByTestId("key-5"));
+    await user.click(screen.getByTestId("key-0"));
+    await user.click(
+      screen.getAllByTestId("leaf-chip").find((chip) =>
+        chip.getAttribute("data-category-id") === coffee.id
+      )!
+    );
+
+    await waitFor(() => expect(toastSpy).toHaveBeenCalled());
+    const [message, options] = toastSpy.mock.calls.at(-1)! as unknown as [
+      string,
+      { duration: number; action: { label: string; onClick: () => void } },
+    ];
+    expect(message).toContain("Cafes & Coffee");
+    expect(message).toContain("Fri, Jul 31");
+    expect(message).toMatch(/450\.00/);
+    expect(options.duration).toBe(5000);
+    expect(options.action.label).toBe("Undo");
+
+    expect((await repo.getTransactionsByDate("2026-07-31")).some((t) => t.amountCents === 45000)).toBe(true);
+    act(() => options.action.onClick());
+    await waitFor(async () => {
+      const rows = await repo.getTransactionsByDate("2026-07-31");
+      expect(rows.some((t) => t.amountCents === 45000)).toBe(false);
+    });
   }, 30000);
 });
 

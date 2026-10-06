@@ -1,7 +1,14 @@
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act } from "react";
+
+// CalendarHome's drawers use the router once mounted (P0-04 spec).
+vi.mock("next/navigation", () => ({
+  useRouter: () => ({ push: vi.fn(), replace: vi.fn(), back: vi.fn(), prefetch: vi.fn() }),
+  usePathname: () => "/",
+  useSearchParams: () => new URLSearchParams(),
+}));
 import { KpiCard, KPI_COLLAPSED_KEY } from "./KpiCard";
 import { MonthHeader } from "./MonthHeader";
 import { resetDatabaseForTests } from "@/services/storage/DexieDatabase";
@@ -31,7 +38,7 @@ async function renderExpandedKpi(yearMonth: string = MONTH) {
   const user = userEvent.setup();
   render(<KpiCard yearMonth={yearMonth} todayIso={TODAY} />);
   await user.click(screen.getByTestId("kpi-collapse-toggle"));
-  expect(screen.getByText("Remaining")).toBeInTheDocument();
+  expect(screen.getByText(/^(Remaining|Over by)$/)).toBeInTheDocument();
 }
 
 async function seedSpent(total: number): Promise<void> {
@@ -203,7 +210,9 @@ describe("KpiCard (S03-T04)", () => {
     const bar = screen.getByTestId("kpi-progress");
     expect(bar.style.width).toBe("100%");
     // Remaining goes negative and renders honestly
-    expect(screen.getByText(formatCents(-5000, "USD"))).toBeInTheDocument();
+    // P0-05: overage reads as a positive "Over by" figure, not "-$50.00".
+    expect(screen.getByText("Over by")).toBeInTheDocument();
+    expect(screen.getByText(formatCents(5000, "USD"))).toBeInTheDocument();
   });
 
   it("no budget configured → Remaining stays calm; projection still works", async () => {
@@ -307,5 +316,71 @@ describe("KpiCard (S03-T04)", () => {
     const allowance = await waitFor(() => screen.getByTestId("kpi-daily-allowance"));
     expect(allowance).toHaveTextContent("Daily Allowance");
     expect(allowance).toHaveTextContent("$20.00/day");
+  });
+});
+
+describe("KPI reference date (P0-04)", () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it("projects from TODAY even when a past day is selected", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date(`${TODAY}T12:00:00`));
+    await repo.setMonthlyBudget({ monthYear: MONTH, totalBudgetCapCents: 40000 });
+    await seedSpent(14250);
+    // Last session left Aug 3 selected (the bug: KPI treated it as "today").
+    window.localStorage.setItem(
+      "auraspend-view-prefs",
+      JSON.stringify({ activeMonth: MONTH, activeDate: "2026-08-03", viewMode: "month" })
+    );
+
+    const { default: CalendarHome } = await import("./CalendarHome");
+    const { StorageProvider } = await import("@/components/providers/StorageProvider");
+    const user = userEvent.setup();
+    render(
+      <StorageProvider repository={repo}>
+        <CalendarHome />
+      </StorageProvider>
+    );
+    await waitFor(() => expect(useAppStore.getState().activeDate).toBe("2026-08-03"));
+    await user.click(await screen.findByTestId("kpi-collapse-toggle"));
+
+    // As of Aug 14: round(14250 × 31 / 14) = 31554. As of Aug 3 it would be
+    // round(14250 × 31 / 3) = 147250.
+    await waitFor(() =>
+      expect(
+        screen.getByTestId("kpi-card").querySelector("[data-projected-status]")?.textContent
+      ).toMatch(/315\.54$/)
+    );
+    expect(screen.getByTestId("kpi-card").textContent).not.toMatch(/1,?472\.50/);
+  });
+});
+
+describe("Over-budget language (P0-05)", () => {
+  it("collapsed chip says how much is left, not a percent", async () => {
+    await repo.setMonthlyBudget({ monthYear: MONTH, totalBudgetCapCents: 40000 });
+    await seedSpent(14250);
+    render(<KpiCard yearMonth={MONTH} todayIso={TODAY} />);
+    const chip = await screen.findByTestId("kpi-chip");
+    await waitFor(() => expect(chip).toHaveTextContent(`${formatCents(25750, "USD")} left`));
+    expect(chip.textContent).not.toMatch(/%/);
+  });
+
+  it("over budget: chip, remaining, allowance row and caption state the overage", async () => {
+    await repo.setMonthlyBudget({ monthYear: MONTH, totalBudgetCapCents: 40000 });
+    await seedSpent(40518);
+    render(<KpiCard yearMonth={MONTH} todayIso={TODAY} />);
+    const over = `${formatCents(518, "USD")} over`;
+    await waitFor(() => expect(screen.getByTestId("kpi-chip")).toHaveTextContent(over));
+
+    await userEvent.setup().click(screen.getByTestId("kpi-collapse-toggle"));
+    expect(screen.getByText("Over by")).toBeInTheDocument();
+    const allowance = screen.getByTestId("kpi-daily-allowance");
+    expect(allowance).toHaveTextContent("Over budget (18d left)");
+    expect(allowance).toHaveTextContent(over);
+    expect(allowance.textContent).not.toMatch(/\/day/);
+    expect(screen.getByText(`${over} budget`)).toBeInTheDocument();
+    expect(screen.queryByText(/100% of budget/)).toBeNull();
   });
 });

@@ -226,7 +226,7 @@ export function DeleteGuardSheet({
                   onClick={() =>
                     reassignTargetId !== null && reassign(reassignTargetId)
                   }
-                  className="min-h-11 rounded-xl bg-accent px-4 py-2 text-body font-semibold text-white disabled:opacity-50"
+                  className="min-h-11 rounded-xl bg-accent px-4 py-2 text-body font-semibold text-on-accent disabled:opacity-50"
                 >
                   {`Move ${transactionCount} transaction${
                     transactionCount === 1 ? "" : "s"
@@ -271,7 +271,7 @@ export function DeleteGuardSheet({
                         : childrenTargetRaw
                     )
                   }
-                  className="min-h-11 rounded-xl bg-accent px-4 py-2 text-body font-semibold text-white disabled:opacity-50"
+                  className="min-h-11 rounded-xl bg-accent px-4 py-2 text-body font-semibold text-on-accent disabled:opacity-50"
                 >
                   Move {childCount} sub-categories
                 </button>

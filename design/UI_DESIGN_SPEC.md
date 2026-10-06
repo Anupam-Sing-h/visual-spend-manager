@@ -852,3 +852,9 @@ To ensure 100% architectural and visual integrity, all screens must strictly adh
 8. **Budget Health Color Discipline:** Pale Green, Amber, and Coral are restricted exclusively to calendar heatmap cells, budget progress bars, and trend delta indicators.
 9. **Dummy Data Coherency:** All mock data reflects a single fictional user's **August 2026** financials across all 16 screens ($5,200 Inflow, $3,410 Outflow, $850 Food & Dining spend).
 10. **Integer Cents Precision:** All financial figures are stored and processed strictly as integer cents (`$24.50` = `2450` cents) using exact math algorithms to prevent floating-point drift.
+
+*P0 amendments (A17, 2026-10-06 — additive, v3.0 rules above unchanged for legacy themes):*
+
+11. **Shared Content Clearance:** every route scroll container uses one bottom inset (`--content-clearance: 8rem` + safe-area, `.pb-content-clearance`) clearing the fixed tab bar + FAB, so the last content ends above fixed chrome on every screen.
+12. **Accent Roles (v2 themes only):** fills use `--accent`, text/icons on surfaces use `--accent-ink`, text/icons on fills use `--on-accent`, selected backgrounds use `--accent-soft` — all WCAG AA per theme × accent. Legacy themes keep rule 7 verbatim.
+13. **Haptic Triggers:** tier-1 vibration fires on keypad keys, chip/save commits, bill-paid commits, destructive confirms (bill/transaction/vault-wipe), and every FAB press — always feature-detected, silent no-op where unsupported.

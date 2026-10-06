@@ -2,7 +2,7 @@
 
 import { useMemo } from "react";
 import { format, parseISO } from "date-fns";
-import { ChevronLeft, ChevronRight } from "lucide-react";
+import { ChevronLeft, ChevronRight, Leaf } from "lucide-react";
 import { useLiveDailySpend, useLiveSettings, useLiveBudgetForMonth } from "@/services/storage/live";
 import { useAppStore } from "@/stores/useAppStore";
 import { addIsoDays, mondayOf } from "@/utils/weekDates";
@@ -93,7 +93,8 @@ export function WeekStrip({ todayIso }: { todayIso: string }) {
               data-testid="calm-week-badge"
               className="mt-0.5 inline-flex items-center gap-1 rounded-full bg-accent/10 px-2 py-0.5 text-[10px] font-medium text-accent animate-in fade-in"
             >
-              🌿 Calm Week — On Track
+              <Leaf size={11} strokeWidth={1.5} aria-hidden="true" />
+              Calm Week — On Track
             </span>
           )}
         </div>

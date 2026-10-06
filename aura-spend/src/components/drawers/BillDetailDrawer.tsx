@@ -14,6 +14,7 @@ import {
 import { useRepository } from "@/components/providers/StorageProvider";
 import { categoryIcon } from "@/lib/categoryIcons";
 import { useAppStore } from "@/stores/useAppStore";
+import { useHapticFeedback } from "@/hooks/useHapticFeedback";
 import { formatCents } from "@/utils/money";
 import { diffDays } from "@/utils/billProjection";
 
@@ -57,6 +58,8 @@ export function BillDetailDrawer({ todayIso }: BillDetailDrawerProps = {}) {
 
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [busy, setBusy] = useState(false);
+  // P0-12: bill-paid commits, destructive confirm warns (Tier 1 no-op off-Android).
+  const haptics = useHapticFeedback();
 
   if (open && bill !== undefined && bill === null) {
     // Loaded but gone (deleted elsewhere): close silently.
@@ -80,6 +83,7 @@ export function BillDetailDrawer({ todayIso }: BillDetailDrawerProps = {}) {
     try {
       const repository = await getRepository();
       await repository.markBillPaid(billId);
+      haptics.commit();
       closeDrawer();
     } finally {
       setBusy(false);
@@ -106,6 +110,7 @@ export function BillDetailDrawer({ todayIso }: BillDetailDrawerProps = {}) {
 
   async function handleDelete(): Promise<void> {
     if (billId === null) return;
+    haptics.error();
     const repository = await getRepository();
     void repository.deleteBill(billId);
     closeDrawer();

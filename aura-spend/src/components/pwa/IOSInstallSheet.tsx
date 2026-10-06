@@ -85,7 +85,7 @@ export function IOSInstallSheet({ isOpen, onClose }: IOSInstallSheetProps) {
         <button
           type="button"
           onClick={onClose}
-          className="w-full py-2.5 rounded-full bg-accent text-white font-medium text-sm hover:opacity-90 transition-opacity"
+          className="w-full py-2.5 rounded-full bg-accent text-on-accent font-medium text-sm hover:opacity-90 transition-opacity"
         >
           Got it
         </button>

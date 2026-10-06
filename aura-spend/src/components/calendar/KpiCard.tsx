@@ -112,6 +112,12 @@ export function KpiCard({ yearMonth, todayIso }: KpiCardProps) {
       ? Math.min(100, Math.round((spentCents / capCents) * 100))
       : null;
 
+  // P0-05: concrete money beats a clamped percent. "₹518 over" / "₹12,400 left".
+  const leftCents =
+    capCents !== null && spentCents !== null ? capCents - spentCents : null;
+  const isOver = leftCents !== null && leftCents < 0;
+  const overLabel = isOver ? `${formatCents(-leftCents, currency)} over` : null;
+
   if (isCollapsed) {
     return (
       <section
@@ -132,9 +138,15 @@ export function KpiCard({ yearMonth, todayIso }: KpiCardProps) {
               / {formatCents(capCents, currency)}
             </span>
           )}
-          {usedPercent !== null && (
-            <span className="rounded-full bg-hairline px-2 py-0.5 text-[11px] font-semibold text-text-secondary">
-              {usedPercent}%
+          {usedPercent !== null && leftCents !== null && (
+            <span
+              data-testid="kpi-chip"
+              className={cn(
+                "rounded-full px-2 py-0.5 text-[11px] font-semibold tabular currency-sensitive",
+                isOver ? "bg-[var(--tint-coral-bg)] text-coral" : "bg-hairline text-text-secondary"
+              )}
+            >
+              {overLabel ?? `${formatCents(leftCents, currency)} left`}
             </span>
           )}
         </div>
@@ -192,16 +204,16 @@ export function KpiCard({ yearMonth, todayIso }: KpiCardProps) {
 
       <dl className="mt-stack-gap grid grid-cols-2 gap-stack-gap">
         <div>
-          <dt className="text-label uppercase text-text-secondary">Remaining</dt>
+          <dt className="text-label uppercase text-text-secondary">
+            {isOver ? "Over by" : "Remaining"}
+          </dt>
           <dd
             className={cn(
               "mt-1 text-title tabular currency-sensitive",
               KPI_STATUS_CLASS[spentStatus]
             )}
           >
-            {capCents === null || spentCents === null
-              ? "—"
-              : formatCents(capCents - spentCents, currency)}
+            {leftCents === null ? "—" : formatCents(Math.abs(leftCents), currency)}
           </dd>
         </div>
         <div className="text-right">
@@ -228,15 +240,17 @@ export function KpiCard({ yearMonth, todayIso }: KpiCardProps) {
           className="mt-stack-gap flex items-center justify-between rounded-xl bg-hairline/60 px-3 py-2 text-[12px]"
         >
           <span className="text-text-secondary">
-            Daily Allowance ({remainingDays}d left)
+            {isOver
+              ? `Over budget (${remainingDays}d left)`
+              : `Daily Allowance (${remainingDays}d left)`}
           </span>
           <span
             className={cn(
               "font-semibold tabular currency-sensitive",
-              spentStatus === "over" ? "text-coral" : "text-text-primary"
+              isOver ? "text-coral" : "text-text-primary"
             )}
           >
-            {formatCents(dailyAllowanceCents, currency)}/day
+            {overLabel ?? `${formatCents(dailyAllowanceCents, currency)}/day`}
           </span>
         </div>
       )}
@@ -246,13 +260,11 @@ export function KpiCard({ yearMonth, todayIso }: KpiCardProps) {
           banner, whose toggle already sits on the right. */}
       <div className="mt-stack-gap flex items-center justify-between gap-2">
         <p className="text-left text-label text-text-secondary">
-          {usedPercent === null ? (
-            "No monthly budget set"
-          ) : (
-            <>
-              {usedPercent}% of budget used
-            </>
-          )}
+          {usedPercent === null
+            ? "No monthly budget set"
+            : isOver
+              ? `${overLabel} budget`
+              : `${usedPercent}% of budget used`}
         </p>
         <button
           type="button"

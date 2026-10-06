@@ -46,7 +46,7 @@ export const SmartLeafChips = memo(function SmartLeafChips({
           <Link
             href="/categories"
             data-testid="create-first-category-link"
-            className="flex min-h-10 items-center gap-1.5 rounded-full bg-accent px-4 text-body font-semibold text-white shadow-sm transition-transform active:scale-95"
+            className="flex min-h-10 items-center gap-1.5 rounded-full bg-accent px-4 text-body font-semibold text-on-accent shadow-sm transition-transform active:scale-95"
           >
             <Plus size={16} strokeWidth={2} />
             Create Category
