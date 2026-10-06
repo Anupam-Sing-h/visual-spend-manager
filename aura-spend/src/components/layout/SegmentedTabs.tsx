@@ -3,6 +3,7 @@
 import type { KeyboardEvent } from "react";
 import { motion, useReducedMotion } from "motion/react";
 import { cn } from "@/lib/cn";
+import { spring } from "@/lib/motion";
 
 export interface SegmentedOption<T extends string> {
   value: T;
@@ -79,11 +80,7 @@ export function SegmentedTabs<T extends string>({
               <motion.span
                 layoutId={layoutId}
                 className="absolute inset-0 rounded-full bg-accent shadow-sm"
-                transition={
-                  reduceMotion
-                    ? { duration: 0 }
-                    : { type: "spring", stiffness: 350, damping: 28 }
-                }
+                transition={reduceMotion ? { duration: 0 } : spring.pill}
               />
             )}
             <span className="relative z-10">{option.label}</span>

@@ -3,6 +3,7 @@
 import { usePathname, useRouter } from "next/navigation";
 import { Plus } from "lucide-react";
 import { motion, useReducedMotion } from "motion/react";
+import { PRESS_SCALE, dur, spring } from "@/lib/motion";
 import { isCalendarContext } from "@/lib/navigation";
 import { useAppStore } from "@/stores/useAppStore";
 import { useHapticFeedback } from "@/hooks/useHapticFeedback";
@@ -79,12 +80,8 @@ export function FloatingActionButton({
         aria-label={label}
         data-testid={testId}
         onClick={handlePress}
-        whileTap={reduceMotion ? { opacity: 0.9 } : { scale: 0.97 }}
-        transition={
-          reduceMotion
-            ? { duration: 0.05 }
-            : { type: "spring", stiffness: 500, damping: 28 }
-        }
+        whileTap={reduceMotion ? { opacity: 0.9 } : { scale: PRESS_SCALE }}
+        transition={reduceMotion ? { duration: dur.press } : spring.press}
         className="specular-top relative flex h-14 w-14 items-center justify-center rounded-full text-on-accent"
         style={{
           // Translucent accent glass with lensed rim (UI_DESIGN_SPEC screen 1).

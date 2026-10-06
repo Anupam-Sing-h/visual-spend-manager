@@ -323,7 +323,7 @@ export function QuickLogDrawer() {
                   displayCents <= 0 ||
                   detailsInvalid
                 }
-                className="flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-accent px-4 text-body font-semibold text-on-accent shadow-md transition-all active:scale-[0.98] disabled:opacity-40"
+                className="flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-accent px-4 text-body font-semibold text-on-accent shadow-md transition-all active:scale-(--press-scale) disabled:opacity-40"
               >
                 Save Expense {formattedSaveAmount ? `(${formattedSaveAmount})` : ""}
               </button>

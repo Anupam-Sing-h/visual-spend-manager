@@ -242,7 +242,7 @@ export function CategoryManagerView() {
             // opacity-only press under prefers-reduced-motion. CSS, not
             // motion — this route carries no motion runtime.
             className={cn(
-              "flex min-h-10 shrink-0 items-center gap-1.5 rounded-full border border-hairline bg-card px-3.5 text-body font-medium text-accent shadow-sm transition-[color,background-color,border-color,scale,opacity] duration-200 ease-[cubic-bezier(0.34,1.56,0.64,1)] hover:bg-hairline/40 active:scale-[0.97] motion-reduce:duration-50 motion-reduce:active:scale-100 motion-reduce:active:opacity-90",
+              "flex min-h-10 shrink-0 items-center gap-1.5 rounded-full border border-hairline bg-card px-3.5 text-body font-medium text-accent shadow-sm transition-[color,background-color,border-color,scale,opacity] duration-200 ease-(--ease-spring) hover:bg-hairline/40 active:scale-(--press-scale) motion-reduce:duration-50 motion-reduce:active:scale-100 motion-reduce:active:opacity-90",
               (searchOpen || searching) && "border-accent bg-accent/10"
             )}
           >
@@ -545,7 +545,7 @@ function ListSegment({
             type="button"
             data-testid="empty-create-category-btn"
             onClick={onAddCategory}
-            className="mt-2 flex items-center gap-1.5 rounded-xl bg-accent px-4 py-2.5 text-body font-semibold text-on-accent shadow-md transition-all active:scale-95"
+            className="mt-2 flex items-center gap-1.5 rounded-xl bg-accent px-4 py-2.5 text-body font-semibold text-on-accent shadow-md transition-all active:scale-(--press-scale)"
           >
             <Plus size={16} strokeWidth={2} />
             Create Category

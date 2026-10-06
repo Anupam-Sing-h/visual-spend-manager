@@ -3,6 +3,7 @@
 import { ChevronDown, ChevronRight } from "lucide-react";
 import { motion, useReducedMotion } from "motion/react";
 import { cn } from "@/lib/cn";
+import { tween } from "@/lib/motion";
 import { CategoryIconBadge } from "@/components/categories/CategoryIconBadge";
 import { formatCents } from "@/utils/money";
 import type { CategoryTreeItem } from "@/types/models";
@@ -71,7 +72,7 @@ export function TreeNodeRow({
       className="absolute"
       initial={reduceMotion ? false : { opacity: 0, x: -10 }}
       animate={{ opacity: 1, x: 0 }}
-      transition={{ duration: 0.18, ease: "easeOut" }}
+      transition={reduceMotion ? { duration: 0 } : tween.tree}
     >
       <div
         className={cn(

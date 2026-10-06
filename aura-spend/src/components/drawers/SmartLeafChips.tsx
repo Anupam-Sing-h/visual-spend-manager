@@ -46,7 +46,7 @@ export const SmartLeafChips = memo(function SmartLeafChips({
           <Link
             href="/categories"
             data-testid="create-first-category-link"
-            className="flex min-h-10 items-center gap-1.5 rounded-full bg-accent px-4 text-body font-semibold text-on-accent shadow-sm transition-transform active:scale-95"
+            className="flex min-h-10 items-center gap-1.5 rounded-full bg-accent px-4 text-body font-semibold text-on-accent shadow-sm transition-transform active:scale-(--press-scale)"
           >
             <Plus size={16} strokeWidth={2} />
             Create Category
@@ -70,7 +70,7 @@ export const SmartLeafChips = memo(function SmartLeafChips({
                 data-category-id={category.id}
                 onClick={() => onSelect(category)}
                 className={cn(
-                  "flex min-h-16 w-[76px] shrink-0 flex-col items-center justify-center gap-1 rounded-card border transition-all active:scale-95",
+                  "flex min-h-16 w-[76px] shrink-0 flex-col items-center justify-center gap-1 rounded-card border transition-all active:scale-(--press-scale)",
                   isSelected
                     ? "border-accent bg-accent/15 ring-2 ring-accent"
                     : "border-hairline bg-card hover:border-hairline/80"

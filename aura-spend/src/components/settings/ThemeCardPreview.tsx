@@ -53,7 +53,7 @@ export function ThemeCardPreview({
       <div
         data-testid={`theme-preview-${themeId}`}
         data-preview-canvas={swatch.canvas}
-        className="relative w-full aspect-[1/1.2] rounded-xl overflow-hidden p-2.5 flex flex-col gap-1.5 shadow-sm transition-transform duration-150 group-active:scale-98"
+        className="relative w-full aspect-[1/1.2] rounded-xl overflow-hidden p-2.5 flex flex-col gap-1.5 shadow-sm transition-transform duration-150 group-active:scale-(--press-scale)"
         style={{
           backgroundColor: swatch.canvas,
           border: `1px solid ${swatch.hairline}`,
