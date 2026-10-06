@@ -33,6 +33,12 @@ beforeEach(async () => {
   // Hermetic currency fixture: this suite proves rollup math, not
   // first-boot defaults (covered by DexieSettings/StorageProvider specs).
   await repo.updateSettings({ currencyCode: "USD" });
+  // Hermetic month fixture: the stepper test leaves activeMonth in the
+  // shared store (e.g. "2026-09"); reset so monthKey falls back to today
+  // and month-scoped rollups see this test's transactions.
+  act(() => {
+    useAppStore.setState({ activeMonth: null });
+  });
 });
 
 function renderManager() {
@@ -449,5 +455,31 @@ describe("CategoryManagerView (S04-T02)", () => {
         screen.getByTestId("manager-root").textContent
       ).not.toContain("$50.00")
     );
+  });
+});
+
+describe("Parent card over-budget caption (P0-05)", () => {
+  it("states the overage in money instead of a percent", async () => {
+    const travel = await repo.addCategoryNode({
+      name: "Travel",
+      icon: "plane",
+      colorHex: "#5856D6",
+      parentId: null,
+      orderIndex: 0,
+      monthlyBudgetCapCents: 10_000,
+    });
+    const now = new Date();
+    const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
+    await repo.addTransaction({
+      amountCents: 12_500,
+      type: "expense",
+      date: today,
+      categoryId: travel.id,
+      isRecurring: false,
+    });
+    renderManager();
+    const card = await screen.findByTestId("parent-card-Travel");
+    await waitFor(() => expect(card).toHaveTextContent("$25.00 over"));
+    expect(card.textContent).not.toMatch(/% of budget/);
   });
 });
