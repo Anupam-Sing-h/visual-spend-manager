@@ -166,7 +166,7 @@ export function ReportsHome() {
 
   return (
     <div
-      className="p-container-margin max-w-lg mx-auto pb-44"
+      className="p-container-margin max-w-lg mx-auto pb-content-clearance"
       onTouchStart={onTouchStart}
       onTouchEnd={onTouchEnd}
       onTouchCancel={() => {
