@@ -12,7 +12,7 @@ import {
   persistAccent,
   useThemeStore,
 } from "@/stores/useThemeStore";
-import { THEMES, ACCENTS } from "@/lib/theme-config";
+import { THEMES, ACCENTS, THEME_CHROME_COLOR } from "@/lib/theme-config";
 import type { ThemeMode, AccentColor } from "@/types/models";
 
 /** Re-exported for consumer convenience; source of truth is theme-config. */
@@ -68,6 +68,10 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     document.documentElement.dataset.theme = theme;
     persistTheme(theme);
+    // P0-10: browser/status-bar chrome follows the palette (legacy themes
+    // keep the historical system blue — see THEME_CHROME_COLOR).
+    const meta = document.querySelector<HTMLMetaElement>('meta[name="theme-color"]');
+    meta?.setAttribute("content", THEME_CHROME_COLOR[theme]);
   }, [theme]);
 
   useEffect(() => {

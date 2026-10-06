@@ -15,7 +15,9 @@ export default function manifest(): MetadataRoute.Manifest {
     start_url: "/",
     display: "standalone",
     orientation: "portrait",
-    background_color: "#0F1412",
+    // Launch splash matches the default (light) Frost Light canvas — the
+    // previous dark #0F1412 flashed before a light first paint (P0-10).
+    background_color: "#F2F2F7",
     theme_color: "#007AFF",
     icons: [
       {
