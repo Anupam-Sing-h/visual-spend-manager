@@ -46,6 +46,8 @@ export function CalendarGrid({ yearMonth, todayIso }: CalendarGridProps) {
   const budget = useLiveBudgetForMonth(yearMonth);
   const settings = useLiveSettings();
   const openDayDetail = useAppStore((s) => s.openDayDetail);
+  // P1-04: the selected day carries a hairline ring (DayCell `selected`).
+  const activeDate = useAppStore((s) => s.activeDate);
 
   /**
    * Band resolution is memoized per (month data, cap) — recomputed once per
@@ -115,6 +117,7 @@ export function CalendarGrid({ yearMonth, todayIso }: CalendarGridProps) {
                 dayNumber={Number(cell.isoDate.slice(8, 10))}
                 inMonth={cell.inMonth}
                 isToday={cell.isToday}
+                selected={cell.isoDate === activeDate}
                 totalLabel={
                   total === undefined || total === 0
                     ? null

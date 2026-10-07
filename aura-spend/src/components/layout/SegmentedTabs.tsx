@@ -4,6 +4,8 @@ import type { KeyboardEvent } from "react";
 import { motion, useReducedMotion } from "motion/react";
 import { cn } from "@/lib/cn";
 import { spring } from "@/lib/motion";
+import { isV2Theme } from "@/lib/theme-config";
+import { useThemeStore } from "@/stores/useThemeStore";
 
 export interface SegmentedOption<T extends string> {
   value: T;
@@ -27,15 +29,20 @@ interface SegmentedTabsProps<T extends string> {
 }
 
 /**
- * Canonical segmented control (RC6-06 pill unification).
+ * Canonical segmented control (RC6-06 pill unification · P1-04 restyle).
  *
  * Every view switcher (Calendar Month/Week, Categories List/Tree, Reports
  * section tabs) shares ONE set of metrics — equal thickness by
  * construction, rendered in the PageHeader tabs slot (row 3) on all
- * screens: `min-h-11` container + `min-h-11` buttons (44pt floor), `p-1`
- * inset, sliding accent pill. Behavior stays per-screen: selection,
+ * screens: `min-h-10` container + `min-h-9` buttons (44pt floor), `p-1`
+ * inset, sliding thumb. Behavior stays per-screen: selection,
  * testids, roving-tabindex/panel wiring and tablist key handling are all
  * caller-owned props. Flat material only (I18); no blurred surfaces.
+ *
+ * P1-04 (v2 themes): neutral canvas track with a raised card thumb and
+ * accent-ink labels — the accent fill no longer doubles as "good" green
+ * (F20). Legacy themes keep the frozen accent-fill pill. Metrics are
+ * identical in both branches (the pill-thickness e2e).
  */
 export function SegmentedTabs<T extends string>({
   options,
@@ -47,6 +54,9 @@ export function SegmentedTabs<T extends string>({
   onKeyDown,
 }: SegmentedTabsProps<T>) {
   const reduceMotion = useReducedMotion();
+  // P1-04: v2 themes get the neutral-track + card-thumb restyle; legacy
+  // themes keep the frozen accent-fill pill. Metrics identical either way.
+  const v2 = isV2Theme(useThemeStore((s) => s.theme));
 
   return (
     <div
@@ -54,7 +64,10 @@ export function SegmentedTabs<T extends string>({
       aria-label={ariaLabel}
       data-testid={testId}
       onKeyDown={onKeyDown}
-      className="relative flex min-h-10 w-full overflow-hidden rounded-full border border-hairline bg-card p-1 shadow-sm"
+      className={cn(
+        "relative flex min-h-10 w-full overflow-hidden rounded-full border border-hairline p-1 shadow-sm",
+        v2 ? "bg-canvas" : "bg-card"
+      )}
     >
       {options.map((option) => {
         const active = value === option.value;
@@ -71,15 +84,22 @@ export function SegmentedTabs<T extends string>({
             onClick={() => onChange(option.value)}
             className={cn(
               "relative z-10 flex min-h-9 flex-1 items-center justify-center rounded-full px-4 text-body font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent",
-              active
-                ? "text-on-accent font-semibold"
-                : "text-text-secondary hover:text-text-primary"
+              v2
+                ? active
+                  ? "text-accent-ink font-semibold"
+                  : "text-text-secondary hover:text-text-primary"
+                : active
+                  ? "text-on-accent font-semibold"
+                  : "text-text-secondary hover:text-text-primary"
             )}
           >
             {active && (
               <motion.span
                 layoutId={layoutId}
-                className="absolute inset-0 rounded-full bg-accent shadow-sm"
+                className={cn(
+                  "absolute inset-0 rounded-full",
+                  v2 ? "bg-card shadow-sm" : "bg-accent shadow-sm"
+                )}
                 transition={reduceMotion ? { duration: 0 } : spring.pill}
               />
             )}

@@ -113,6 +113,16 @@ describe("v2 themes — strict WCAG AA (P0-01/02)", () => {
         }
         expect(contrast(t["--heat-over-ring"]!, t["--heat-over-bg"]!, card), "ring/over").toBeGreaterThanOrEqual(3);
       });
+
+      // P1-04 §5.1: accent-ink is the readable accent text on surfaces.
+      for (const accent of ACCENTS) {
+        it(`${accent}: accent-ink ≥ 4.5:1 on card and canvas`, () => {
+          const a = resolveTokens(theme, accent);
+          expect(a["--accent-ink"], "ink token present").toMatch(/^#/);
+          expect(contrast(a["--accent-ink"]!, a["--card-solid"]!), `${accent} ink/card`).toBeGreaterThanOrEqual(4.5);
+          expect(contrast(a["--accent-ink"]!, a["--bg-canvas"]!), `${accent} ink/canvas`).toBeGreaterThanOrEqual(4.5);
+        });
+      }
     });
   }
 });

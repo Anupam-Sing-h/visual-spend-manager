@@ -1,6 +1,7 @@
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { useThemeStore } from "@/stores/useThemeStore";
 import { SegmentedTabs } from "./SegmentedTabs";
 
 const OPTIONS = [
@@ -79,5 +80,47 @@ describe("SegmentedTabs canonical metrics (RC6-06)", () => {
     expect(tab).toHaveAttribute("id", "reports-tab-overview");
     expect(tab).toHaveAttribute("tabindex", "0");
     expect(tab).toHaveAttribute("aria-controls", "reports-panel-overview");
+  });
+});
+
+describe("SegmentedTabs P1-04 restyle (v2 themes only)", () => {
+  afterEach(() => {
+    useThemeStore.setState({ theme: "frost-light" });
+  });
+
+  function renderTabs() {
+    return render(
+      <SegmentedTabs
+        options={OPTIONS}
+        value="month"
+        onChange={() => undefined}
+        ariaLabel="Calendar mode"
+        layoutId="test-pill-v2"
+      />
+    );
+  }
+
+  it("v2: neutral track, raised card thumb, accent-ink label", () => {
+    useThemeStore.setState({ theme: "porcelain" });
+    const { container } = renderTabs();
+    const tablist = container.querySelector('[role="tablist"]')!;
+    expect(tablist.className).toContain("bg-canvas");
+    expect(tablist.className).toContain("min-h-10");
+    const active = screen.getByRole("tab", { name: "Month" });
+    expect(active.className).toContain("text-accent-ink");
+    const thumb = active.querySelector("span.absolute")!;
+    expect(thumb.className).toContain("bg-card");
+    expect(thumb.className).not.toContain("bg-accent");
+  });
+
+  it("legacy: frozen accent-fill pill is untouched", () => {
+    useThemeStore.setState({ theme: "frost-light" });
+    const { container } = renderTabs();
+    const tablist = container.querySelector('[role="tablist"]')!;
+    expect(tablist.className).toContain("bg-card");
+    const active = screen.getByRole("tab", { name: "Month" });
+    expect(active.className).toContain("text-on-accent");
+    const thumb = active.querySelector("span.absolute")!;
+    expect(thumb.className).toContain("bg-accent");
   });
 });

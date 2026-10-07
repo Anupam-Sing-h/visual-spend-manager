@@ -27,6 +27,8 @@
   --color-text-primary: var(--text-primary);
   --color-text-secondary: var(--text-secondary);
   --color-accent: var(--accent-primary);
+  /* Accent text/icons on surfaces (P1-04 §5.1). v2 themes only. */
+  --color-accent-ink: var(--accent-ink);
   /* Text/icons placed ON an accent fill (P0-01). White in the four legacy
      themes (unchanged); per-accent AA values in the v2 themes. */
   --color-on-accent: var(--on-accent);
@@ -339,6 +341,7 @@ body {
   --text-secondary-on-heat: #48484c;
   /* Pre-accent fallback (emerald); per-accent blocks below override. */
   --accent-primary: #047857;
+  --accent-ink: #047857;
   --on-accent: #ffffff;
 
   --tint-mint-bg: #e7f5ec;
@@ -389,6 +392,7 @@ body {
   --text-secondary: #6b6158;
   --text-secondary-on-heat: #4d463f;
   --accent-primary: #047857;
+  --accent-ink: #047857;
   --on-accent: #ffffff;
 
   --tint-mint-bg: #e7f5ec;
@@ -440,6 +444,7 @@ body {
   --text-secondary: #a3b5ab;
   --text-secondary-on-heat: #cddbd3;
   --accent-primary: #10b981;
+  --accent-ink: #34d399;
   --on-accent: #022c22;
 
   --tint-mint-bg: rgba(46, 125, 50, 0.22);
@@ -491,6 +496,7 @@ body {
   --text-secondary: #a0aec4;
   --text-secondary-on-heat: #c8d2e3;
   --accent-primary: #10b981;
+  --accent-ink: #34d399;
   --on-accent: #022c22;
 
   --tint-mint-bg: rgba(46, 125, 50, 0.22);
@@ -524,21 +530,25 @@ body {
 :root[data-theme="porcelain"][data-accent="emerald"],
 :root[data-theme="sandstone"][data-accent="emerald"] {
   --accent-primary: #047857;
+  --accent-ink: #047857;
   --on-accent: #ffffff;
 }
 :root[data-theme="porcelain"][data-accent="violet"],
 :root[data-theme="sandstone"][data-accent="violet"] {
   --accent-primary: #6d28d9;
+  --accent-ink: #6d28d9;
   --on-accent: #ffffff;
 }
 :root[data-theme="porcelain"][data-accent="cyan"],
 :root[data-theme="sandstone"][data-accent="cyan"] {
   --accent-primary: #0e7490;
+  --accent-ink: #0e7490;
   --on-accent: #ffffff;
 }
 :root[data-theme="porcelain"][data-accent="amber"],
 :root[data-theme="sandstone"][data-accent="amber"] {
   --accent-primary: #a4520b;
+  --accent-ink: #92400e;
   --on-accent: #ffffff;
 }
 
@@ -546,21 +556,25 @@ body {
 :root[data-theme="evergreen"][data-accent="emerald"],
 :root[data-theme="midnight"][data-accent="emerald"] {
   --accent-primary: #10b981;
+  --accent-ink: #34d399;
   --on-accent: #022c22;
 }
 :root[data-theme="evergreen"][data-accent="violet"],
 :root[data-theme="midnight"][data-accent="violet"] {
   --accent-primary: #a78bfa;
+  --accent-ink: #a78bfa;
   --on-accent: #2e1065;
 }
 :root[data-theme="evergreen"][data-accent="cyan"],
 :root[data-theme="midnight"][data-accent="cyan"] {
   --accent-primary: #22d3ee;
+  --accent-ink: #22d3ee;
   --on-accent: #083344;
 }
 :root[data-theme="evergreen"][data-accent="amber"],
 :root[data-theme="midnight"][data-accent="amber"] {
   --accent-primary: #fbbf24;
+  --accent-ink: #fbbf24;
   --on-accent: #451a03;
 }
 

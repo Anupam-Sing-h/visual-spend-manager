@@ -2,6 +2,8 @@
 
 import { memo } from "react";
 import { cn } from "@/lib/cn";
+import { isV2Theme } from "@/lib/theme-config";
+import { useThemeStore } from "@/stores/useThemeStore";
 
 /**
  * Bill commitment dot (FR-CAL-04) — rendered by Sprint 03-T13's projection
@@ -24,6 +26,8 @@ interface DayCellProps {
   dayNumber: number;
   inMonth: boolean;
   isToday: boolean;
+  /** Active (selected) day — always visibly ringed (P1-04). */
+  selected?: boolean;
   /** Formatted daily total; null renders the calm em-dash placeholder. */
   totalLabel: string | null;
   /**
@@ -42,15 +46,21 @@ interface DayCellProps {
  * One calendar cell (PRD FR-CAL-01/02 · stitch screen 1).
  *
  * Material rule (I18): flat surface — solid tint fills + hairline focus only,
- * never glass. The today ring is a solid accent border. Out-month context
- * days render at 40% opacity yet remain fully interactive: tapping ALWAYS
- * targets their true date, never the visual position.
+ * never glass. Out-month context days render at 40% opacity yet remain
+ * fully interactive: tapping ALWAYS targets their true date, never the
+ * visual position.
+ *
+ * P1-04 (F20 · v2 themes only): today is a filled accent disc behind the
+ * number (Apple Calendar pattern) instead of an accent ring that competes
+ * with heat tints; the selected day carries a hairline ring so `activeDate`
+ * is always visible. Legacy themes keep the frozen today ring.
  */
 export const DayCell = memo(function DayCell({
   isoDate,
   dayNumber,
   inMonth,
   isToday,
+  selected = false,
   totalLabel,
   totalExactLabel,
   heatClassName,
@@ -58,6 +68,9 @@ export const DayCell = memo(function DayCell({
   onSelect,
 }: DayCellProps) {
   const spokenTotal = totalExactLabel ?? totalLabel;
+  // v2-only restyle; legacy rendering is frozen byte-identical.
+  const v2 = isV2Theme(useThemeStore((s) => s.theme));
+  const showDisc = v2 && isToday;
   return (
     <button
       type="button"
@@ -65,6 +78,7 @@ export const DayCell = memo(function DayCell({
       data-iso-date={isoDate}
       data-in-month={inMonth ? "true" : "false"}
       data-today={isToday ? "true" : undefined}
+      data-selected={selected ? "true" : undefined}
       onClick={() => onSelect(isoDate)}
       aria-label={`${isoDate}${spokenTotal ? `, spent ${spokenTotal}` : ", no spending"}`}
       className={cn(
@@ -72,14 +86,21 @@ export const DayCell = memo(function DayCell({
         "relative flex aspect-square min-h-11 min-w-11 flex-col items-stretch justify-between rounded-lg p-1 text-left transition-colors",
         heatClassName,
         !inMonth && "opacity-40",
-        isToday &&
+        v2 && selected && "ring-1 ring-hairline ring-offset-0 outline-none",
+        v2 && "focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-0",
+        !v2 &&
+          isToday &&
           "ring-2 ring-accent ring-offset-0 outline-none focus-visible:ring-2"
       )}
     >
       <span
         className={cn(
           "text-[11px] font-bold leading-none",
-          isToday ? "text-accent" : "text-text-secondary"
+          showDisc
+            ? "flex h-6 w-6 items-center justify-center rounded-full bg-accent font-semibold text-on-accent"
+            : isToday
+              ? "text-accent"
+              : "text-text-secondary"
         )}
       >
         {dayNumber}
