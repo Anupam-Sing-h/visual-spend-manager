@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { Plus } from "lucide-react";
 import { NumpadKeypad } from "@/components/drawers/NumpadKeypad";
 import { SheetShell } from "@/components/drawers/SheetShell";
 import { Money } from "@/components/common/Money";
@@ -10,8 +11,10 @@ import { THEME_SWATCHES } from "@/lib/theme-swatches";
 import { useThemeStore } from "@/stores/useThemeStore";
 import { useRepository } from "@/components/providers/StorageProvider";
 import { useAppStore } from "@/stores/useAppStore";
+import { CategoryIconBadge } from "@/components/categories/CategoryIconBadge";
 import {
   useLiveAllTransactions,
+  useLiveCategories,
   useLiveSettings,
 } from "@/services/storage/live";
 import { currentIsoDate } from "@/hooks/useCalendarMatrix";
@@ -19,6 +22,16 @@ import { cn } from "@/lib/cn";
 import type { AccentColor, ThemeMode } from "@/types/models";
 
 const STEPS = ["Monthly budget", "Theme", "First expense"] as const;
+
+/** Curated icon shortlist for the inline create-your-own form. */
+const CREATE_ICONS = [
+  "utensils",
+  "car",
+  "shopping-bag",
+  "receipt",
+  "heart",
+  "gift",
+] as const;
 
 /**
  * First-run onboarding (PREMIUM_UX_ROADMAP P1-08 · F9 · D7): three
@@ -194,25 +207,167 @@ function ThemeStep({ onNext }: { onNext: () => void }) {
 /* ------------------------------------------------------------------ */
 
 function ExpenseStep({ onDone }: { onDone: () => void }) {
+  const getRepository = useRepository();
   const openQuickLog = useAppStore((s) => s.openQuickLog);
+  const categories = useLiveCategories();
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [creating, setCreating] = useState(false);
+  const [name, setName] = useState("");
+  const [icon, setIcon] = useState<string>("tag");
+  const [saving, setSaving] = useState(false);
+
+  const roots = (categories ?? []).filter((c) => c.parentId === null);
+  const trimmed = name.trim();
+  const canCreate = trimmed.length > 0 && !saving;
+
+  async function createAndSelect() {
+    if (!canCreate) return;
+    setSaving(true);
+    try {
+      const repository = await getRepository();
+      const created = await repository.addCategoryNode({
+        name: trimmed.slice(0, 40),
+        icon,
+        colorHex: "#8E8E93",
+        parentId: null,
+        orderIndex: roots.length,
+      });
+      setName("");
+      setCreating(false);
+      setSelectedId(created.id);
+    } finally {
+      setSaving(false);
+    }
+  }
 
   function startLogging() {
+    if (selectedId === null) return;
     onDone();
-    openQuickLog();
+    openQuickLog(undefined, selectedId);
   }
 
   return (
-    <div data-testid="onboarding-step-expense" className="text-center">
-      <h2 className="text-title text-text-primary">Log your first expense</h2>
+    <div data-testid="onboarding-step-expense">
+      <h2 className="text-title text-text-primary">Pick a category</h2>
       <p className="mt-1 text-body text-text-secondary">
-        Two taps: type the amount, pick a category. It lands on today with an
+        Your first expense lands here — two taps and it is on today with an
         Undo.
       </p>
+
+      {roots.length > 0 && (
+        <div
+          className="mt-stack-gap grid grid-cols-2 gap-2"
+          role="group"
+          aria-label="Starter categories"
+        >
+          {roots.slice(0, 6).map((cat) => {
+            const selected = selectedId === cat.id;
+            return (
+              <button
+                key={cat.id}
+                type="button"
+                data-testid={`onboarding-pick-${cat.id}`}
+                aria-pressed={selected}
+                onClick={() => {
+                  setCreating(false);
+                  setSelectedId(selected ? null : cat.id);
+                }}
+                className={cn(
+                  "flex min-h-11 items-center gap-2.5 rounded-xl border px-3 py-2 text-left transition-colors",
+                  selected
+                    ? "border-accent bg-accent/10"
+                    : "border-hairline bg-card"
+                )}
+              >
+                <CategoryIconBadge
+                  icon={cat.icon}
+                  colorHex={cat.colorHex}
+                  size={30}
+                />
+                <span className="truncate text-body font-medium text-text-primary">
+                  {cat.name}
+                </span>
+              </button>
+            );
+          })}
+        </div>
+      )}
+
+      {!creating ? (
+        <button
+          type="button"
+          data-testid="onboarding-create-toggle"
+          onClick={() => {
+            setSelectedId(null);
+            setCreating(true);
+          }}
+          className="mt-3 flex min-h-11 w-full items-center justify-center gap-1.5 rounded-xl border border-dashed border-hairline text-body font-medium text-accent"
+        >
+          <Plus size={16} strokeWidth={2} aria-hidden="true" />
+          {roots.length > 0 ? "Create your own instead" : "Create your first category"}
+        </button>
+      ) : (
+        <div data-testid="onboarding-create-form" className="mt-3 rounded-xl border border-hairline bg-card p-3">
+          <label
+            htmlFor="onboarding-category-name"
+            className="text-label uppercase text-text-secondary"
+          >
+            Category name
+          </label>
+          <input
+            id="onboarding-category-name"
+            data-testid="onboarding-category-name"
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+            placeholder="e.g. Coffee runs"
+            maxLength={40}
+            className="mt-1 w-full rounded-xl border border-hairline bg-canvas px-3 py-2.5 text-body text-text-primary outline-none focus:border-accent"
+          />
+          <div
+            className="mt-2 flex flex-wrap gap-2"
+            role="group"
+            aria-label="Icon"
+          >
+            {CREATE_ICONS.map((id) => (
+              <button
+                key={id}
+                type="button"
+                data-testid={`onboarding-icon-${id}`}
+                aria-label={`${id} icon`}
+                aria-pressed={icon === id}
+                onClick={() => setIcon(id)}
+                className={cn(
+                  "flex h-11 w-11 items-center justify-center rounded-full border transition-colors",
+                  icon === id
+                    ? "border-accent bg-accent/10"
+                    : "border-hairline"
+                )}
+              >
+                <CategoryIconBadge icon={id} colorHex="#8E8E93" size={26} />
+              </button>
+            ))}
+          </div>
+          <p className="mt-2 text-[12px] text-text-secondary">
+            Starts grey — recolor it anytime in Categories.
+          </p>
+          <button
+            type="button"
+            data-testid="onboarding-category-save"
+            onClick={() => void createAndSelect()}
+            disabled={!canCreate}
+            className="mt-2 flex min-h-11 w-full items-center justify-center rounded-xl bg-accent px-4 text-body font-semibold text-on-accent shadow-md transition-all active:scale-(--press-scale) disabled:opacity-40"
+          >
+            Create category
+          </button>
+        </div>
+      )}
+
       <button
         type="button"
         data-testid="onboarding-log-first"
         onClick={startLogging}
-        className="mt-stack-gap flex min-h-12 w-full items-center justify-center rounded-xl bg-accent px-4 text-body font-semibold text-on-accent shadow-md transition-all active:scale-(--press-scale)"
+        disabled={selectedId === null}
+        className="mt-stack-gap flex min-h-12 w-full items-center justify-center rounded-xl bg-accent px-4 text-body font-semibold text-on-accent shadow-md transition-all active:scale-(--press-scale) disabled:opacity-40"
       >
         Log your first expense
       </button>

@@ -142,6 +142,12 @@ export interface AppSettings {
    * bump is needed (I04 governs store definitions, not record fields).
    */
   onboardingCompletedAt?: string;
+  /**
+   * Starter-taxonomy seed stamp (P1-08a). Same additive-optional pattern:
+   * old rows validate untouched, deletions are never resurrected because
+   * the marker (not table emptiness) guards reseeding.
+   */
+  taxonomySeededAt?: string;
 }
 
 /** Singleton row persisted under fixed id (ADR-15). */

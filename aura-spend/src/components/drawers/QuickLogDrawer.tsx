@@ -59,6 +59,10 @@ export function QuickLogDrawer() {
   const prefillDate = open && activeDrawer.name === "quick-log"
     ? activeDrawer.prefillDate
     : undefined;
+  // P1-08b: onboarding hands over the chosen category.
+  const prefillCategoryId = open && activeDrawer.name === "quick-log"
+    ? activeDrawer.prefillCategoryId
+    : undefined;
 
   const [display, setDisplay] = useState("0");
   // Fresh amount on every open — no stale carry-over between sessions.
@@ -109,7 +113,7 @@ export function QuickLogDrawer() {
       setDetailsOpen(false);
       setBrowseOpen(false);
       setOpenParentId(null);
-      setSelectedCategoryId(null);
+      setSelectedCategoryId(prefillCategoryId ?? null);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open]);

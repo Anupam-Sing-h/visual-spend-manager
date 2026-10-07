@@ -300,6 +300,32 @@ describe("QuickLogDrawer — the 2-Tap core path (S03-T08)", () => {
     expect(pill).toHaveTextContent("(not today)");
   }, 30000);
 
+  it("P1-08b: prefill category arrives selected with the save row ready", async () => {
+    const { coffee } = await seedTaxonomyWithUsage();
+    const user = userEvent.setup();
+    act(() =>
+      useAppStore.getState().openQuickLog(undefined, coffee.id)
+    );
+    renderDrawer();
+
+    await waitFor(() => expect(screen.getByTestId("numpad")).toBeInTheDocument());
+    // No chip tap needed — the save row is visible immediately.
+    const save = await waitFor(() =>
+      screen.getByTestId("quick-log-save-button")
+    );
+    expect(save).toBeInTheDocument();
+    await user.click(screen.getByTestId("key-7"));
+    await user.click(save);
+    await waitFor(async () => {
+      const rows = await repo.getTransactionsByDate(TODAY);
+      expect(
+        rows.some(
+          (t) => t.amountCents === 700 && t.categoryId === coffee.id
+        )
+      ).toBe(true);
+    });
+  }, 30000);
+
   it("P0-03: save shows what landed where, and Undo tombstones the new row", async () => {
     const { coffee } = await seedTaxonomyWithUsage();
     const toastSpy = toastMock;

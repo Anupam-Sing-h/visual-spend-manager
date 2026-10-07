@@ -217,6 +217,7 @@ export const AppSettingsSchema = v.object({
   hapticFeedbackEnabled: v.boolean(),
   privacyShieldEnabled: v.boolean(),
   onboardingCompletedAt: v.optional(v.pipe(v.string(), v.isoTimestamp())),
+  taxonomySeededAt: v.optional(v.pipe(v.string(), v.isoTimestamp())),
 });
 
 export type AppSettingsInput = v.InferOutput<typeof AppSettingsSchema>;

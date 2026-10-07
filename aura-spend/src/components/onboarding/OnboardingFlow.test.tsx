@@ -110,10 +110,52 @@ describe("OnboardingFlow steps", () => {
     await waitFor(() =>
       expect(screen.getByTestId("onboarding-step-expense")).toBeInTheDocument()
     );
+    // Empty taxonomy in unit tests: learn by creating.
+    await user.click(screen.getByTestId("onboarding-create-toggle"));
+    await user.type(screen.getByTestId("onboarding-category-name"), "Coffee runs");
+    await user.click(screen.getByTestId("onboarding-icon-utensils"));
+    await user.click(screen.getByTestId("onboarding-category-save"));
+    await waitFor(() =>
+      expect(screen.getByTestId("onboarding-log-first")).toBeEnabled()
+    );
     await user.click(screen.getByTestId("onboarding-log-first"));
     expect(onComplete).toHaveBeenCalledTimes(1);
     expect(useAppStore.getState().activeDrawer).toEqual(
       expect.objectContaining({ name: "quick-log" })
+    );
+  });
+
+  it("selects a seeded category and prefills Quick-Log with it", async () => {
+    const { ensureSeedTaxonomy } = await import(
+      "@/services/storage/seedTaxonomy"
+    );
+    await ensureSeedTaxonomy(repo);
+    const nodes = await repo.getAllCategoryNodes();
+    const food = nodes.find((n) => n.name === "Food & Dining")!;
+
+    const user = userEvent.setup();
+    const onComplete = vi.fn();
+    renderFlow(onComplete);
+
+    await user.click(screen.getByTestId("key-1"));
+    await user.click(screen.getByTestId("onboarding-budget-save"));
+    await waitFor(() =>
+      expect(screen.getByTestId("onboarding-step-theme")).toBeInTheDocument()
+    );
+    await user.click(screen.getByTestId("onboarding-theme-next"));
+    await waitFor(() =>
+      expect(screen.getByTestId("onboarding-step-expense")).toBeInTheDocument()
+    );
+    // Seeded roots arrive via the live seam — wait for them.
+    const pick = await screen.findByTestId(`onboarding-pick-${food.id}`);
+    await user.click(pick);
+    await user.click(screen.getByTestId("onboarding-log-first"));
+    expect(onComplete).toHaveBeenCalledTimes(1);
+    expect(useAppStore.getState().activeDrawer).toEqual(
+      expect.objectContaining({
+        name: "quick-log",
+        prefillCategoryId: food.id,
+      })
     );
   });
 });

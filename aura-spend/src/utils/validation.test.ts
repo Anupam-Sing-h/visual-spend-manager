@@ -912,6 +912,25 @@ describe("Detailed schema branch coverage", () => {
     ).toBe(false);
   });
 
+  it("covers AppSettingsSchema with taxonomySeededAt (P1-08a)", () => {
+    const base = {
+      theme: "frost-light" as const,
+      accentColor: "emerald" as const,
+      currencyCode: "INR" as const,
+      autoSnapshotEnabled: true,
+      reduceTransparency: false,
+      hapticFeedbackEnabled: true,
+      privacyShieldEnabled: false,
+    };
+    expect(v.safeParse(AppSettingsSchema, base).success).toBe(true);
+    expect(
+      v.safeParse(AppSettingsSchema, {
+        ...base,
+        taxonomySeededAt: "2026-10-07T12:00:00.000Z",
+      }).success
+    ).toBe(true);
+  });
+
   it("covers TransactionInputSchema with billId and recurring frequencies", () => {
     const tx = {
       ...validTxInput,

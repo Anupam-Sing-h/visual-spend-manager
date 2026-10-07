@@ -70,17 +70,11 @@ test.describe("P1-08 onboarding", () => {
       timeout: 15000,
     });
 
-    // Setup: skip once, create a category, reopen the gate.
+    // Setup: skip once (proves the skip path en route), reopen the gate.
+    // Seeded starter categories provide the step-3 chips — no manual
+    // category creation needed.
     await page.getByTestId("onboarding-skip").click();
     await expect(page.getByTestId("onboarding-flow")).toBeHidden({
-      timeout: 5000,
-    });
-    await page.getByTestId("tab-categories").click();
-    await page.waitForURL((url) => url.pathname === "/categories");
-    await page.getByTestId("categories-create-fab").click();
-    await page.getByTestId("drawer-name").fill("Onboard Coffee");
-    await page.getByTestId("drawer-save").click();
-    await expect(page.getByTestId("category-edit-drawer")).toBeHidden({
       timeout: 5000,
     });
     await clearOnboardingFlag(page);
@@ -105,21 +99,15 @@ test.describe("P1-08 onboarding", () => {
       timeout: 5000,
     });
 
-    // Step 3 — log the first expense (defaults to today).
+    // Step 3 — pick a seeded category, then log (prefilled: no chip tap).
+    await page.locator('[data-testid^="onboarding-pick-"]').first().click();
     await page.getByTestId("onboarding-log-first").click();
     await expect(page.getByTestId("sheet-content")).toBeVisible({
       timeout: 10000,
     });
     await page.getByTestId("key-4").click();
     await page.getByTestId("key-2").click();
-    const chipCount = await page.getByTestId("leaf-chip").count();
-    if (chipCount > 0) {
-      await page.getByTestId("leaf-chip").first().click();
-    } else {
-      await page.getByTestId("browse-toggle").click();
-      await page.getByTestId("browse-parent").first().click();
-      await page.getByTestId("browse-leaf").first().click();
-    }
+    await page.getByTestId("quick-log-save-button").click();
     await expect(page.getByTestId("sheet-content")).toBeHidden({
       timeout: 5000,
     });

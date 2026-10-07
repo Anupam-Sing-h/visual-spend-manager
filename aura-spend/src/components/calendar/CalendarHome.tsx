@@ -13,6 +13,7 @@ import {
   hydrateViewPrefs,
   useAppStore,
 } from "@/stores/useAppStore";
+import { ensureSeedTaxonomy } from "@/services/storage/seedTaxonomy";
 import { swipeDirection, usePeriodNav } from "@/hooks/usePeriodNav";
 
 /**
@@ -102,6 +103,10 @@ export default function CalendarHome() {
     setToday(now);
     void getRepository()
       .then((repo) => repo.materializeAutoLogBills(now))
+      .catch(() => undefined);
+    // P1-08a: seed the starter taxonomy once on fresh vaults (no-op after).
+    void getRepository()
+      .then((repo) => ensureSeedTaxonomy(repo))
       .catch(() => undefined);
   }, [getRepository]);
 

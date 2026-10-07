@@ -16,7 +16,7 @@ export type { CalendarViewMode } from "@/lib/view-prefs";
  * FORBIDDEN here — drawers re-read live state from the storage seam.
  */
 export type ActiveDrawer =
-  | { name: "quick-log"; prefillDate?: string }
+  | { name: "quick-log"; prefillDate?: string; prefillCategoryId?: string }
   | { name: "day-detail"; date: string }
   | { name: "bill-detail"; billId: string }
   | { name: "edit-transaction"; transactionId: string }
@@ -58,7 +58,7 @@ interface AppStoreState {
   setActiveMonth: (month: string) => void;
   setActiveDate: (date: string) => void;
   setViewMode: (mode: CalendarViewMode) => void;
-  openQuickLog: (prefillDate?: string) => void;
+  openQuickLog: (prefillDate?: string, prefillCategoryId?: string) => void;
   openDayDetail: (date: string) => void;
   openBillDetail: (billId: string) => void;
   openTransactionEditor: (transactionId: string) => void;
@@ -104,10 +104,12 @@ export const useAppStore = create<AppStoreState>()((set, get) => ({
     persistViewPrefs(get());
   },
 
-  openQuickLog: (prefillDate) =>
+  openQuickLog: (prefillDate, prefillCategoryId) =>
     set(
-      prefillDate
-        ? { activeDrawer: { name: "quick-log", prefillDate } }
+      prefillDate || prefillCategoryId
+        ? {
+            activeDrawer: { name: "quick-log", prefillDate, prefillCategoryId },
+          }
         : { activeDrawer: { name: "quick-log" } }
     ),
 
