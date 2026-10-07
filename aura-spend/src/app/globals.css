@@ -738,6 +738,27 @@ body {
   }
 }
 
+/* Heatmap bloom (P1-07 §7.2): first paint of a month only, tints fade in
+   on a diagonal stagger ((row + col) × 12 ms). Worst case (row 5, col 6):
+   132 ms delay + 200 ms fade = 332 ms total (≤ 400 ms budget). Mount-only
+   CSS: live data updates reuse the same nodes, so the bloom never replays
+   mid-month; month changes remount through the period content key (P1-06).
+   Opacity only — no layout shift; absent under reduced motion. */
+@keyframes heat-bloom {
+  from {
+    opacity: 0;
+  }
+}
+.heat-bloom {
+  animation: heat-bloom 200ms ease-out both;
+  animation-delay: calc((var(--cell-row, 0) + var(--cell-col, 0)) * 12ms);
+}
+@media (prefers-reduced-motion: reduce) {
+  .heat-bloom {
+    animation: none;
+  }
+}
+
 /* Period transitions (P1-06 §7.2 · D5): the grid slides ±16 px and fades
    in the swipe/chevron direction (160 ms out, 240 ms in); the month label
    cross-slides. View Transitions path first, CSS slide-in fallback second

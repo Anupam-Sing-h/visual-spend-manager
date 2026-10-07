@@ -75,4 +75,12 @@ describe("DayCell selection and today markers", () => {
     await user.click(screen.getByTestId("day-cell"));
     expect(onSelect).toHaveBeenCalledWith("2026-08-14");
   });
+
+  it("carries the diagonal bloom coordinates (P1-07)", () => {
+    render(<DayCell {...BASE} bloomRow={5} bloomCol={6} />);
+    const cell = screen.getByTestId("day-cell");
+    expect(cell.className).toContain("heat-bloom");
+    expect(cell.style.getPropertyValue("--cell-row")).toBe("5");
+    expect(cell.style.getPropertyValue("--cell-col")).toBe("6");
+  });
 });

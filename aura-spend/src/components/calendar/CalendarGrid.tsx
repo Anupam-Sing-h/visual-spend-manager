@@ -109,8 +109,8 @@ export function CalendarGrid({ yearMonth, todayIso }: CalendarGridProps) {
       </div>
 
       <div className="grid grid-cols-7 gap-1">
-        {matrix.flatMap((week) =>
-          week.map((cell) => {
+        {matrix.flatMap((week, row) =>
+          week.map((cell, col) => {
             const total = dailySpend?.[cell.isoDate];
             return (
               <DayCell
@@ -125,6 +125,8 @@ export function CalendarGrid({ yearMonth, todayIso }: CalendarGridProps) {
                     ? lastLoggedAt.at
                     : null
                 }
+                bloomRow={row}
+                bloomCol={col}
                 totalLabel={
                   total === undefined || total === 0
                     ? null

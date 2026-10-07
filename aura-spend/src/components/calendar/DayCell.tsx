@@ -34,6 +34,13 @@ interface DayCellProps {
    * stays on the cell for e2e; the keyed span remounts per log to replay).
    */
   receiveKey?: number | null;
+  /**
+   * Bloom coordinates (P1-07): grid row/column drive the diagonal stagger
+   * via `--cell-row`/`--cell-col`. Mount-only CSS — data updates never
+   * replay the bloom.
+   */
+  bloomRow?: number;
+  bloomCol?: number;
   /** Formatted daily total; null renders the calm em-dash placeholder. */
   totalLabel: string | null;
   /**
@@ -68,6 +75,8 @@ export const DayCell = memo(function DayCell({
   isToday,
   selected = false,
   receiveKey = null,
+  bloomRow = 0,
+  bloomCol = 0,
   totalLabel,
   totalExactLabel,
   heatClassName,
@@ -89,9 +98,10 @@ export const DayCell = memo(function DayCell({
       data-just-logged={receiveKey !== null ? "true" : undefined}
       onClick={() => onSelect(isoDate)}
       aria-label={`${isoDate}${spokenTotal ? `, spent ${spokenTotal}` : ", no spending"}`}
+      style={{ "--cell-row": bloomRow, "--cell-col": bloomCol } as React.CSSProperties}
       className={cn(
         // ~46px square on a 390pt viewport — comfortably ≥44pt (PRD §8.4).
-        "relative flex aspect-square min-h-11 min-w-11 flex-col items-stretch justify-between rounded-lg p-1 text-left transition-colors",
+        "heat-bloom relative flex aspect-square min-h-11 min-w-11 flex-col items-stretch justify-between rounded-lg p-1 text-left transition-colors",
         heatClassName,
         !inMonth && "opacity-40",
         v2 && selected && "ring-1 ring-hairline ring-offset-0 outline-none",
