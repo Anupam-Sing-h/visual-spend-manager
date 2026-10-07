@@ -39,6 +39,15 @@ const DayTimeline = dynamic(
   () => import("@/components/calendar/DayTimeline").then((m) => m.DayTimeline),
   { ssr: false, loading: () => <BlockSkeleton height="h-40" /> }
 );
+// P1-08: first-run onboarding rides its own chunk — the calendar initial
+// graph never includes it (size gate proves this).
+const OnboardingHost = dynamic(
+  () =>
+    import("@/components/onboarding/OnboardingFlow").then(
+      (m) => m.OnboardingHost
+    ),
+  { ssr: false }
+);
 
 function BlockSkeleton({ height }: { height: string }) {
   return (
@@ -153,6 +162,7 @@ export default function CalendarHome() {
       )}
 
       <CalendarDrawers />
+      <OnboardingHost />
     </div>
   );
 }

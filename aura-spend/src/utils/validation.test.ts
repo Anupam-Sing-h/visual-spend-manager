@@ -885,6 +885,33 @@ describe("Detailed schema branch coverage", () => {
     expect(v.safeParse(AppSettingsSchema, settings).success).toBe(true);
   });
 
+  it("covers AppSettingsSchema with onboardingCompletedAt (P1-08)", () => {
+    const base = {
+      theme: "frost-light" as const,
+      accentColor: "emerald" as const,
+      currencyCode: "INR" as const,
+      autoSnapshotEnabled: true,
+      reduceTransparency: false,
+      hapticFeedbackEnabled: true,
+      privacyShieldEnabled: false,
+    };
+    // Absent (pre-P1-08 rows) validates — forward-compatible, no migration.
+    expect(v.safeParse(AppSettingsSchema, base).success).toBe(true);
+    // Present stamps validate; malformed stamps reject.
+    expect(
+      v.safeParse(AppSettingsSchema, {
+        ...base,
+        onboardingCompletedAt: "2026-10-07T12:00:00.000Z",
+      }).success
+    ).toBe(true);
+    expect(
+      v.safeParse(AppSettingsSchema, {
+        ...base,
+        onboardingCompletedAt: "not-a-timestamp",
+      }).success
+    ).toBe(false);
+  });
+
   it("covers TransactionInputSchema with billId and recurring frequencies", () => {
     const tx = {
       ...validTxInput,
