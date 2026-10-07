@@ -3,12 +3,9 @@
 import { useCallback } from "react";
 import { format } from "date-fns";
 import { ChevronLeft, ChevronRight } from "lucide-react";
-import { motion, useReducedMotion } from "motion/react";
 import { useShallow } from "zustand/react/shallow";
 import { useAppStore } from "@/stores/useAppStore";
-import { shiftYearMonth } from "@/utils/projection";
-
-const SWIPE_THRESHOLD_PX = 56;
+import { usePeriodNav } from "@/hooks/usePeriodNav";
 
 /**
  * Month navigation header (PRD FR-CAL-06 · stitch screen 1 header region).
@@ -18,27 +15,22 @@ const SWIPE_THRESHOLD_PX = 56;
  * a stale offset (a controlled-prop variant desynced under double-clicks —
  * caught by the selector round-trip test). Instant perceived switching
  * (<100 ms): the action only flips the store key; grids/KPIs re-derive
- * synchronously from memoized data. Swipe AND chevrons AND arrow keys work;
- * no route change ever happens (I14). Title is client-formatted (I07).
+ * synchronously from memoized data. Chevrons AND arrow keys work; swipes are
+ * owned by the single period gesture in CalendarHome (P1-06 · D5) — the old
+ * header-local drag is merged away. No route change ever happens (I14).
+ * Title is client-formatted (I07).
  */
 export function MonthHeader() {
-  const { yearMonth, setActiveMonth } = useAppStore(
+  const { yearMonth } = useAppStore(
     useShallow((s) => ({
       yearMonth: s.activeMonth,
-      setActiveMonth: s.setActiveMonth,
     }))
   );
-  const reduceMotion = useReducedMotion();
+  // P1-06: chevrons/keys ride the shared period transition (month-only).
+  const { goMonthPrev, goMonthNext } = usePeriodNav();
 
-  const goPrev = useCallback(() => {
-    const current = useAppStore.getState().activeMonth;
-    if (current !== null) setActiveMonth(shiftYearMonth(current, -1));
-  }, [setActiveMonth]);
-
-  const goNext = useCallback(() => {
-    const current = useAppStore.getState().activeMonth;
-    if (current !== null) setActiveMonth(shiftYearMonth(current, 1));
-  }, [setActiveMonth]);
+  const goPrev = useCallback(() => goMonthPrev(), [goMonthPrev]);
+  const goNext = useCallback(() => goMonthNext(), [goMonthNext]);
 
   function handleKeyDown(event: React.KeyboardEvent) {
     if (event.key === "ArrowLeft") {
@@ -67,16 +59,9 @@ export function MonthHeader() {
   // slot on every month-scoped screen, so the month target sits at
   // identical coordinates across tabs.
   return (
-    <motion.div
+    <div
       data-testid="month-header"
       onKeyDown={handleKeyDown}
-      drag={reduceMotion ? false : "x"}
-      dragConstraints={{ left: 0, right: 0 }}
-      dragElastic={0.18}
-      onDragEnd={(_, info) => {
-        if (info.offset.x <= -SWIPE_THRESHOLD_PX) goNext();
-        else if (info.offset.x >= SWIPE_THRESHOLD_PX) goPrev();
-      }}
       className="flex w-full items-center"
     >
       <div className="flex w-full items-center rounded-full border border-hairline bg-card p-1 shadow-sm">
@@ -91,7 +76,7 @@ export function MonthHeader() {
         </button>
 
         <h2
-          className="min-w-24 flex-1 select-none text-center text-body tabular text-text-primary"
+          className="vt-label min-w-24 flex-1 select-none text-center text-body tabular text-text-primary"
           suppressHydrationWarning
         >
           {title}
@@ -107,6 +92,6 @@ export function MonthHeader() {
           <ChevronRight size={15} strokeWidth={1.5} aria-hidden="true" />
         </button>
       </div>
-    </motion.div>
+    </div>
   );
 }

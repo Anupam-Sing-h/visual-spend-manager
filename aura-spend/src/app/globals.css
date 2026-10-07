@@ -738,6 +738,76 @@ body {
   }
 }
 
+/* Period transitions (P1-06 §7.2 · D5): the grid slides ±16 px and fades
+   in the swipe/chevron direction (160 ms out, 240 ms in); the month label
+   cross-slides. View Transitions path first, CSS slide-in fallback second
+   (synchronous commit + remount replay), instant commit under reduced
+   motion (handled in usePeriodNav). Transform + opacity only. */
+@keyframes slide-in {
+  from {
+    transform: translateX(var(--slide-from, -16px));
+    opacity: 0;
+  }
+  to {
+    transform: translateX(0);
+    opacity: 1;
+  }
+}
+[data-slide-phase="in"] .slide-enter {
+  animation: slide-in var(--dur-base) var(--ease-out);
+}
+.vt-grid {
+  view-transition-name: cal-period;
+}
+.vt-label {
+  view-transition-name: cal-label;
+}
+::view-transition-old(cal-period) {
+  animation: 160ms ease-in both vt-slide-out;
+}
+::view-transition-new(cal-period) {
+  animation: 240ms ease-out both vt-slide-in;
+}
+::view-transition-old(cal-label),
+::view-transition-new(cal-label) {
+  animation-duration: 200ms;
+}
+::view-transition-old(cal-label) {
+  animation-name: vt-label-out;
+}
+::view-transition-new(cal-label) {
+  animation-name: vt-label-in;
+}
+@keyframes vt-slide-out {
+  to {
+    transform: translateX(var(--vt-x, -16px));
+    opacity: 0;
+  }
+}
+@keyframes vt-slide-in {
+  from {
+    transform: translateX(calc(var(--vt-x, -16px) * -1));
+    opacity: 0;
+  }
+}
+@keyframes vt-label-out {
+  to {
+    transform: translateX(calc(var(--vt-x, -16px) * 0.5));
+    opacity: 0;
+  }
+}
+@keyframes vt-label-in {
+  from {
+    transform: translateX(calc(var(--vt-x, -16px) * -0.5));
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  [data-slide-phase="in"] .slide-enter {
+    animation: none;
+  }
+}
+
 .safe-bottom {
   padding-bottom: env(safe-area-inset-bottom);
 }
