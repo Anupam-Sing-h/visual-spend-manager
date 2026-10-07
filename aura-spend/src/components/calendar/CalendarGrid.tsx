@@ -48,6 +48,8 @@ export function CalendarGrid({ yearMonth, todayIso }: CalendarGridProps) {
   const openDayDetail = useAppStore((s) => s.openDayDetail);
   // P1-04: the selected day carries a hairline ring (DayCell `selected`).
   const activeDate = useAppStore((s) => s.activeDate);
+  // P1-05 log→land: the stamped date's cell plays the receive pulse.
+  const lastLoggedAt = useAppStore((s) => s.lastLoggedAt);
 
   /**
    * Band resolution is memoized per (month data, cap) — recomputed once per
@@ -118,6 +120,11 @@ export function CalendarGrid({ yearMonth, todayIso }: CalendarGridProps) {
                 inMonth={cell.inMonth}
                 isToday={cell.isToday}
                 selected={cell.isoDate === activeDate}
+                receiveKey={
+                  lastLoggedAt !== null && lastLoggedAt.date === cell.isoDate
+                    ? lastLoggedAt.at
+                    : null
+                }
                 totalLabel={
                   total === undefined || total === 0
                     ? null

@@ -76,6 +76,7 @@
   --dur-press: 90ms;
   --dur-quick: 160ms;
   --dur-base: 240ms;
+  --dur-roll: 320ms;
   --dur-slow: 360ms;
   --ease-out: cubic-bezier(0.2, 0, 0, 1);
   --ease-in: cubic-bezier(0.4, 0, 1, 1);
@@ -709,6 +710,32 @@ body {
   .heat-over:not(:focus-visible) {
   outline: 1.5px solid var(--heat-over-ring);
   outline-offset: -1.5px;
+}
+
+/* Log → land receive pulse (P1-05 §7.2): a calm accent bloom (peak 25%
+   opacity) plays once per landing over 240 ms while the cell's own tint
+   crossfades underneath (cells already carry `transition-colors`).
+   Transform + opacity only, so there is no layout shift; instant under
+   reduced motion. The `data-just-logged` marker lives on the cell for e2e;
+   the keyed inner span remounts per log so the pulse replays. */
+@keyframes cell-receive {
+  0% { transform: scale(0.96); opacity: 0; }
+  35% { transform: scale(1); opacity: 0.25; }
+  100% { transform: scale(1); opacity: 0; }
+}
+.cell-receive {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  background-color: var(--accent-primary);
+  opacity: 0;
+  animation: cell-receive var(--dur-base) var(--ease-out);
+}
+@media (prefers-reduced-motion: reduce) {
+  .cell-receive {
+    animation: none;
+  }
 }
 
 .safe-bottom {

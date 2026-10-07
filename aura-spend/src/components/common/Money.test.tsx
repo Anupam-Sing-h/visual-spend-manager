@@ -35,6 +35,14 @@ describe("Money", () => {
     expect(eur.container.querySelector(".sr-only")!.textContent).toContain("142,50");
   });
 
+  it("srCents announces the final figure while the display rolls (§7.1)", () => {
+    const { container } = render(
+      <Money cents={100} currency="USD" locale="en-US" precision="auto" srCents={14250} />
+    );
+    expect(container.querySelector('[aria-hidden="true"]')!.textContent).toContain("1");
+    expect(container.querySelector(".sr-only")!.textContent).toBe("$142.50");
+  });
+
   it("uses the true minus U+2212 for negatives, never hyphen-minus", () => {
     const { container } = render(<Money cents={-5000} currency="USD" locale="en-US" precision="auto" />);
     const text = container.textContent!;

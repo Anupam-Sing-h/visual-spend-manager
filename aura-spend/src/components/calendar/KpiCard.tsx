@@ -8,6 +8,7 @@ import {
   useLiveSettings,
 } from "@/services/storage/live";
 import { Money } from "@/components/common/Money";
+import { useRollingNumber } from "@/hooks/useRollingNumber";
 import {
   daysElapsedFor,
   daysInYearMonth,
@@ -116,11 +117,18 @@ export function KpiCard({ yearMonth, todayIso }: KpiCardProps) {
   const leftCents =
     capCents !== null && spentCents !== null ? capCents - spentCents : null;
   const isOver = leftCents !== null && leftCents < 0;
+  // P1-05: totals count up instead of jumping (mount renders exact; motion
+  // plays only on changes). Null-safe: the hooks always run, "—" bypasses them.
+  const rolledSpent = useRollingNumber(spentCents ?? 0);
+  const rolledCap = useRollingNumber(capCents ?? 0);
+  const rolledLeft = useRollingNumber(leftCents === null ? 0 : Math.abs(leftCents));
+  const rolledProjected = useRollingNumber(projectedCents ?? 0);
+  const rolledAllowance = useRollingNumber(dailyAllowanceCents ?? 0);
   // P1-02: shared <Money> (auto precision in summaries); sr-only exact text
   // keeps getByText-style assertions working via `.sr-only` selectors.
   const overMoney =
     isOver && leftCents !== null ? (
-      <Money cents={-leftCents} currency={currency} precision="auto" />
+      <Money cents={rolledLeft} currency={currency} precision="auto" srCents={-leftCents} />
     ) : null;
 
   if (isCollapsed) {
@@ -136,11 +144,11 @@ export function KpiCard({ yearMonth, todayIso }: KpiCardProps) {
             className={cn("font-bold tabular currency-sensitive", KPI_STATUS_CLASS[spentStatus])}
             data-status={spentCents === null ? undefined : spentStatus}
           >
-            {spentCents === null ? "—" : <Money cents={spentCents} currency={currency} precision="auto" />}
+            {spentCents === null ? "—" : <Money cents={rolledSpent} currency={currency} precision="auto" srCents={spentCents} />}
           </span>
           {capCents !== null && (
             <span className="text-label text-text-secondary">
-              / <Money cents={capCents} currency={currency} precision="auto" />
+              / <Money cents={rolledCap} currency={currency} precision="auto" srCents={capCents} />
             </span>
           )}
           {usedPercent !== null && leftCents !== null && (
@@ -154,7 +162,7 @@ export function KpiCard({ yearMonth, todayIso }: KpiCardProps) {
               {overMoney !== null ? (
                 <>{overMoney} over</>
               ) : (
-                <><Money cents={leftCents!} currency={currency} precision="auto" /> left</>
+                <><Money cents={rolledLeft} currency={currency} precision="auto" srCents={leftCents!} /> left</>
               )}
             </span>
           )}
@@ -184,7 +192,7 @@ export function KpiCard({ yearMonth, todayIso }: KpiCardProps) {
           className={cn("text-currency tabular currency-sensitive", KPI_STATUS_CLASS[spentStatus])}
           data-status={spentCents === null ? undefined : spentStatus}
         >
-          {spentCents === null ? "—" : <Money cents={spentCents} currency={currency} precision="auto" />}
+          {spentCents === null ? "—" : <Money cents={rolledSpent} currency={currency} precision="auto" srCents={spentCents} />}
         </span>
       </div>
 
@@ -222,7 +230,7 @@ export function KpiCard({ yearMonth, todayIso }: KpiCardProps) {
               KPI_STATUS_CLASS[spentStatus]
             )}
           >
-            {leftCents === null ? "—" : <Money cents={Math.abs(leftCents)} currency={currency} precision="auto" />}
+            {leftCents === null ? "—" : <Money cents={rolledLeft} currency={currency} precision="auto" srCents={Math.abs(leftCents)} />}
           </dd>
         </div>
         <div className="text-right">
@@ -238,7 +246,7 @@ export function KpiCard({ yearMonth, todayIso }: KpiCardProps) {
           >
             {projectedCents === null
               ? "—"
-              : <Money cents={projectedCents} currency={currency} precision="auto" />}
+              : <Money cents={rolledProjected} currency={currency} precision="auto" srCents={projectedCents} />}
           </dd>
         </div>
       </dl>
@@ -262,7 +270,7 @@ export function KpiCard({ yearMonth, todayIso }: KpiCardProps) {
             {overMoney !== null ? (
               <>{overMoney} over</>
             ) : (
-              dailyAllowanceCents !== null && <><Money cents={dailyAllowanceCents} currency={currency} precision="auto" />/day</>
+              dailyAllowanceCents !== null && <><Money cents={rolledAllowance} currency={currency} precision="auto" srCents={dailyAllowanceCents} />/day</>
             )}
           </span>
         </div>

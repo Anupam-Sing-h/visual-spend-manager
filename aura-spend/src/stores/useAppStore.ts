@@ -48,6 +48,12 @@ interface AppStoreState {
   reportsTab: ReportsTab;
   /** Donut ⇄ legend ⇄ ranked-list tri-sync selection (S05-T04). */
   reportsSegmentId: ReportsSegmentId | null;
+  /**
+   * Last Quick-Log landing (P1-05 log→land): date + monotonic stamp driving
+   * the target cell's receive pulse. Ephemeral — never persisted, never an
+   * entity (I10/I11: data stays in the repository).
+   */
+  lastLoggedAt: { date: string; at: number } | null;
 
   setActiveMonth: (month: string) => void;
   setActiveDate: (date: string) => void;
@@ -60,6 +66,7 @@ interface AppStoreState {
   setSubtreeFilter: (categoryId: string | null) => void;
   setReportsTab: (tab: ReportsTab) => void;
   setReportsSegment: (segmentId: ReportsSegmentId | null) => void;
+  markLogged: (date: string) => void;
 }
 
 /**
@@ -76,6 +83,7 @@ export const useAppStore = create<AppStoreState>()((set, get) => ({
   subtreeFilterId: null,
   reportsTab: "overview",
   reportsSegmentId: null,
+  lastLoggedAt: null,
 
   setActiveMonth: (month) => {
     if (!isValidYearMonth(month)) return;
@@ -120,6 +128,10 @@ export const useAppStore = create<AppStoreState>()((set, get) => ({
   setSubtreeFilter: (subtreeFilterId) => set({ subtreeFilterId }),
   setReportsTab: (reportsTab) => set({ reportsTab }),
   setReportsSegment: (reportsSegmentId) => set({ reportsSegmentId }),
+  markLogged: (date) => {
+    if (!isValidIsoDate(date)) return;
+    set({ lastLoggedAt: { date, at: Date.now() } });
+  },
 }));
 
 function persistViewPrefs(state: AppStoreState): void {

@@ -41,7 +41,7 @@ describe("motion token guard", () => {
     expect(spring.press).toMatchObject({ type: "spring", stiffness: 500, damping: 30 });
     expect(spring.pill).toMatchObject({ type: "spring", stiffness: 400, damping: 34 });
     expect(tween.tree).toMatchObject({ duration: 0.18, ease: "easeOut" });
-    expect(dur).toEqual({ press: 0.09, quick: 0.16, base: 0.24, slow: 0.36 });
+    expect(dur).toEqual({ press: 0.09, quick: 0.16, base: 0.24, roll: 0.32, slow: 0.36 });
     expect(PRESS_SCALE).toBe(0.97);
   });
 });

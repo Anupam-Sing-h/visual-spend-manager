@@ -28,6 +28,7 @@ export const dur = {
   press: 0.09,
   quick: 0.16,
   base: 0.24,
+  roll: 0.32,
   slow: 0.36,
 } as const;
 

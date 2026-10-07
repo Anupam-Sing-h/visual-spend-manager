@@ -64,6 +64,29 @@ describe("useAppStore (S03-T01)", () => {
     expect(state.activeMonth).toBe("2026-09");
   });
 
+  it("markLogged stamps the landing date without persisting it (P1-05)", async () => {
+    const { useAppStore } = await importStore();
+    expect(useAppStore.getState().lastLoggedAt).toBeNull();
+    act(() => {
+      useAppStore.getState().markLogged("2026-08-14");
+    });
+    const stamped = useAppStore.getState().lastLoggedAt!;
+    expect(stamped.date).toBe("2026-08-14");
+    expect(typeof stamped.at).toBe("number");
+    // Re-logging replaces the stamp (replays the receive pulse).
+    act(() => {
+      useAppStore.getState().markLogged("2026-08-14");
+    });
+    expect(useAppStore.getState().lastLoggedAt!.at).toBeGreaterThanOrEqual(stamped.at);
+    // Malformed dates never stamp; view prefs stay untouched.
+    act(() => {
+      useAppStore.getState().markLogged("not-a-date");
+    });
+    expect(useAppStore.getState().lastLoggedAt!.date).toBe("2026-08-14");
+    const raw = JSON.parse(localStorage.getItem("auraspend-view-prefs") ?? "{}");
+    expect(raw).not.toHaveProperty("lastLoggedAt");
+  });
+
   describe("fine-grained selector re-render isolation (render-count assertions)", () => {
     it("updating activeDate re-renders ONLY the component subscribed to it", async () => {
       const { useAppStore } = await importStore();

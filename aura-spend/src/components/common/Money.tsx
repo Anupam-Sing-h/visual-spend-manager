@@ -15,6 +15,12 @@ export interface MoneyProps {
   precision?: "auto" | "exact";
   /** BCP-47 locale override (defaults to the device locale; tests use en-IN). */
   locale?: string;
+  /**
+   * Cents announced to screen readers. Defaults to the displayed cents;
+   * pass the FINAL figure when the display rolls towards it (§7.1: screen
+   * readers get final values only).
+   */
+  srCents?: number;
   className?: string;
   testId?: string;
 }
@@ -36,11 +42,12 @@ export function Money({
   currency,
   precision = "auto",
   locale,
+  srCents,
   className,
   testId,
 }: MoneyProps) {
   const rounded = Math.round(cents);
-  const exact = withTrueMinus(formatCents(rounded, currency, locale));
+  const exact = withTrueMinus(formatCents(Math.round(srCents ?? cents), currency, locale));
   const parts = getCurrencyFormatter(currency, locale).formatToParts(rounded / 100);
   const fractionText = parts
     .filter((p) => p.type === "fraction")

@@ -165,6 +165,8 @@ export function QuickLogDrawer() {
           ? undefined
           : (details.recurrence as Exclude<RecurrenceChoice, "none">),
     });
+    // P1-05 log→land: stamp the landing date for the target cell's pulse.
+    useAppStore.getState().markLogged(writeDate);
     // Receipt attaches AFTER the owning row exists; intake guards already
     // ran client-side on selection (FR-LOG-04).
     if (receiptFile !== null) {

@@ -28,6 +28,12 @@ interface DayCellProps {
   isToday: boolean;
   /** Active (selected) day — always visibly ringed (P1-04). */
   selected?: boolean;
+  /**
+   * Log→land stamp (P1-05): monotonic marker of the expense that landed on
+   * this date, or null. Drives the one-shot receive pulse (`data-just-logged`
+   * stays on the cell for e2e; the keyed span remounts per log to replay).
+   */
+  receiveKey?: number | null;
   /** Formatted daily total; null renders the calm em-dash placeholder. */
   totalLabel: string | null;
   /**
@@ -61,6 +67,7 @@ export const DayCell = memo(function DayCell({
   inMonth,
   isToday,
   selected = false,
+  receiveKey = null,
   totalLabel,
   totalExactLabel,
   heatClassName,
@@ -79,6 +86,7 @@ export const DayCell = memo(function DayCell({
       data-in-month={inMonth ? "true" : "false"}
       data-today={isToday ? "true" : undefined}
       data-selected={selected ? "true" : undefined}
+      data-just-logged={receiveKey !== null ? "true" : undefined}
       onClick={() => onSelect(isoDate)}
       aria-label={`${isoDate}${spokenTotal ? `, spent ${spokenTotal}` : ", no spending"}`}
       className={cn(
@@ -145,6 +153,14 @@ export const DayCell = memo(function DayCell({
       >
         {totalLabel ?? "—"}
       </span>
+
+      {receiveKey !== null && (
+        <span
+          key={receiveKey}
+          aria-hidden="true"
+          className="cell-receive"
+        />
+      )}
     </button>
   );
 });
