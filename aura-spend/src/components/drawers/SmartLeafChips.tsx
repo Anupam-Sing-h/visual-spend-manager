@@ -86,7 +86,7 @@ export const SmartLeafChips = memo(function SmartLeafChips({
                 >
                   <Icon size={15} strokeWidth={1.5} />
                 </span>
-                <span className="w-full truncate px-1 text-center text-[10px] font-semibold uppercase leading-none text-text-secondary">
+                <span className="w-full min-h-[28px] px-1 text-center text-[11px] font-medium normal-case leading-tight text-text-secondary line-clamp-2">
                   {category.name}
                 </span>
               </button>

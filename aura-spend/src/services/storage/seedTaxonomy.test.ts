@@ -31,6 +31,17 @@ describe("ensureSeedTaxonomy", () => {
     expect(settings.taxonomySeededAt).toMatch(/^\d{4}-\d{2}-\d{2}T/);
   });
 
+  it("gives Restaurants and Groceries distinct icons (P1-10)", async () => {
+    await ensureSeedTaxonomy(repo);
+    const nodes = await repo.getAllCategoryNodes();
+    const byName = new Map(nodes.map((n) => [n.name, n]));
+    const restaurants = byName.get("Restaurants")!;
+    const groceries = byName.get("Groceries")!;
+    expect(restaurants.icon).toBeDefined();
+    expect(groceries.icon).toBeDefined();
+    expect(restaurants.icon).not.toBe(groceries.icon);
+  });
+
   it("is a no-op on the second run (marker guards reseeding)", async () => {
     await ensureSeedTaxonomy(repo);
     const again = await ensureSeedTaxonomy(repo);

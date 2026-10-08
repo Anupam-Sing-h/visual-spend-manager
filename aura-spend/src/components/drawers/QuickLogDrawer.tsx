@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { format, parseISO } from "date-fns";
 import { CalendarDays, ChevronDown, LayoutGrid } from "lucide-react";
 import { SheetShell } from "./SheetShell";
@@ -65,6 +65,25 @@ export function QuickLogDrawer() {
     : undefined;
 
   const [display, setDisplay] = useState("0");
+  // P1-10: digit enter/exit overlay + invalid shake. The exiting value
+  // lingers 130 ms under the entering one; each rejected press remounts
+  // the amount (key bump) to replay the shake.
+  const [prevDisplay, setPrevDisplay] = useState<string | null>(null);
+  const [shakeKey, setShakeKey] = useState(0);
+  const displayRef = useRef("0");
+  const exitTimer = useRef<number | null>(null);
+
+  useEffect(() => {
+    const old = displayRef.current;
+    if (old === display) return;
+    displayRef.current = display;
+    setPrevDisplay(old);
+    if (exitTimer.current !== null) window.clearTimeout(exitTimer.current);
+    exitTimer.current = window.setTimeout(() => setPrevDisplay(null), 130);
+    return () => {
+      if (exitTimer.current !== null) window.clearTimeout(exitTimer.current);
+    };
+  }, [display]);
   // Fresh amount on every open — no stale carry-over between sessions.
   useEffect(() => {
     if (open) setDisplay("0");
@@ -225,14 +244,26 @@ export function QuickLogDrawer() {
             {isToday ? null : <span className="sr-only"> (not today)</span>}
           </span>
           <p
-            className="mt-2 flex items-baseline gap-1 text-text-primary"
+            key={shakeKey}
+            className={cn("mt-2 flex items-baseline gap-1 text-text-primary", shakeKey > 0 && "shake")}
             data-testid="amount-display"
             aria-live="polite"
             aria-label={`Amount ${display}`}
           >
             <span className="text-currency text-text-secondary">{symbol}</span>
-            <span className="text-[48px] font-bold leading-none tracking-tight tabular">
-              {display}
+            <span className="relative inline-block text-[48px] font-bold leading-none tracking-tight tabular">
+              <span key={display} className="digit-enter">
+                {display}
+              </span>
+              {prevDisplay !== null && prevDisplay !== display && (
+                <span
+                  key={`prev-${prevDisplay}`}
+                  aria-hidden="true"
+                  className="digit-exit absolute inset-0"
+                >
+                  {prevDisplay}
+                </span>
+              )}
             </span>
           </p>
         </div>
@@ -339,7 +370,11 @@ export function QuickLogDrawer() {
         })()}
 
         <div className="pb-8">
-          <NumpadKeypad display={display} onDisplayChange={setDisplay} />
+          <NumpadKeypad
+            display={display}
+            onDisplayChange={setDisplay}
+            onInvalidKey={() => setShakeKey((k) => k + 1)}
+          />
         </div>
       </div>
     </SheetShell>

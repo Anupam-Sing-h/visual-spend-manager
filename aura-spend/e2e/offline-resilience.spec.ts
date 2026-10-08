@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { dismissOnboardingIfPresent } from "./helpers";
 
 /**
  * PRD Audit #4 — Offline Resilience & Airplane-Mode Journey (S07-T05).
@@ -20,6 +21,7 @@ test.describe("PRD Audit #4 — Offline Resilience (S07-T05)", () => {
 
     await page.goto("/");
     await expect(page.getByTestId("calendar-grid")).toBeVisible();
+    await dismissOnboardingIfPresent(page);
 
     // Ensure all Serwist precache downloads are fully finished
     await page.waitForLoadState("networkidle");
@@ -114,6 +116,7 @@ test.describe("PRD Audit #4 — Offline Resilience (S07-T05)", () => {
   }) => {
     await page.goto("/");
     await expect(page.getByTestId("calendar-grid")).toBeVisible();
+    await dismissOnboardingIfPresent(page);
 
     await page.waitForLoadState("networkidle");
     await page.evaluate(async () => {

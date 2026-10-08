@@ -71,6 +71,23 @@ export async function waitForNumpad(page: Page) {
 }
 
 /**
+ * Dismiss first-run onboarding when present (P1-08 shows it on every fresh
+ * vault). Specs that model returning users call this right after the first
+ * paint; onboarding's own spec covers the fresh path.
+ */
+export async function dismissOnboardingIfPresent(page: Page) {
+  // Onboarding arrives asynchronously (live seam); wait for it either way.
+  const flow = page.getByTestId("onboarding-flow");
+  try {
+    await flow.waitFor({ state: "visible", timeout: 8000 });
+  } catch {
+    return;
+  }
+  await page.getByTestId("onboarding-skip").click();
+  await expect(flow).toBeHidden({ timeout: 5000 });
+}
+
+/**
  * Close drawer and verify it's hidden
  */
 export async function closeDrawer(page: Page) {

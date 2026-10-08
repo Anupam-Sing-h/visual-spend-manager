@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { openQuickLogDrawer } from "./helpers";
+import { dismissOnboardingIfPresent, openQuickLogDrawer } from "./helpers";
 
 declare global {
   interface Window {
@@ -78,6 +78,7 @@ test.describe("S03 — Calendar Hub", () => {
     await page.goto("/", { waitUntil: "networkidle" });
     await expect(page.getByTestId("calendar-grid")).toBeVisible();
     await expect(page.getByTestId("fab")).toBeVisible();
+    await dismissOnboardingIfPresent(page);
 
     // First run needs at least one category: create it via the browse picker
     // inside Quick-Log itself — proving the fallback path end-to-end too.
@@ -124,6 +125,7 @@ test.describe("S03 — Calendar Hub", () => {
   test("mode toggle persists across reload (FR-CAL-06)", async ({ page }) => {
     await page.goto("/", { waitUntil: "networkidle" });
     await expect(page.getByTestId("mode-toggle")).toBeVisible();
+    await dismissOnboardingIfPresent(page);
 
     await page.getByTestId("mode-week").click({ force: true });
     await expect(page.getByTestId("week-strip")).toBeVisible();
@@ -141,6 +143,7 @@ test.describe("S03 — Calendar Hub", () => {
   }) => {
     await page.goto("/", { waitUntil: "networkidle" });
     await expect(page.getByTestId("calendar-grid")).toBeVisible();
+    await dismissOnboardingIfPresent(page);
 
     // Log something first so groups have content (reuse quick path).
     await openQuickLogDrawer(page);
@@ -160,7 +163,9 @@ test.describe("S03 — Calendar Hub", () => {
     await page.locator('[data-testid="day-cell"][data-today="true"]').click({ force: true });
     await expect(page.getByTestId("sheet-content")).toBeVisible();
     await expect(page.getByTestId("log-on-this-day")).toBeVisible();
-
+    // The sheet settles asynchronously under load — bring the CTA into
+    // view before tapping (intent: the CTA works, not its fold position).
+    await page.getByTestId("log-on-this-day").scrollIntoViewIfNeeded();
     await page.getByTestId("log-on-this-day").click({ force: true });
     await expect(page.getByTestId("amount-display")).toContainText("0");
     // Prefilled to today: date pill renders a weekday name.

@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { dismissOnboardingIfPresent } from "./helpers";
 
 /**
  * P1-05 log → land (§7.2).
@@ -15,6 +16,7 @@ test.describe("P1-05 log-land", () => {
   }) => {
     await page.goto("/");
     await expect(page.getByTestId("calendar-grid")).toBeVisible();
+    await dismissOnboardingIfPresent(page);
 
     // Fresh vault needs a category: create one via the manager.
     await page.getByTestId("tab-categories").click();

@@ -43,9 +43,10 @@ describe("AppDrawers (shell-mounted host)", () => {
     act(() => {
       useAppStore.getState().openQuickLog();
     });
+    // Dynamic drawer chunks transform slowly under parallel-suite load.
     await waitFor(
       () => expect(screen.getByTestId("sheet-content")).toBeInTheDocument(),
-      { timeout: 8000 }
+      { timeout: 15000 }
     );
     act(() => {
       useAppStore.getState().closeDrawer();

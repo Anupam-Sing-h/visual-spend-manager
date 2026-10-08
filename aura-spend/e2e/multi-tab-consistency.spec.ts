@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { openQuickLogDrawer } from "./helpers";
+import { dismissOnboardingIfPresent, openQuickLogDrawer } from "./helpers";
 
 /**
  * PRD Audit #9 — Multi-Tab Consistency Smoke Suite (S07-T06).
@@ -26,6 +26,10 @@ test.describe("PRD Audit #9 — Multi-Tab Consistency (S07-T06)", () => {
 
     await expect(pageA.getByTestId("calendar-grid")).toBeVisible();
     await expect(pageB.getByTestId("calendar-grid")).toBeVisible();
+    // Onboarding sheets carry their own keypads — dismiss on both tabs so
+    // the drawer-isolation counts below observe a clean shell.
+    await dismissOnboardingIfPresent(pageA);
+    await dismissOnboardingIfPresent(pageB);
 
     // 2. Tab A creates a category first so taxonomy exists
     await pageA.getByTestId("tab-categories").click({ force: true });
@@ -103,6 +107,8 @@ test.describe("PRD Audit #9 — Multi-Tab Consistency (S07-T06)", () => {
 
     await expect(pageA.getByTestId("calendar-grid")).toBeVisible();
     await expect(pageB.getByTestId("calendar-grid")).toBeVisible();
+    await dismissOnboardingIfPresent(pageA);
+    await dismissOnboardingIfPresent(pageB);
 
     // Tab A opens QuickLog drawer - robust helper ensures full render
     await openQuickLogDrawer(pageA);

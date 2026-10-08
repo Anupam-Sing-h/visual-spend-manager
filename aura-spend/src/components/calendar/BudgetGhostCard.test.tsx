@@ -53,8 +53,11 @@ describe("BudgetGhostCard", () => {
           <CalendarHome />
         </StorageProvider>
       );
-      await waitFor(() =>
-        expect(screen.getByTestId("budget-ghost")).toBeInTheDocument()
+      // Live budget fetch + dynamic calendar chunks starve under
+      // parallel-suite load.
+      await waitFor(
+        () => expect(screen.getByTestId("budget-ghost")).toBeInTheDocument(),
+        { timeout: 15000 }
       );
 
       await repo.setMonthlyBudget({

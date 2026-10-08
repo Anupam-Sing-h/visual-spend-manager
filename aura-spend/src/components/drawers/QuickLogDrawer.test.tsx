@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act } from "react";
@@ -300,8 +300,7 @@ describe("QuickLogDrawer — the 2-Tap core path (S03-T08)", () => {
     expect(pill).toHaveTextContent("(not today)");
   }, 30000);
 
-  it("P1-08b: prefill category arrives selected with the save row ready", async () => {
-    const { coffee } = await seedTaxonomyWithUsage();
+  it("P1-08b: prefill category arrives selected with the save row ready", async () => {    const { coffee } = await seedTaxonomyWithUsage();
     const user = userEvent.setup();
     act(() =>
       useAppStore.getState().openQuickLog(undefined, coffee.id)
@@ -361,6 +360,41 @@ describe("QuickLogDrawer — the 2-Tap core path (S03-T08)", () => {
       const rows = await repo.getTransactionsByDate("2026-07-31");
       expect(rows.some((t) => t.amountCents === 45000)).toBe(false);
     });
+  }, 30000);
+
+  it("P1-10: typed digits enter with motion and the old value exits", async () => {
+    await seedTaxonomyWithUsage();
+    const user = userEvent.setup();
+    openQuickLog();
+    renderDrawer();
+
+    await waitFor(() => expect(screen.getByTestId("numpad")).toBeInTheDocument());
+    await user.click(screen.getByTestId("key-4"));
+    const entered = within(screen.getByTestId("amount-display")).getByText("4");
+    expect(entered.className).toContain("digit-enter");
+    // The exiting value lingers briefly under the entering one.
+    await waitFor(() =>
+      expect(
+        document.querySelector(".digit-exit")
+      ).not.toBeNull()
+    );
+    expect(document.querySelector(".digit-exit")!.textContent).toBe("0");
+  }, 30000);
+
+  it("P1-10: rejected presses shake the amount (grammar ceiling)", async () => {
+    await seedTaxonomyWithUsage();
+    const user = userEvent.setup();
+    openQuickLog();
+    renderDrawer();
+
+    await waitFor(() => expect(screen.getByTestId("numpad")).toBeInTheDocument());
+    // Fill all 9 integer places, then one rejected press.
+    for (const key of ["1", "2", "3", "4", "5", "6", "7", "8", "9", "9"]) {
+      await user.click(screen.getByTestId(`key-${key}`));
+    }
+    await waitFor(() =>
+      expect(screen.getByTestId("amount-display").className).toContain("shake")
+    );
   }, 30000);
 });
 

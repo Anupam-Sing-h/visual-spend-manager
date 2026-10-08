@@ -122,6 +122,25 @@ describe("NumpadKeypad (S03-T07)", () => {
     }
   });
 
+  it("digits render in medium weight (P1-10)", () => {
+    render(<Harness />);
+    expect(screen.getByTestId("key-5").className).toContain("font-medium");
+  });
+
+  it("rejected presses notify onInvalidKey for the shake (P1-10)", async () => {
+    const user = userEvent.setup();
+    const onInvalidKey = vi.fn();
+    render(
+      <NumpadKeypad
+        display="123456789"
+        onDisplayChange={() => undefined}
+        onInvalidKey={onInvalidKey}
+      />
+    );
+    await user.click(screen.getByTestId("key-1"));
+    expect(onInvalidKey).toHaveBeenCalledTimes(1);
+  });
+
   it("typing 450 mutates the display through the machine", async () => {
     const seen: string[] = [];
     const user = userEvent.setup();

@@ -1,4 +1,5 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
+import { dismissOnboardingIfPresent } from "./helpers";
 
 /**
  * P1-06 one swipe model (D5).
@@ -50,6 +51,7 @@ test.describe("P1-06 month transitions and one swipe model", () => {
   }) => {
     await page.goto("/");
     await expect(page.getByTestId("calendar-grid")).toBeVisible();
+    await dismissOnboardingIfPresent(page);
     const title = page.locator('[data-testid="month-header"] h2');
     await expect(title).toContainText("2026");
 
@@ -74,6 +76,7 @@ test.describe("P1-06 month transitions and one swipe model", () => {
   }) => {
     await page.goto("/");
     await expect(page.getByTestId("calendar-grid")).toBeVisible();
+    await dismissOnboardingIfPresent(page);
     await page.getByTestId("mode-week").click();
     const strip = page.getByTestId("week-strip");
     await expect(strip).toBeVisible();

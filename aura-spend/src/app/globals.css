@@ -759,6 +759,46 @@ body {
   }
 }
 
+/* Quick-Log amount motion (P1-10 §7.2): digits slide 6 px over 120 ms on
+   enter and exit; an invalid amount shakes 3 cycles ±4 px over 240 ms plus
+   the error haptic (fired by the keypad). Transform + opacity only. */
+@keyframes digit-enter {
+  from {
+    transform: translateY(6px);
+    opacity: 0;
+  }
+}
+.digit-enter {
+  display: inline-block;
+  animation: digit-enter 120ms var(--ease-out);
+}
+@keyframes digit-exit {
+  to {
+    transform: translateY(-6px);
+    opacity: 0;
+  }
+}
+.digit-exit {
+  animation: digit-exit 120ms var(--ease-in);
+}
+@keyframes invalid-shake {
+  0%, 100% { transform: translateX(0); }
+  20% { transform: translateX(-4px); }
+  40% { transform: translateX(4px); }
+  60% { transform: translateX(-4px); }
+  80% { transform: translateX(4px); }
+}
+.shake {
+  animation: invalid-shake 240ms;
+}
+@media (prefers-reduced-motion: reduce) {
+  .digit-enter,
+  .digit-exit,
+  .shake {
+    animation: none;
+  }
+}
+
 /* Period transitions (P1-06 §7.2 · D5): the grid slides ±16 px and fades
    in the swipe/chevron direction (160 ms out, 240 ms in); the month label
    cross-slides. View Transitions path first, CSS slide-in fallback second
