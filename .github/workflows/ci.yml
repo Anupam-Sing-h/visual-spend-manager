@@ -78,9 +78,14 @@ jobs:
           cache-dependency-path: aura-spend/package-lock.json
       - name: Install dependencies
         run: npm ci
+      - name: Clean previous build output
+        run: node -e "require('fs').rmSync('.next',{recursive:true,force:true});require('fs').rmSync('out',{recursive:true,force:true})"
       - name: Build (static export)
         run: npm run analyze
+      - name: Audit app-build-manifest page entries
+        run: node -e "const m=JSON.parse(require('fs').readFileSync('.next/app-build-manifest.json','utf8'));console.log('app-build-manifest page entries='+Object.keys(m.pages||{}).length)"
       - name: Bundle budgets (size-limit)
+        shell: bash -e -o pipefail {0}
         run: npx size-limit | tee size-limit-output.txt
       - name: Upload size-limit report
         if: always()

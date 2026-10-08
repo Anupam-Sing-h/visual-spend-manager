@@ -1,4 +1,4 @@
-import { readFileSync, mkdirSync, copyFileSync } from "node:fs";
+import { readFileSync, mkdirSync, copyFileSync, rmSync, existsSync } from "node:fs";
 import { join } from "node:path";
 
 /**
@@ -21,9 +21,49 @@ const appManifest = JSON.parse(readFileSync(".next/app-build-manifest.json", "ut
 const baseManifest = JSON.parse(readFileSync(".next/build-manifest.json", "utf8"));
 
 const STAGING = ".size-limit-work";
-try {
-  mkdirSync(STAGING, { recursive: true });
-} catch {}
+rmSync(STAGING, { recursive: true, force: true });
+mkdirSync(STAGING, { recursive: true });
+
+const EXPECTED_ROUTES = [
+  "/(shell)/page",
+  "/(shell)/reports/page",
+  "/(shell)/ledger/page",
+  "/print/report/page",
+];
+
+if (
+  !appManifest.pages ||
+  typeof appManifest.pages !== "object" ||
+  Object.keys(appManifest.pages).length === 0
+) {
+  throw new Error(
+    "size-limit: refusing to measure — app-build-manifest pages is missing or empty. " +
+      "The .next output looks truncated (exit-0 builds with incomplete manifests have been observed). " +
+      "Rebuild from clean: delete .next and .size-limit-work, then re-run next build."
+  );
+}
+
+for (const route of EXPECTED_ROUTES) {
+  if (appManifest.pages[route] == null) {
+    throw new Error(
+      `size-limit: refusing to measure — expected route entry ${JSON.stringify(route)} is absent from app-build-manifest pages. ` +
+        "The .next output looks truncated or stale. " +
+        "Rebuild from clean: delete .next and .size-limit-work, then re-run next build."
+    );
+  }
+}
+
+for (const route of EXPECTED_ROUTES) {
+  for (const file of appManifest.pages[route] ?? []) {
+    if (!existsSync(join(".next", file))) {
+      throw new Error(
+        `size-limit: refusing to measure — file ${JSON.stringify(file)} listed under route ${JSON.stringify(route)} does not exist under .next/. ` +
+          "The .next output looks truncated or stale. " +
+          "Rebuild from clean: delete .next and .size-limit-work, then re-run next build."
+      );
+    }
+  }
+}
 
 function stage(file) {
   const cleanName = file.replace(/[^a-zA-Z0-9.-]/g, "_");
