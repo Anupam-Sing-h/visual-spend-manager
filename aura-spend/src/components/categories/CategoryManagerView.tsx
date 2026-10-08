@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { ChevronLeft, ChevronRight, Pencil, Plus, Search, Tags, X } from "lucide-react";
+import { ChevronLeft, ChevronRight, Pencil, Plus, Search, Sparkles, Tags, X } from "lucide-react";
 import { cn } from "@/lib/cn";
 import { useCategoryForest } from "@/hooks/useCategoryTree";
 import { useLiveSettings } from "@/services/storage/live";
@@ -10,6 +10,7 @@ import type { CategoryTreeItem, UUID } from "@/types/models";
 import { budgetProgress, type BudgetBand } from "@/utils/budgetProgress";
 import type { SupportedCurrency } from "@/utils/money";
 import { Money } from "@/components/common/Money";
+import { EmptyState } from "@/components/common/EmptyState";
 import {
   CategoryEditDrawer,
   type CategoryEditorTarget,
@@ -143,6 +144,14 @@ export function CategoryManagerView() {
     () => (forest ? forest.flat.filter((n) => n.isArchived) : []),
     [forest]
   );
+
+  // P1-09: zero-spend guidance (nodes always exist post-seed, so emptiness
+  // means "nothing logged yet", not "nothing built yet").
+  const monthSpendCents = useMemo(
+    () => activeRoots.reduce((sum, r) => sum + r.totalMonthlySpentCents, 0),
+    [activeRoots]
+  );
+  const openQuickLog = useAppStore((s) => s.openQuickLog);
 
   function toggleExpanded(id: string): void {
     setExpandedIds((prev) => {
@@ -352,6 +361,18 @@ export function CategoryManagerView() {
             </button>
           )}
         </div>
+      )}
+
+      {forest !== null && monthSpendCents === 0 && !searching && (
+        <EmptyState
+          icon={Sparkles}
+          title="Categories ready — nothing spent yet"
+          body="These starter categories are waiting. Log an expense to watch them light up."
+          actionLabel="Log expense"
+          onAction={() => openQuickLog()}
+          actionTestId="categories-zero-spend-log"
+          testId="categories-zero-spend"
+        />
       )}
 
       {segment === "tree" ? (

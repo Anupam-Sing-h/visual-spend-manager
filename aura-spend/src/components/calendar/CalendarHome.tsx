@@ -3,7 +3,6 @@
 import { useEffect, useRef, useState } from "react";
 import dynamic from "next/dynamic";
 import { format } from "date-fns";
-import { CalendarDrawers } from "@/components/drawers/CalendarDrawers";
 import { CalendarModeToggle } from "@/components/calendar/CalendarModeToggle";
 import { MonthHeader } from "@/components/calendar/MonthHeader";
 import { PageHeader } from "@/components/layout/PageHeader";
@@ -13,6 +12,8 @@ import {
   hydrateViewPrefs,
   useAppStore,
 } from "@/stores/useAppStore";
+import { useLiveBudgetForMonth } from "@/services/storage/live";
+import { BudgetGhostCard } from "@/components/calendar/BudgetGhostCard";
 import { ensureSeedTaxonomy } from "@/services/storage/seedTaxonomy";
 import { swipeDirection, usePeriodNav } from "@/hooks/usePeriodNav";
 
@@ -75,6 +76,28 @@ export default function CalendarHome() {
   const getRepository = useRepository();
   const [today, setToday] = useState<string | null>(null);
   const { goPeriod, slidePhase, slideDir, contentKey } = usePeriodNav();
+  // P1-09: no budget row for the visible month → ghost nudge. The live
+  // hook yields undefined both while loading AND when empty, so the gate
+  // reads the row directly (null = none) and refetches on live changes.
+  const liveBudget = useLiveBudgetForMonth(activeMonth ?? "");
+  const [monthBudget, setMonthBudget] = useState<
+    { found: boolean } | undefined
+  >(undefined);
+  useEffect(() => {
+    if (activeMonth === null) return;
+    let live = true;
+    getRepository()
+      .then((repo) => repo.getBudgetForMonth(activeMonth))
+      .then((row) => {
+        if (live) setMonthBudget({ found: row !== null });
+      })
+      .catch(() => {
+        if (live) setMonthBudget({ found: true });
+      });
+    return () => {
+      live = false;
+    };
+  }, [activeMonth, getRepository, liveBudget]);
 
   // Single swipe model (P1-06 · D5): one gesture, period navigation.
   const touchStartRef = useRef<{ x: number; y: number } | null>(null);
@@ -150,6 +173,7 @@ export default function CalendarHome() {
           {/* P0-04: KPIs are "as of today" — never the selected day, or the
               projection/days-left jump whenever a past day is tapped. */}
           <KpiCard yearMonth={activeMonth} todayIso={today} />
+          {monthBudget !== undefined && !monthBudget.found && <BudgetGhostCard />}
           <div className="vt-grid">
             <CalendarGrid yearMonth={activeMonth} todayIso={undefined} />
           </div>
@@ -166,7 +190,6 @@ export default function CalendarHome() {
         </div>
       )}
 
-      <CalendarDrawers />
       <OnboardingHost />
     </div>
   );

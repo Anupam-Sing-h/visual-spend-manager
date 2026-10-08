@@ -299,6 +299,8 @@ describe("DayTimeline (S03-T05)", () => {
     render(<DayTimeline />);
     const cta = await waitFor(() => screen.getByTestId("timeline-empty-cta"));
     expect(screen.getByText(/Nothing logged this day/i)).toBeInTheDocument();
+    // P1-09: stroke-icon composition above the copy.
+    expect(screen.getByTestId("timeline-empty-icon")).toBeInTheDocument();
 
     // The placeholder CTA prefills Quick-Log with THIS day.
     await act(async () => {

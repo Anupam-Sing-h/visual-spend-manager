@@ -1,8 +1,9 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { ChevronLeft, ChevronRight, Lightbulb, TrendingDown, TrendingUp } from "lucide-react";
+import { ChevronLeft, ChevronRight, Lightbulb, Sparkles, TrendingDown, TrendingUp } from "lucide-react";
 import { SegmentedTabs } from "@/components/layout/SegmentedTabs";
+import { EmptyState } from "@/components/common/EmptyState";
 import {
   useLiveBudgetForMonth,
   useLiveDailySpend,
@@ -68,6 +69,7 @@ export function formatWeekRange(dates: string[]): string {
 export function TrendsSection() {
   const activeMonth = useAppStore((s) => s.activeMonth);
   const setActiveMonth = useAppStore((s) => s.setActiveMonth);
+  const openQuickLog = useAppStore((s) => s.openQuickLog);
   const dailySpend = useLiveDailySpend(activeMonth ?? "");
   const budget = useLiveBudgetForMonth(activeMonth ?? "");
   const settings = useLiveSettings();
@@ -253,6 +255,13 @@ export function TrendsSection() {
 
   const { series, cap, projected, buckets, peakDays, sevenDayPoints, avg7DayCents } = derived;
 
+  // P1-09: trends need a little history — fewer than 3 expenses locks the
+  // insights behind one calm card with an onward CTA (discovery job).
+  const expenseCount = (currentMonthTransactions ?? []).filter(
+    (tx) => tx.type === "expense" && !tx.isDeleted
+  ).length;
+  const insightsLocked = expenseCount < 3;
+
   let velocityInsight: string | null = null;
   const { weekdayAvgCents, weekendAvgCents } = buckets;
   if (weekdayAvgCents > 0 || weekendAvgCents > 0) {
@@ -282,7 +291,20 @@ export function TrendsSection() {
         </aside>
       )}
 
-      {/* Card 1: Spending Velocity */}
+      {/* Card 1: Spending Velocity — comparative insights lock behind
+          3 expenses (P1-09); the pace navigator below never locks, so month
+          and week travel always stay available. */}
+      {insightsLocked ? (
+        <EmptyState
+          icon={Sparkles}
+          title="Log 3 expenses to unlock insights"
+          body="Velocity and month-over-month comparisons need a little history — your pace charts below already work."
+          actionLabel="Log expense"
+          onAction={() => openQuickLog()}
+          actionTestId="trends-locked-log"
+          testId="trends-locked"
+        />
+      ) : (
       <section
         aria-label="Spending velocity"
         data-testid="trends-velocity-card"
@@ -321,6 +343,7 @@ export function TrendsSection() {
           />
         </div>
       </section>
+      )}
 
       {/* Card 2: Daily Pace */}
       <section
@@ -424,8 +447,8 @@ export function TrendsSection() {
         </div>
       </section>
 
-      {/* Card 3: Month over Month */}
-      {momCategories.length > 0 && (
+      {/* Card 3: Month over Month — a comparative insight, locked with velocity. */}
+      {momCategories.length > 0 && !insightsLocked && (
         <section
           aria-label="Month over month category trends"
           data-testid="trends-mom-card"

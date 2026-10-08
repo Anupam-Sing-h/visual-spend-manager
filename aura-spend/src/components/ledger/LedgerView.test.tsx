@@ -209,4 +209,19 @@ describe("LedgerView search & filters (S05-T09)", () => {
       openSpy.mockRestore();
     }
   });
+
+  it("true-empty vault shows the first-expense CTA that opens Quick-Log (P1-09)", async () => {
+    await resetDatabaseForTests();
+    repo = new DexieRepository();
+    const user = userEvent.setup();
+    render(<LedgerView />);
+    await screen.findByTestId("ledger-view", {}, { timeout: 8000 });
+
+    const fresh = await screen.findByTestId("ledger-empty-fresh", {}, { timeout: 8000 });
+    expect(fresh).toHaveTextContent("No expenses yet");
+    await user.click(screen.getByTestId("ledger-empty-first"));
+    expect(useAppStore.getState().activeDrawer).toEqual(
+      expect.objectContaining({ name: "quick-log" })
+    );
+  });
 });

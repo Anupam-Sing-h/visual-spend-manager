@@ -445,6 +445,8 @@ export function OnboardingHost() {
   const transactions = useLiveAllTransactions();
   const activeMonth = useAppStore((s) => s.activeMonth);
   const getRepository = useRepository();
+  const showOverride = useAppStore((s) => s.showOnboarding);
+  const closeOverride = useAppStore((s) => s.closeOnboarding);
   const [settings, setSettings] = useState<
     { onboardingCompletedAt?: string } | null | undefined
   >(undefined);
@@ -495,8 +497,14 @@ export function OnboardingHost() {
         onboardingCompletedAt: new Date().toISOString(),
       });
     } finally {
+      closeOverride();
       setDismissed(true);
     }
+  }
+
+  // On-demand reopen (P1-09 budget nudge) bypasses the fresh-vault gate.
+  if (showOverride) {
+    return <OnboardingFlow onComplete={() => void complete()} />;
   }
 
   if (dismissed) return null;

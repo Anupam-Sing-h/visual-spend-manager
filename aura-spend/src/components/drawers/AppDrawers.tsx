@@ -5,9 +5,14 @@ import dynamic from "next/dynamic";
 import { useAppStore } from "@/stores/useAppStore";
 
 /**
- * Drawer host (S03-T06 · invariant I21): every drawer is a dynamic import,
- * so none of their code — vaul flows, keypad, forms — enters the calendar
- * route's initial JS graph. The host itself is trivially light.
+ * App-wide drawer host (S03-T06 · invariant I21 · P1-09 fix): every drawer
+ * is a dynamic import, so none of their code — vaul flows, keypad, forms —
+ * enters any route's initial JS graph. The host itself is trivially light.
+ *
+ * Mounted once in the shell layout (NOT per route): Quick-Log, day detail,
+ * the transaction editor and bill detail must open from every tab —
+ * reports, ledger and categories empty states all deep-link here. Mounting
+ * per route left those CTAs flipping store state that nothing rendered.
  *
  * Focus management (a11y): the element that triggered the drawer is
  * captured on open and restored on close (FR-DAY-01 focus-return contract).
@@ -25,7 +30,7 @@ const BillDetailDrawer = dynamic(() =>
   import("./BillDetailDrawer").then((m) => m.BillDetailDrawer)
 );
 
-export function CalendarDrawers() {
+export function AppDrawers() {
   const activeDrawer = useAppStore((s) => s.activeDrawer);
   const restoreFocusRef = useRef<HTMLElement | null>(null);
   const hadDrawerRef = useRef(false);
