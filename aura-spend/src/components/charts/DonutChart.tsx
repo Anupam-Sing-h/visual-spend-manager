@@ -4,6 +4,9 @@ import { useMemo } from "react";
 import type { Cents } from "@/types/models";
 import { ChartA11ySummary, ChartDataTable, buildDonutSummary } from "./ChartA11y";
 import { formatCents, type SupportedCurrency } from "@/utils/money";
+import { VIZ_DIMMED_OPACITY, vizVarForRank } from "@/lib/chartPalette";
+import { isV2Theme } from "@/lib/theme-config";
+import { useThemeStore } from "@/stores/useThemeStore";
 
 /**
  * DonutChart — interactive category distribution (S05-T04 · PRD FR-RPT-02 ·
@@ -85,6 +88,9 @@ export function DonutChart({
   }, [segments, totalCents]);
 
   const isEmpty = totalCents <= 0 || segments.length === 0;
+  // P1-03 §5.5: v2 themes map rank → equal-lightness viz hues and dim
+  // non-selected segments. Legacy themes keep per-category hexes untouched.
+  const useViz = isV2Theme(useThemeStore((s) => s.theme));
   const a11ySummary = monthLabel
     ? buildDonutSummary(monthLabel, segments, totalCents, currency)
     : ariaLabel;
@@ -110,11 +116,12 @@ export function DonutChart({
       />
       {isEmpty ? null : (
         <g>
-          {layout.map((entry) => {
+          {layout.map((entry, rank) => {
             const isActive = activeId === entry.seg.id;
             const translate = isActive
               ? `translate(${entry.dx} ${entry.dy})`
               : undefined;
+            const dimmed = useViz && activeId !== null && !isActive;
             return (
               <g
                 key={entry.seg.id}
@@ -126,7 +133,8 @@ export function DonutChart({
                   cy={CY}
                   r={RADIUS}
                   fill="none"
-                  stroke={entry.seg.colorHex}
+                  stroke={useViz ? undefined : entry.seg.colorHex}
+                  style={useViz ? { stroke: vizVarForRank(rank), opacity: dimmed ? VIZ_DIMMED_OPACITY : 1 } : undefined}
                   strokeWidth={STROKE}
                   strokeDasharray={`${entry.len} ${CIRC}`}
                   strokeDashoffset={-entry.acc}

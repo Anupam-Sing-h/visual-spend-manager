@@ -6,7 +6,7 @@ import { BudgetBar } from "@/components/categories/BudgetBar";
 import { CategoryIconBadge } from "@/components/categories/CategoryIconBadge";
 import { useRepository } from "@/components/providers/StorageProvider";
 import type { SupportedCurrency } from "@/utils/money";
-import { formatCents } from "@/utils/money";
+import { Money } from "@/components/common/Money";
 import { budgetProgress } from "@/utils/budgetProgress";
 import type { CategoryTreeItem } from "@/types/models";
 
@@ -81,10 +81,10 @@ export function NodeInspectorSheet({
                 </p>
                 <p data-testid="inspector-rollup" className="text-body text-text-secondary">
                   <span className="text-currency tabular text-text-primary">
-                    {formatCents(item.totalMonthlySpentCents, currency)}
+                    <Money cents={item.totalMonthlySpentCents} currency={currency} precision="auto" />
                   </span>
                   {item.totalBudgetCapCents > 0 && (
-                    <> / <span className="tabular">{formatCents(item.totalBudgetCapCents, currency)}</span></>
+                    <> / <Money cents={item.totalBudgetCapCents} currency={currency} precision="auto" /></>
                   )}
                   {" · "}
                   {progress.band !== null && progress.percent !== null
@@ -117,7 +117,7 @@ export function NodeInspectorSheet({
                       {child.name}
                     </span>
                     <span className="tabular text-text-secondary">
-                      {formatCents(child.totalMonthlySpentCents, currency)}
+                      <Money cents={child.totalMonthlySpentCents} currency={currency} precision="auto" />
                     </span>
                   </li>
                 ))}

@@ -6,6 +6,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { CalendarDays, ChartPie, Settings, Tags } from "lucide-react";
 import { motion, useReducedMotion } from "motion/react";
 import { cn } from "@/lib/cn";
+import { spring } from "@/lib/motion";
 
 interface TabDef {
   href: string;
@@ -98,11 +99,7 @@ export function LiquidGlassTabBar() {
                   aria-hidden="true"
                   layoutId="liquid-glass-active-tab"
                   className="absolute inset-0 rounded-xl bg-accent/10"
-                  transition={
-                    reduceMotion
-                      ? { duration: 0 }
-                      : { type: "spring", stiffness: 500, damping: 38 }
-                  }
+                  transition={reduceMotion ? { duration: 0 } : spring.press}
                 />
               )}
               <Icon size={20} strokeWidth={active ? 2 : 1.75} />

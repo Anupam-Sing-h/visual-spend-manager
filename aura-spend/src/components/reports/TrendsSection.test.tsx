@@ -91,21 +91,20 @@ describe("TrendsSection velocity buckets (S05-T07)", () => {
   });
 
   it("empty buckets degrade gracefully", async () => {
+    // P1-09: under 3 expenses the velocity insight locks, while the pace
+    // navigator (and its empty-bucket handling) stays live.
     await renderTrends();
-    await screen.findByTestId("trends-velocity-card", {}, { timeout: 8000 });
-    expect(screen.getByTestId("velocity-bars-value-weekday")).toHaveTextContent(
-      formatCents(0, "USD")
-    );
-    expect(screen.getByTestId("velocity-bars-value-weekend")).toHaveTextContent(
-      formatCents(0, "USD")
-    );
-    expect(screen.getByTestId("peak-days-empty")).toBeInTheDocument();
+    const locked = await screen.findByTestId("trends-locked", {}, { timeout: 8000 });
+    expect(locked).toHaveTextContent("Log 3 expenses to unlock insights");
+    expect(screen.getByTestId("trends-cumulative-card")).toBeInTheDocument();
   });
 
   it("tap bar ⇄ highlight peak entry sync both directions", async () => {
     // Seed two peaks: Mon 2026-08-10 ($300, weekday) and Sat 2026-08-15 ($500, weekend)
     await repo.addTransaction({ amountCents: 30_000, type: "expense", date: "2026-08-10", categoryId: catId, isRecurring: false });
     await repo.addTransaction({ amountCents: 50_000, type: "expense", date: "2026-08-15", categoryId: catId, isRecurring: false });
+    // Third expense unlocks the section (P1-09); too small to disturb peaks.
+    await repo.addTransaction({ amountCents: 1_000, type: "expense", date: "2026-08-12", categoryId: catId, isRecurring: false });
     await renderTrends();
     await screen.findByTestId("trends-velocity-card", {}, { timeout: 8000 });
 
@@ -127,6 +126,9 @@ describe("TrendsSection velocity buckets (S05-T07)", () => {
 
   it("velocity bars animate height via transform (compositor-friendly)", async () => {
     await repo.addTransaction({ amountCents: 10_000, type: "expense", date: "2026-08-10", categoryId: catId, isRecurring: false });
+    // Unlock the section (P1-09 needs 3 expenses for insights).
+    await repo.addTransaction({ amountCents: 10_000, type: "expense", date: "2026-08-11", categoryId: catId, isRecurring: false });
+    await repo.addTransaction({ amountCents: 10_000, type: "expense", date: "2026-08-12", categoryId: catId, isRecurring: false });
     await renderTrends();
     await screen.findByTestId("trends-velocity-card", {}, { timeout: 8000 });
     const weekdayFill = screen.getByTestId("velocity-bars-fill-weekday");
@@ -204,5 +206,43 @@ describe("TrendsSection Daily Pace Navigation & Toggle (R1/R3/R4)", () => {
     expect(formatWeekRange(["2026-08-31", "2026-09-01", "2026-09-02", "2026-09-03", "2026-09-04", "2026-09-05", "2026-09-06"])).toBe("Aug 31 – Sep 6, 2026");
     // Across years
     expect(formatWeekRange(["2026-12-28", "2026-12-29", "2026-12-30", "2026-12-31", "2027-01-01", "2027-01-02", "2027-01-03"])).toBe("Dec 28, 2026 – Jan 3, 2027");
+  });
+
+  it("locks insights behind one calm card under 3 expenses (P1-09)", async () => {
+    for (const day of ["2026-08-10", "2026-08-11"]) {
+      await repo.addTransaction({
+        amountCents: 10_000,
+        type: "expense",
+        date: day,
+        categoryId: catId,
+        isRecurring: false,
+      });
+    }
+    await renderTrends();
+    const locked = await screen.findByTestId("trends-locked", {}, { timeout: 8000 });
+    expect(locked).toHaveTextContent("Log 3 expenses to unlock insights");
+    expect(screen.queryByTestId("trends-velocity-card")).toBeNull();
+    // The pace navigator never locks — travel stays available.
+    expect(screen.getByTestId("trends-cumulative-card")).toBeInTheDocument();
+    const user = userEvent.setup();
+    await user.click(screen.getByTestId("trends-locked-log"));
+    expect(useAppStore.getState().activeDrawer).toEqual(
+      expect.objectContaining({ name: "quick-log" })
+    );
+  });
+
+  it("shows the full insights at 3 expenses", async () => {
+    for (const day of ["2026-08-10", "2026-08-11", "2026-08-12"]) {
+      await repo.addTransaction({
+        amountCents: 10_000,
+        type: "expense",
+        date: day,
+        categoryId: catId,
+        isRecurring: false,
+      });
+    }
+    await renderTrends();
+    await screen.findByTestId("trends-velocity-card", {}, { timeout: 8000 });
+    expect(screen.queryByTestId("trends-locked")).toBeNull();
   });
 });

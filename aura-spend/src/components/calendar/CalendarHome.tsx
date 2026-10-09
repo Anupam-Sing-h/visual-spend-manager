@@ -3,7 +3,6 @@
 import { useEffect, useRef, useState } from "react";
 import dynamic from "next/dynamic";
 import { format } from "date-fns";
-import { CalendarDrawers } from "@/components/drawers/CalendarDrawers";
 import { CalendarModeToggle } from "@/components/calendar/CalendarModeToggle";
 import { MonthHeader } from "@/components/calendar/MonthHeader";
 import { PageHeader } from "@/components/layout/PageHeader";
@@ -13,6 +12,10 @@ import {
   hydrateViewPrefs,
   useAppStore,
 } from "@/stores/useAppStore";
+import { useLiveBudgetForMonth } from "@/services/storage/live";
+import { BudgetGhostCard } from "@/components/calendar/BudgetGhostCard";
+import { ensureSeedTaxonomy } from "@/services/storage/seedTaxonomy";
+import { swipeDirection, usePeriodNav } from "@/hooks/usePeriodNav";
 
 /**
  * Data-bound surfaces are ASYNC CHUNKS (I21 · S03 budget recovery): their
@@ -38,6 +41,15 @@ const DayTimeline = dynamic(
   () => import("@/components/calendar/DayTimeline").then((m) => m.DayTimeline),
   { ssr: false, loading: () => <BlockSkeleton height="h-40" /> }
 );
+// P1-08: first-run onboarding rides its own chunk — the calendar initial
+// graph never includes it (size gate proves this).
+const OnboardingHost = dynamic(
+  () =>
+    import("@/components/onboarding/OnboardingFlow").then(
+      (m) => m.OnboardingHost
+    ),
+  { ssr: false }
+);
 
 function BlockSkeleton({ height }: { height: string }) {
   return (
@@ -50,21 +62,44 @@ function BlockSkeleton({ height }: { height: string }) {
 
 /**
  * Calendar Hub (screens 1–2 · PRD §7.1–7.2).
- * Supports tap and horizontal swipe gestures (gallery-like sliding) between Month & Week.
+ * One swipe model (P1-06 · D5): horizontal swipes move to the previous/next
+ * period. Mode switches happen only through the Month/Week toggle.
  */
 export default function CalendarHome() {
-  const { activeMonth, activeDate, viewMode, setViewMode } = useAppStore(
+  const { activeMonth, activeDate, viewMode } = useAppStore(
     useShallow((s) => ({
       activeMonth: s.activeMonth,
       activeDate: s.activeDate,
       viewMode: s.viewMode,
-      setViewMode: s.setViewMode,
     }))
   );
   const getRepository = useRepository();
   const [today, setToday] = useState<string | null>(null);
+  const { goPeriod, slidePhase, slideDir, contentKey } = usePeriodNav();
+  // P1-09: no budget row for the visible month → ghost nudge. The live
+  // hook yields undefined both while loading AND when empty, so the gate
+  // reads the row directly (null = none) and refetches on live changes.
+  const liveBudget = useLiveBudgetForMonth(activeMonth ?? "");
+  const [monthBudget, setMonthBudget] = useState<
+    { found: boolean } | undefined
+  >(undefined);
+  useEffect(() => {
+    if (activeMonth === null) return;
+    let live = true;
+    getRepository()
+      .then((repo) => repo.getBudgetForMonth(activeMonth))
+      .then((row) => {
+        if (live) setMonthBudget({ found: row !== null });
+      })
+      .catch(() => {
+        if (live) setMonthBudget({ found: true });
+      });
+    return () => {
+      live = false;
+    };
+  }, [activeMonth, getRepository, liveBudget]);
 
-  // Swipe gesture tracking
+  // Single swipe model (P1-06 · D5): one gesture, period navigation.
   const touchStartRef = useRef<{ x: number; y: number } | null>(null);
 
   const onTouchStart = (e: React.TouchEvent) => {
@@ -77,20 +112,12 @@ export default function CalendarHome() {
 
   const onTouchEnd = (e: React.TouchEvent) => {
     if (!touchStartRef.current || e.changedTouches.length !== 1) return;
-    const deltaX = e.changedTouches[0]!.clientX - touchStartRef.current.x;
-    const deltaY = e.changedTouches[0]!.clientY - touchStartRef.current.y;
+    const dir = swipeDirection(touchStartRef.current, {
+      x: e.changedTouches[0]!.clientX,
+      y: e.changedTouches[0]!.clientY,
+    });
     touchStartRef.current = null;
-
-    // Must be predominantly horizontal and exceed 45px threshold
-    if (Math.abs(deltaX) > Math.abs(deltaY) && Math.abs(deltaX) > 45) {
-      if (deltaX < 0 && viewMode === "month") {
-        // Swipe Left: Month -> Week
-        setViewMode("week");
-      } else if (deltaX > 0 && viewMode === "week") {
-        // Swipe Right: Week -> Month
-        setViewMode("month");
-      }
-    }
+    if (dir !== 0) goPeriod(dir);
   };
 
   useEffect(() => {
@@ -99,6 +126,10 @@ export default function CalendarHome() {
     setToday(now);
     void getRepository()
       .then((repo) => repo.materializeAutoLogBills(now))
+      .catch(() => undefined);
+    // P1-08a: seed the starter taxonomy once on fresh vaults (no-op after).
+    void getRepository()
+      .then((repo) => ensureSeedTaxonomy(repo))
       .catch(() => undefined);
   }, [getRepository]);
 
@@ -118,6 +149,8 @@ export default function CalendarHome() {
       className="flex flex-col gap-stack-gap p-container-margin pb-content-clearance"
       onTouchStart={onTouchStart}
       onTouchEnd={onTouchEnd}
+      data-slide-phase={slidePhase ?? undefined}
+      data-slide-dir={slidePhase === null ? undefined : slideDir < 0 ? "prev" : "next"}
     >
       {/* Canonical PageHeader (RC6-01): Title → full-width stepper →
           view tabs. Same skeleton as Categories + Reports; the grid below
@@ -132,19 +165,32 @@ export default function CalendarHome() {
       {viewMode === "week" && <WeekStrip todayIso={today} />}
 
       {viewMode === "month" ? (
-        <div className="flex flex-col gap-stack-gap transition-opacity duration-150">
+        <div
+          key={`month-${activeMonth}-${contentKey}`}
+          style={{ "--slide-from": slideDir < 0 ? "-16px" : "16px" } as React.CSSProperties}
+          className="slide-enter flex flex-col gap-stack-gap transition-opacity duration-150"
+        >
           {/* P0-04: KPIs are "as of today" — never the selected day, or the
               projection/days-left jump whenever a past day is tapped. */}
           <KpiCard yearMonth={activeMonth} todayIso={today} />
-          <CalendarGrid yearMonth={activeMonth} todayIso={undefined} />
+          {monthBudget !== undefined && !monthBudget.found && <BudgetGhostCard />}
+          <div className="vt-grid">
+            <CalendarGrid yearMonth={activeMonth} todayIso={undefined} />
+          </div>
         </div>
       ) : (
-        <div className="transition-opacity duration-150">
-          <DayTimeline />
+        <div
+          key={`week-${activeDate}-${contentKey}`}
+          style={{ "--slide-from": slideDir < 0 ? "-16px" : "16px" } as React.CSSProperties}
+          className="slide-enter transition-opacity duration-150"
+        >
+          <div className="vt-grid">
+            <DayTimeline />
+          </div>
         </div>
       )}
 
-      <CalendarDrawers />
+      <OnboardingHost />
     </div>
   );
 }

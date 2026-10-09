@@ -1,14 +1,16 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
-import { ChevronLeft, ChevronRight, Pencil, Plus, Search, Tags, X } from "lucide-react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { ChevronLeft, ChevronRight, Pencil, Plus, Search, Sparkles, Tags, X } from "lucide-react";
 import { cn } from "@/lib/cn";
 import { useCategoryForest } from "@/hooks/useCategoryTree";
 import { useLiveSettings } from "@/services/storage/live";
 import { useRepository } from "@/components/providers/StorageProvider";
 import type { CategoryTreeItem, UUID } from "@/types/models";
 import { budgetProgress, type BudgetBand } from "@/utils/budgetProgress";
-import { formatCents, type SupportedCurrency } from "@/utils/money";
+import type { SupportedCurrency } from "@/utils/money";
+import { Money } from "@/components/common/Money";
+import { EmptyState } from "@/components/common/EmptyState";
 import {
   CategoryEditDrawer,
   type CategoryEditorTarget,
@@ -117,7 +119,10 @@ export function CategoryManagerView() {
   const forest = useCategoryForest(monthKey);
   const settings = useLiveSettings();
   const currency: SupportedCurrency = settings?.currencyCode ?? "USD";
-  const money = (cents: number) => formatCents(cents, currency);
+  // P1-02: summary amounts render through the shared <Money> (auto precision).
+  const money = (cents: number) => (
+    <Money cents={cents} currency={currency} precision="auto" />
+  );
 
   const query = searchQuery.trim().toLowerCase();
   const searching = query.length > 0;
@@ -139,6 +144,14 @@ export function CategoryManagerView() {
     () => (forest ? forest.flat.filter((n) => n.isArchived) : []),
     [forest]
   );
+
+  // P1-09: zero-spend guidance (nodes always exist post-seed, so emptiness
+  // means "nothing logged yet", not "nothing built yet").
+  const monthSpendCents = useMemo(
+    () => activeRoots.reduce((sum, r) => sum + r.totalMonthlySpentCents, 0),
+    [activeRoots]
+  );
+  const openQuickLog = useAppStore((s) => s.openQuickLog);
 
   function toggleExpanded(id: string): void {
     setExpandedIds((prev) => {
@@ -242,7 +255,7 @@ export function CategoryManagerView() {
             // opacity-only press under prefers-reduced-motion. CSS, not
             // motion — this route carries no motion runtime.
             className={cn(
-              "flex min-h-10 shrink-0 items-center gap-1.5 rounded-full border border-hairline bg-card px-3.5 text-body font-medium text-accent shadow-sm transition-[color,background-color,border-color,scale,opacity] duration-200 ease-[cubic-bezier(0.34,1.56,0.64,1)] hover:bg-hairline/40 active:scale-[0.97] motion-reduce:duration-50 motion-reduce:active:scale-100 motion-reduce:active:opacity-90",
+              "flex min-h-10 shrink-0 items-center gap-1.5 rounded-full border border-hairline bg-card px-3.5 text-body font-medium text-accent shadow-sm transition-[color,background-color,border-color,scale,opacity] duration-200 ease-(--ease-spring) hover:bg-hairline/40 active:scale-(--press-scale) motion-reduce:duration-50 motion-reduce:active:scale-100 motion-reduce:active:opacity-90",
               (searchOpen || searching) && "border-accent bg-accent/10"
             )}
           >
@@ -348,6 +361,18 @@ export function CategoryManagerView() {
             </button>
           )}
         </div>
+      )}
+
+      {forest !== null && monthSpendCents === 0 && !searching && (
+        <EmptyState
+          icon={Sparkles}
+          title="Categories ready — nothing spent yet"
+          body="These starter categories are waiting. Log an expense to watch them light up."
+          actionLabel="Log expense"
+          onAction={() => openQuickLog()}
+          actionTestId="categories-zero-spend-log"
+          testId="categories-zero-spend"
+        />
       )}
 
       {segment === "tree" ? (
@@ -498,7 +523,7 @@ interface ListSegmentProps {
   query: string;
   expandedIds: ReadonlySet<string>;
   onToggle: (id: string) => void;
-  money: (cents: number) => string;
+  money: (cents: number) => ReactNode;
   onEditNode: (id: UUID) => void;
   onAddCategory: () => void;
 }
@@ -545,7 +570,7 @@ function ListSegment({
             type="button"
             data-testid="empty-create-category-btn"
             onClick={onAddCategory}
-            className="mt-2 flex items-center gap-1.5 rounded-xl bg-accent px-4 py-2.5 text-body font-semibold text-on-accent shadow-md transition-all active:scale-95"
+            className="mt-2 flex items-center gap-1.5 rounded-xl bg-accent px-4 py-2.5 text-body font-semibold text-on-accent shadow-md transition-all active:scale-(--press-scale)"
           >
             <Plus size={16} strokeWidth={2} />
             Create Category
@@ -605,7 +630,7 @@ interface ParentCardProps {
   forceExpanded: boolean;
   expandedIds: ReadonlySet<string>;
   onToggle: (id: string) => void;
-  money: (cents: number) => string;
+  money: (cents: number) => ReactNode;
   onEditNode: (id: UUID) => void;
 }
 
@@ -627,7 +652,7 @@ function ParentCard({
   const caption =
     progress.band !== null && progress.percent !== null
       ? node.totalBudgetCapCents > 0 && overCents > 0
-        ? `${money(overCents)} over`
+        ? <>{money(overCents)} over</>
         : `${progress.percent}% of budget`
       : "No budget set";
 
@@ -713,7 +738,7 @@ function SubRow({
   onEditNode,
 }: {
   node: CategoryTreeItem;
-  money: (cents: number) => string;
+  money: (cents: number) => ReactNode;
   onEditNode: (id: UUID) => void;
 }) {
   const own = budgetProgress(

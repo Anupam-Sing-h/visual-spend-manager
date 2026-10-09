@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it } from "vitest";
 import { CategoryEditDrawer } from "@/components/drawers/CategoryEditDrawer";
@@ -79,7 +79,12 @@ describe("Hare-Niemeyer allocation round-trip (S04-T06)", () => {
     await user.type(capInput, "900"); // 90_000 cents
 
     const panel = await screen.findByTestId("allocation-panel");
-    expect(panel).toHaveTextContent(/distribute \$900\.00 across 3/i);
+    // <Money> auto-hides .00 visually; the exact figure is sr-only.
+    expect(panel).toHaveTextContent(/distribute/i);
+    expect(panel).toHaveTextContent(/across 3/i);
+    expect(
+      within(panel.querySelector("h4") as HTMLElement).getByText("$900.00")
+    ).toBeInTheDocument();
 
     // nudge weights so shares are non-trivial (2 / 1 / 1)
     await user.click(screen.getByLabelText("Increase weight of Groceries"));

@@ -3,8 +3,10 @@
 import { ChevronDown, ChevronRight } from "lucide-react";
 import { motion, useReducedMotion } from "motion/react";
 import { cn } from "@/lib/cn";
+import { tween } from "@/lib/motion";
 import { CategoryIconBadge } from "@/components/categories/CategoryIconBadge";
-import { formatCents } from "@/utils/money";
+import type { SupportedCurrency } from "@/utils/money";
+import { Money } from "@/components/common/Money";
 import type { CategoryTreeItem } from "@/types/models";
 
 interface TreeNodeRowProps {
@@ -16,7 +18,7 @@ interface TreeNodeRowProps {
   hasChildren: boolean;
   /** Share of the month's total spend, for the accessible name. */
   spendSharePercent: number | null;
-  currency: Parameters<typeof formatCents>[1];
+  currency: SupportedCurrency;
   onSelect: () => void;
   onToggleExpand: () => void;
 }
@@ -71,7 +73,7 @@ export function TreeNodeRow({
       className="absolute"
       initial={reduceMotion ? false : { opacity: 0, x: -10 }}
       animate={{ opacity: 1, x: 0 }}
-      transition={{ duration: 0.18, ease: "easeOut" }}
+      transition={reduceMotion ? { duration: 0 } : tween.tree}
     >
       <div
         className={cn(
@@ -100,9 +102,9 @@ export function TreeNodeRow({
               {item.name}
             </span>
             <span className="block text-body tabular text-text-secondary">
-              {formatCents(item.totalMonthlySpentCents, currency)}
+              <Money cents={item.totalMonthlySpentCents} currency={currency} precision="auto" />
               {item.totalBudgetCapCents > 0 && (
-                <> / {formatCents(item.totalBudgetCapCents, currency)}</>
+                <> / <Money cents={item.totalBudgetCapCents} currency={currency} precision="auto" /></>
               )}
             </span>
           </span>

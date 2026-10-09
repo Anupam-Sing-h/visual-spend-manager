@@ -1,9 +1,11 @@
 import { expect, test } from "@playwright/test";
+import { dismissOnboardingIfPresent } from "./helpers";
 
 test.describe("S01-T05 FAB evidence", () => {
   test("visible on calendar route, hidden elsewhere", async ({ page }) => {
     await page.goto("/");
     await expect(page.getByTestId("fab")).toBeVisible();
+    await dismissOnboardingIfPresent(page);
     try {
       await page.screenshot({ path: "qa-evidence/fab-calendar.png" });
     } catch {
@@ -51,6 +53,7 @@ test.describe("S01-T05 FAB evidence", () => {
     const context = await browser.newContext({ reducedMotion: "reduce" });
     const page = await context.newPage();
     await page.goto("/");
+    await dismissOnboardingIfPresent(page);
 
     const fab = page.getByTestId("fab");
     await expect(fab).toBeVisible();
@@ -67,6 +70,7 @@ test.describe("S01-T05 FAB evidence", () => {
     page,
   }) => {
     await page.goto("/");
+    await dismissOnboardingIfPresent(page);
 
     const blurred = await page.evaluate(() =>
       Array.from(document.querySelectorAll<HTMLElement>("*"))

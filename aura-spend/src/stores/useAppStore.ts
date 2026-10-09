@@ -16,7 +16,7 @@ export type { CalendarViewMode } from "@/lib/view-prefs";
  * FORBIDDEN here — drawers re-read live state from the storage seam.
  */
 export type ActiveDrawer =
-  | { name: "quick-log"; prefillDate?: string }
+  | { name: "quick-log"; prefillDate?: string; prefillCategoryId?: string }
   | { name: "day-detail"; date: string }
   | { name: "bill-detail"; billId: string }
   | { name: "edit-transaction"; transactionId: string }
@@ -48,11 +48,17 @@ interface AppStoreState {
   reportsTab: ReportsTab;
   /** Donut ⇄ legend ⇄ ranked-list tri-sync selection (S05-T04). */
   reportsSegmentId: ReportsSegmentId | null;
+  /**
+   * Last Quick-Log landing (P1-05 log→land): date + monotonic stamp driving
+   * the target cell's receive pulse. Ephemeral — never persisted, never an
+   * entity (I10/I11: data stays in the repository).
+   */
+  lastLoggedAt: { date: string; at: number } | null;
 
   setActiveMonth: (month: string) => void;
   setActiveDate: (date: string) => void;
   setViewMode: (mode: CalendarViewMode) => void;
-  openQuickLog: (prefillDate?: string) => void;
+  openQuickLog: (prefillDate?: string, prefillCategoryId?: string) => void;
   openDayDetail: (date: string) => void;
   openBillDetail: (billId: string) => void;
   openTransactionEditor: (transactionId: string) => void;
@@ -60,6 +66,15 @@ interface AppStoreState {
   setSubtreeFilter: (categoryId: string | null) => void;
   setReportsTab: (tab: ReportsTab) => void;
   setReportsSegment: (segmentId: ReportsSegmentId | null) => void;
+  markLogged: (date: string) => void;
+  /**
+   * Onboarding override (P1-09): reopens the flow on demand (e.g. the
+   * calendar's "Set a budget" nudge) even when the first-run gate is
+   * closed. Ephemeral — never persisted.
+   */
+  showOnboarding: boolean;
+  openOnboarding: () => void;
+  closeOnboarding: () => void;
 }
 
 /**
@@ -76,6 +91,7 @@ export const useAppStore = create<AppStoreState>()((set, get) => ({
   subtreeFilterId: null,
   reportsTab: "overview",
   reportsSegmentId: null,
+  lastLoggedAt: null,
 
   setActiveMonth: (month) => {
     if (!isValidYearMonth(month)) return;
@@ -96,10 +112,12 @@ export const useAppStore = create<AppStoreState>()((set, get) => ({
     persistViewPrefs(get());
   },
 
-  openQuickLog: (prefillDate) =>
+  openQuickLog: (prefillDate, prefillCategoryId) =>
     set(
-      prefillDate
-        ? { activeDrawer: { name: "quick-log", prefillDate } }
+      prefillDate || prefillCategoryId
+        ? {
+            activeDrawer: { name: "quick-log", prefillDate, prefillCategoryId },
+          }
         : { activeDrawer: { name: "quick-log" } }
     ),
 
@@ -120,6 +138,13 @@ export const useAppStore = create<AppStoreState>()((set, get) => ({
   setSubtreeFilter: (subtreeFilterId) => set({ subtreeFilterId }),
   setReportsTab: (reportsTab) => set({ reportsTab }),
   setReportsSegment: (reportsSegmentId) => set({ reportsSegmentId }),
+  markLogged: (date) => {
+    if (!isValidIsoDate(date)) return;
+    set({ lastLoggedAt: { date, at: Date.now() } });
+  },
+  showOnboarding: false,
+  openOnboarding: () => set({ showOnboarding: true }),
+  closeOnboarding: () => set({ showOnboarding: false }),
 }));
 
 function persistViewPrefs(state: AppStoreState): void {

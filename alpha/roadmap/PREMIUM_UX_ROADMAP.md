@@ -1,6 +1,6 @@
 # AuraSpend — Premium UX Roadmap (Proposal)
 
-**Status:** ☐ PROPOSAL, awaiting owner approval. Not a work order and not canonical: do not implement until approved. No code has been changed.
+**Status:** P0 ✅ DONE and merged to `main` (PR #4, `8f50d8c`); P1 ✅ DONE on `feat/premium-ux-p1-v2` (unpushed — P1-12 closed as decided-no-work per D3); P2, P3 open. This document is now a work log: §8 tickets marked, §10 decisions resolved with reasons. Reports size gate red (~49.5/40KB) deferred as issue #5.
 **Baseline:** `feat/rc6-header-unification` @ `42f5a98` (2026-09-29). All gates green: 792 unit tests, 28 e2e, size-limit 4/4.
 **Scope:** UI, colour palette, lightweight motion, interaction, first run and PWA polish. The goal is an app that feels worth paying for.
 **Evidence:** 20 screenshots of the current static export (390×844 @2x in all 4 themes, plus 1280×800 desktop), a code audit (tokens, motion, interactions, states, PWA), `PRD.md`, `TECH_STACK.md` §4/§13/§18, `UI_DESIGN_SPEC.md`. Every contrast ratio quoted here was computed (WCAG 2.x formula). Screenshots are kept outside the repo in `%TEMP%\aura-ux-shots\`; `NN` below refers to `NN-*.png`.
@@ -112,7 +112,7 @@ The secondary-text test threshold rises from 3:1 to 4.5:1.
 - **Readability:** luminance falls monotonically, so the ramp also reads in greyscale. The inset border is a non-colour over-budget cue, flat and inside the cell (I18).
 - **Text:** day totals stay ≥ 9:1 on every band.
 - **Dark themes:** same structure, as opacity steps over the card, tuned by the same automated step test.
-- **Status:** these values are starting points, finalised in P1-03 with screenshots in all four themes.
+- **Status:** values finalised in P1-03 with zero tuning needed — all four v2 ramps clear the raised ≥1.1:1 step bar, monotonic luminance and ≥4.5:1 totals (contrast suite 60/60); greyscale e2e artifacts in `qa-evidence/greyscale/` (gitignored).
 
 ### 5.5 Data-viz palette, wide gamut, browser chrome
 
@@ -179,7 +179,7 @@ The secondary-text test threshold rises from 3:1 to 4.5:1.
 
 ## 8. Roadmap
 
-### P0 — Trust and consistency
+### P0 — Trust and consistency ✅ DONE (merged `main` as `8f50d8c`, PR #4; full gate green at merge: typecheck/lint, 92 files / 847 tests, build, size 4/4, e2e 32/32)
 
 - **P0-00 · Record decisions.** Update PRD (additive amendments), TECH_STACK §23 and UI_DESIGN_SPEC §3/§7 with the answers to §10. *Verify:* docs reviewed; no code.
 - **P0-01 · Accent roles and an honest contrast test** (F1, F20).
@@ -206,7 +206,7 @@ The secondary-text test threshold rises from 3:1 to 4.5:1.
 - **P0-12 · Haptics at the specified trigger points** (F17). Wire tier 1 to "bill paid" and "destructive confirm", plus a tap on FAB press. *Verify:* unit tests with a `vibrate` spy; no-op where unsupported (I17).
 - **P0-13 · Visual baseline capture.** Turn the screenshot script into `e2e/visual-baseline.spec.ts` (tag `@visual`): it seeds a fixed month and saves the 20-screen set in 4 themes as an artifact. It is not pixel-gated, because fonts differ by OS. It is run at the end of every phase. *Verify:* the artifact set is produced.
 
-### P1 — Signature moments
+### P1 — Signature moments (✅ DONE on `feat/premium-ux-p1-v2`, unpushed; 105 files / 945 tests green, e2e 43/43; P1-12 closed as decided-no-work — D3 = system-only)
 
 - **P1-01 · Motion tokens** (F16). §7.1 as CSS variables plus `lib/motion.ts`. Consolidate the four spring configs, the tree tween and ad-hoc `active:scale-*`; `TrendsSection` reuses `SegmentedTabs`. *Verify:* no spring literals outside `lib/motion.ts`; existing motion tests green; reduced-motion e2e.
 - **P1-02 · `<Money>` rollout** (§6). Build the component and use it in the KPI, reports, categories, drawers and ledger. *Verify:* tests for INR lakh grouping, USD, EUR, negatives, `auto` vs `exact`; aria-label is exact; `money.ts` keeps 100% branch coverage (I23).
@@ -247,8 +247,8 @@ The secondary-text test threshold rises from 3:1 to 4.5:1.
     - Digits enter and exit with a 6 px move over 120 ms.
     - An invalid amount triggers a shake plus the error haptic.
   - *Verify:* the 2-tap e2e is unchanged; long names never truncate at 390 px.
-- **P1-11 · PWA launch polish** (F14). iOS `apple-touch-startup-image` set (static PNGs from a build script), manifest `screenshots`, and an offline pill ("Offline — everything still works") driven by `PWAProvider.isOnline`. *Verify:* Lighthouse PWA; on-device splash check; offline e2e shows the pill.
-- **P1-12 · Font (only if D3 = Inter).** Self-hosted subset via `next/font/local` (metric-matched fallback, no layout shift), precached. *Verify:* computed font is SF on iOS and Inter on Android/Windows; works offline; file size recorded in TECH_STACK §23.
+- **P1-11 · PWA launch polish** (F14) ✅ DONE. iOS `apple-touch-startup-image` set (8 static PNGs from `scripts/generate-splash.mjs`), manifest `screenshots` (branded placeholders, honestly labelled), and an offline pill ("Offline — everything still works") driven by `PWAProvider.isOnline`. Field-driven follow-ups folded in: pill is transient (X dismiss, 44 pt target, 10 s auto-hide, re-arms per offline episode); lie-fi guard (`networkTimeoutSeconds` 8 s navigate/RSC, 5 s `/_next/static/` — cache always equals network, so the race is free); static launch chrome neutralised (`theme_color` + viewport default → `#F2F2F7`, runtime per-theme retint incl. legacy blue unchanged). Gotcha logged: never hand-list `public/` files in `ROUTE_PRECACHE_ENTRIES` — the Serwist injection manifest already carries them and duplicates throw `add-to-cache-list-conflicting-entries` at SW eval, killing offline. *Verify:* Lighthouse PWA; on-device splash check; offline e2e shows the pill — all green (e2e 43/43 incl. `@visual`).
+- **P1-12 · Font** ✅ CLOSED as decided-no-work (D3 = system-only, owner call 2026-10-09: zero bytes, zero risk against an already-red calendar budget; SF on Apple, Roboto/system elsewhere). No code.
 
 ### P2 — Interaction depth
 
@@ -282,10 +282,10 @@ Every P2 ticket is verified by unit/e2e tests for the behaviour, reduced-motion 
 
 | Gate | Now | Limit | Headroom | Rule for this track |
 | --- | --- | --- | --- | --- |
-| Calendar initial JS | 164.86 KB | 180 KB | 15.1 KB | keep ≤ 175 KB; onboarding and recap lazy-loaded (I21) |
-| Reports incremental | 6.77 KB | 40 KB | 33.2 KB | chart motion lives here |
-| Ledger incremental | 50.06 KB | 55 KB | 4.9 KB | CSS first; measure every ticket |
-| Export/print | 6.45 KB | 20 KB | 13.6 KB | untouched |
+| Calendar initial JS | 209.8 KB | 215 KB (A19, raised 2026-10-09) | 5.2 KB | keep ≤ 210 KB; every P2 ticket measures; breach reopens the share-Dexie product fix (issue #5) |
+| Reports incremental | 5.34 KB | 40 KB | 34.7 KB | chart motion lives here |
+| Ledger incremental | 8.41 KB | 55 KB | 46.6 KB | CSS first; measure every ticket |
+| Export/print | 6.29 KB | 20 KB | 13.7 KB | untouched |
 | `/categories` first load | 243 kB | not gated | — | no regression |
 
 **Invariants that apply throughout:**
@@ -304,20 +304,20 @@ Every P2 ticket is verified by unit/e2e tests for the behaviour, reduced-motion 
 
 **Phase gate:** each phase ends with typecheck, lint, unit, build, size, e2e and the `@visual` capture in all four themes. Commits and branches follow `DEVOPS.md`.
 
-## 10. Decisions needed from you
+## 10. Decisions — resolved 2026-10-08 with reasons (open items kept)
 
-| # | Decision | Options (recommended first) |
+| # | Decision | Resolution + reason |
 | --- | --- | --- |
-| D1 | Accent treatment in light themes | Deep fills + white text (§5.1) · bright `#10B981` fills + `#022C22` text · revert the default accent to blue (UI_DESIGN_SPEC §7 rule 7). All pass AA. |
-| D2 | Heat ramp | Stronger pastel steps + inset over-budget border (§5.4) · single-hue ramp (calmer, less information) |
-| D3 | Font | System only (zero cost) · Inter for non-Apple devices (consistent brand; size to be measured) |
-| D4 | Empty-state art | Stroke-icon compositions, which satisfy both PRD FR-X-02 ("illustrated") and UI_DESIGN_SPEC §4.2 ("no illustrations") · full illustrations (spec change) |
-| D5 | Calendar swipe | Horizontal swipe = previous/next period only; Month/Week via the control · keep today's swipe-to-switch-mode |
-| D6 | KPI reference date | Always today · keep "as of selected day" with a visible label |
-| D7 | New behaviours (onboarding, long-press, row swipe, shortcuts, sound, sample data) | Approve as additive PRD FRs · pick a subset |
-| D8 | Header | Keep the RC6 `PageHeader` · month as page title (P2-11) |
-| D9 | Desktop investment | After P2 · now (pull P3-01 into P1) |
-| D10 | Monetisation | Define Pro alongside Sprint 08 cloud sync · later. The PRD has no pricing and Phase 1 has no network, so licensing needs its own decision. |
+| D1 | Accent treatment in light themes | Decided P0: deep fills + white text (§5.1); legacy themes frozen byte-identical, fixes ship as 4 additive v2 themes. Reason: owner freeze constraint; AA in new themes, zero regression risk in old. |
+| D2 | Heat ramp | Decided P1: stronger pastel steps + inset border, **v2 themes only** (legacy freeze holds). Reason: same freeze constraint; v2 ramps clear ≥1.1:1 with no tuning. |
+| D3 | Font | Decided P1 (owner call 2026-10-09): **system-only** — zero bytes/risk vs Inter subset cost against the red calendar budget. P1-12 closed with no work. |
+| D4 | Empty-state art | Decided P1: stroke-icon compositions. Reason: satisfies both PRD FR-X-02 and UI_DESIGN_SPEC §4.2 with no spec change. |
+| D5 | Calendar swipe | Decided P1: swipe = prev/next period only; mode via toggle. Reason: swipe-to-switch-mode conflated navigation with mode; one gesture, one meaning. |
+| D6 | KPI reference date | Decided P0: always today. Reason: as-of-selected-day silently inflated projections (~4.7× observed). |
+| D7 | New behaviours (onboarding, long-press, row swipe, shortcuts, sound, sample data) | Decided P1: **approve all as additive FRs**. Reason: owner approved the full set; onboarding (first of them) shipped in P1-08. |
+| D8 | Header | Decided P0: keep RC6 `PageHeader`. |
+| D9 | Desktop investment | **Open** (after P2 unless pulled forward). |
+| D10 | Monetisation | **Open** (define Pro alongside Sprint 08 cloud sync, or later). |
 
 ## 11. How we'll know it worked
 

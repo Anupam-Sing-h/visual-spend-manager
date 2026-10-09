@@ -136,6 +136,18 @@ export interface AppSettings {
   reduceTransparency: boolean;
   hapticFeedbackEnabled: boolean;
   privacyShieldEnabled: boolean;
+  /**
+   * First-run onboarding completion stamp (P1-08). Absent = never completed.
+   * Optional record field — old rows validate untouched, so no Dexie version
+   * bump is needed (I04 governs store definitions, not record fields).
+   */
+  onboardingCompletedAt?: string;
+  /**
+   * Starter-taxonomy seed stamp (P1-08a). Same additive-optional pattern:
+   * old rows validate untouched, deletions are never resurrected because
+   * the marker (not table emptiness) guards reseeding.
+   */
+  taxonomySeededAt?: string;
 }
 
 /** Singleton row persisted under fixed id (ADR-15). */

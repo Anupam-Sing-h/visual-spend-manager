@@ -342,6 +342,19 @@ export class DexieRepository implements IExpenseRepository {
     return fetchTransactionsByDate(this.db, dateStr);
   }
 
+  /**
+   * Freshness probes for first-run seeding (P1-08a): non-deleted row counts.
+   * Tombstones don't count as history — a wiped vault reseeds cleanly only
+   * when the marker is also absent (the marker is the real guard).
+   */
+  async countTransactions(): Promise<number> {
+    return this.db.transactions.filter((t) => !t.isDeleted).count();
+  }
+
+  async countBudgets(): Promise<number> {
+    return this.db.budgets.filter((b) => !b.isDeleted).count();
+  }
+
   async getTransactionsByMonth(yearMonth: string): Promise<Transaction[]> {
     return fetchTransactionsByMonth(this.db, yearMonth);
   }

@@ -66,6 +66,12 @@ export interface IExpenseRepository {
     budget: Omit<MonthlyBudgetConfig, EntityBase>
   ): Promise<MonthlyBudgetConfig>;
   getDailySpendSummary(yearMonth: string): Promise<Record<string, Cents>>;
+  /**
+   * Freshness probes for first-run seeding (P1-08a): non-deleted row
+   * counts. Tombstones don't count as history.
+   */
+  countTransactions(): Promise<number>;
+  countBudgets(): Promise<number>;
 
   // --- Recurring bills (S03-T12, schema v2; lifecycle S03-T13) ---
   /** All live definitions sorted by nextDueDate (tombstones excluded). */

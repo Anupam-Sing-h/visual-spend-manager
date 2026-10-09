@@ -27,6 +27,8 @@
   --color-text-primary: var(--text-primary);
   --color-text-secondary: var(--text-secondary);
   --color-accent: var(--accent-primary);
+  /* Accent text/icons on surfaces (P1-04 §5.1). v2 themes only. */
+  --color-accent-ink: var(--accent-ink);
   /* Text/icons placed ON an accent fill (P0-01). White in the four legacy
      themes (unchanged); per-accent AA values in the v2 themes. */
   --color-on-accent: var(--on-accent);
@@ -70,6 +72,16 @@
   --radius-sheet: 1.75rem;         /* 28px liquid glass sheets */
 
   /* Motion baseline (I17); springs live in components */
+  /* Motion tokens (PREMIUM_UX_ROADMAP §7.1, P1-01) — mirrors lib/motion.ts */
+  --dur-press: 90ms;
+  --dur-quick: 160ms;
+  --dur-base: 240ms;
+  --dur-roll: 320ms;
+  --dur-slow: 360ms;
+  --ease-out: cubic-bezier(0.2, 0, 0, 1);
+  --ease-in: cubic-bezier(0.4, 0, 1, 1);
+  --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+  --press-scale: 0.97;
 }
 
 /* ---------------------------------------------------------------
@@ -330,6 +342,7 @@ body {
   --text-secondary-on-heat: #48484c;
   /* Pre-accent fallback (emerald); per-accent blocks below override. */
   --accent-primary: #047857;
+  --accent-ink: #047857;
   --on-accent: #ffffff;
 
   --tint-mint-bg: #e7f5ec;
@@ -344,6 +357,18 @@ body {
   --heat-band-3-bg: #f3cf7d;
   --heat-over-bg: #f3aba3;
   --heat-over-ring: #b42318;
+
+  /* Data-viz palette (P1-03 §5.5): 8 hues at equal OKLCH lightness. */
+  --viz-1: #c46761;
+  --viz-2: #ba7331;
+  --viz-3: #97871d;
+  --viz-4: #549957;
+  --viz-5: #0e9a94;
+  --viz-6: #1292c0;
+  --viz-7: #727fce;
+  --viz-8: #a66db3;
+  --viz-weekday: var(--viz-6);
+  --viz-weekend: var(--viz-2);
 }
 
 /* THEME 6 — Sandstone (warm paper daylight) */
@@ -368,6 +393,7 @@ body {
   --text-secondary: #6b6158;
   --text-secondary-on-heat: #4d463f;
   --accent-primary: #047857;
+  --accent-ink: #047857;
   --on-accent: #ffffff;
 
   --tint-mint-bg: #e7f5ec;
@@ -382,6 +408,18 @@ body {
   --heat-band-3-bg: #f1cf80;
   --heat-over-bg: #f0aa9c;
   --heat-over-ring: #b42318;
+
+  /* Data-viz palette (P1-03 §5.5): 8 hues at equal OKLCH lightness. */
+  --viz-1: #c46761;
+  --viz-2: #ba7331;
+  --viz-3: #97871d;
+  --viz-4: #549957;
+  --viz-5: #0e9a94;
+  --viz-6: #1292c0;
+  --viz-7: #727fce;
+  --viz-8: #a66db3;
+  --viz-weekday: var(--viz-6);
+  --viz-weekend: var(--viz-2);
 }
 
 /* THEME 7 — Evergreen (deep forest night · neutral sage ink) */
@@ -407,6 +445,7 @@ body {
   --text-secondary: #a3b5ab;
   --text-secondary-on-heat: #cddbd3;
   --accent-primary: #10b981;
+  --accent-ink: #34d399;
   --on-accent: #022c22;
 
   --tint-mint-bg: rgba(46, 125, 50, 0.22);
@@ -421,6 +460,18 @@ body {
   --heat-band-3-bg: #5a4a1c;
   --heat-over-bg: #9a3a33;
   --heat-over-ring: #ff8a80;
+
+  /* Data-viz palette (P1-03 §5.5): 8 hues at equal OKLCH lightness. */
+  --viz-1: #c46761;
+  --viz-2: #ba7331;
+  --viz-3: #97871d;
+  --viz-4: #549957;
+  --viz-5: #0e9a94;
+  --viz-6: #1292c0;
+  --viz-7: #727fce;
+  --viz-8: #a66db3;
+  --viz-weekday: var(--viz-6);
+  --viz-weekend: var(--viz-2);
 }
 
 /* THEME 8 — Midnight (navy night · neutral slate ink) */
@@ -446,6 +497,7 @@ body {
   --text-secondary: #a0aec4;
   --text-secondary-on-heat: #c8d2e3;
   --accent-primary: #10b981;
+  --accent-ink: #34d399;
   --on-accent: #022c22;
 
   --tint-mint-bg: rgba(46, 125, 50, 0.22);
@@ -460,6 +512,18 @@ body {
   --heat-band-3-bg: #51451f;
   --heat-over-bg: #8f3546;
   --heat-over-ring: #ff8a80;
+
+  /* Data-viz palette (P1-03 §5.5): 8 hues at equal OKLCH lightness. */
+  --viz-1: #c46761;
+  --viz-2: #ba7331;
+  --viz-3: #97871d;
+  --viz-4: #549957;
+  --viz-5: #0e9a94;
+  --viz-6: #1292c0;
+  --viz-7: #727fce;
+  --viz-8: #a66db3;
+  --viz-weekday: var(--viz-6);
+  --viz-weekend: var(--viz-2);
 }
 
 /* v2 accents — light family: deep fills that double as AA text ink,
@@ -467,21 +531,25 @@ body {
 :root[data-theme="porcelain"][data-accent="emerald"],
 :root[data-theme="sandstone"][data-accent="emerald"] {
   --accent-primary: #047857;
+  --accent-ink: #047857;
   --on-accent: #ffffff;
 }
 :root[data-theme="porcelain"][data-accent="violet"],
 :root[data-theme="sandstone"][data-accent="violet"] {
   --accent-primary: #6d28d9;
+  --accent-ink: #6d28d9;
   --on-accent: #ffffff;
 }
 :root[data-theme="porcelain"][data-accent="cyan"],
 :root[data-theme="sandstone"][data-accent="cyan"] {
   --accent-primary: #0e7490;
+  --accent-ink: #0e7490;
   --on-accent: #ffffff;
 }
 :root[data-theme="porcelain"][data-accent="amber"],
 :root[data-theme="sandstone"][data-accent="amber"] {
   --accent-primary: #a4520b;
+  --accent-ink: #92400e;
   --on-accent: #ffffff;
 }
 
@@ -489,22 +557,93 @@ body {
 :root[data-theme="evergreen"][data-accent="emerald"],
 :root[data-theme="midnight"][data-accent="emerald"] {
   --accent-primary: #10b981;
+  --accent-ink: #34d399;
   --on-accent: #022c22;
 }
 :root[data-theme="evergreen"][data-accent="violet"],
 :root[data-theme="midnight"][data-accent="violet"] {
   --accent-primary: #a78bfa;
+  --accent-ink: #a78bfa;
   --on-accent: #2e1065;
 }
 :root[data-theme="evergreen"][data-accent="cyan"],
 :root[data-theme="midnight"][data-accent="cyan"] {
   --accent-primary: #22d3ee;
+  --accent-ink: #22d3ee;
   --on-accent: #083344;
 }
 :root[data-theme="evergreen"][data-accent="amber"],
 :root[data-theme="midnight"][data-accent="amber"] {
   --accent-primary: #fbbf24;
+  --accent-ink: #fbbf24;
   --on-accent: #451a03;
+}
+
+/* ---------------------------------------------------------------
+ * Wide-gamut boost (P1-03 §5.5): on P3 displays the v2 themes render
+ * accent, heat and chart hues from OKLCH sources (+0.02 chroma over the
+ * sRGB fallbacks). sRGB and legacy themes are untouched — browsers
+ * gamut-map OKLCH automatically, so this is progressive enhancement.
+ * --------------------------------------------------------------- */
+@media (color-gamut: p3) {
+  :root[data-theme="porcelain"] {
+    --heat-band-1-bg: oklch(0.961 0.037 159.1);
+    --heat-band-2-bg: oklch(0.912 0.066 159);
+    --heat-band-3-bg: oklch(0.868 0.129 86.5);
+    --heat-over-bg: oklch(0.808 0.106 26.2);
+  }
+  :root[data-theme="sandstone"] {
+    --heat-band-1-bg: oklch(0.959 0.04 125.8);
+    --heat-band-2-bg: oklch(0.906 0.071 133.4);
+    --heat-band-3-bg: oklch(0.867 0.125 86.9);
+    --heat-over-bg: oklch(0.801 0.106 31.6);
+  }
+  :root[data-theme="evergreen"] {
+    --heat-band-1-bg: oklch(0.298 0.05 163.4);
+    --heat-band-2-bg: oklch(0.373 0.07 165.5);
+    --heat-band-3-bg: oklch(0.415 0.087 89.9);
+    --heat-over-bg: oklch(0.481 0.15 27.2);
+  }
+  :root[data-theme="midnight"] {
+    --heat-band-1-bg: oklch(0.271 0.061 250.8);
+    --heat-band-2-bg: oklch(0.338 0.06 213.2);
+    --heat-band-3-bg: oklch(0.394 0.077 92.1);
+    --heat-over-bg: oklch(0.461 0.142 11.8);
+  }
+  :root:is([data-theme="porcelain"], [data-theme="sandstone"]) {
+    --accent-primary: oklch(0.508 0.125 165.6);
+  }
+  :root:is([data-theme="evergreen"], [data-theme="midnight"]) {
+    --accent-primary: oklch(0.696 0.169 162.5);
+  }
+  :root:is([data-theme="porcelain"], [data-theme="sandstone"])[data-accent="violet"] {
+    --accent-primary: oklch(0.491 0.261 292.6);
+  }
+  :root:is([data-theme="porcelain"], [data-theme="sandstone"])[data-accent="cyan"] {
+    --accent-primary: oklch(0.52 0.114 223.1);
+  }
+  :root:is([data-theme="porcelain"], [data-theme="sandstone"])[data-accent="amber"] {
+    --accent-primary: oklch(0.53 0.15 52.9);
+  }
+  :root:is([data-theme="evergreen"], [data-theme="midnight"])[data-accent="violet"] {
+    --accent-primary: oklch(0.709 0.179 293.5);
+  }
+  :root:is([data-theme="evergreen"], [data-theme="midnight"])[data-accent="cyan"] {
+    --accent-primary: oklch(0.797 0.154 211.5);
+  }
+  :root:is([data-theme="evergreen"], [data-theme="midnight"])[data-accent="amber"] {
+    --accent-primary: oklch(0.837 0.184 84.4);
+  }
+  :root:is([data-theme="porcelain"], [data-theme="sandstone"], [data-theme="evergreen"], [data-theme="midnight"]) {
+    --viz-1: oklch(0.62 0.14 24.9);
+    --viz-2: oklch(0.62 0.14 60.2);
+    --viz-3: oklch(0.62 0.14 100.1);
+    --viz-4: oklch(0.621 0.14 144.9);
+    --viz-5: oklch(0.62 0.125 189.9);
+    --viz-6: oklch(0.619 0.14 230.2);
+    --viz-7: oklch(0.62 0.14 275.3);
+    --viz-8: oklch(0.62 0.14 320);
+  }
 }
 
 /* ---------------------------------------------------------------
@@ -571,6 +710,163 @@ body {
   .heat-over:not(:focus-visible) {
   outline: 1.5px solid var(--heat-over-ring);
   outline-offset: -1.5px;
+}
+
+/* Log → land receive pulse (P1-05 §7.2): a calm accent bloom (peak 25%
+   opacity) plays once per landing over 240 ms while the cell's own tint
+   crossfades underneath (cells already carry `transition-colors`).
+   Transform + opacity only, so there is no layout shift; instant under
+   reduced motion. The `data-just-logged` marker lives on the cell for e2e;
+   the keyed inner span remounts per log so the pulse replays. */
+@keyframes cell-receive {
+  0% { transform: scale(0.96); opacity: 0; }
+  35% { transform: scale(1); opacity: 0.25; }
+  100% { transform: scale(1); opacity: 0; }
+}
+.cell-receive {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  background-color: var(--accent-primary);
+  opacity: 0;
+  animation: cell-receive var(--dur-base) var(--ease-out);
+}
+@media (prefers-reduced-motion: reduce) {
+  .cell-receive {
+    animation: none;
+  }
+}
+
+/* Heatmap bloom (P1-07 §7.2): first paint of a month only, tints fade in
+   on a diagonal stagger ((row + col) × 12 ms). Worst case (row 5, col 6):
+   132 ms delay + 200 ms fade = 332 ms total (≤ 400 ms budget). Mount-only
+   CSS: live data updates reuse the same nodes, so the bloom never replays
+   mid-month; month changes remount through the period content key (P1-06).
+   Opacity only — no layout shift; absent under reduced motion. */
+@keyframes heat-bloom {
+  from {
+    opacity: 0;
+  }
+}
+.heat-bloom {
+  animation: heat-bloom 200ms ease-out both;
+  animation-delay: calc((var(--cell-row, 0) + var(--cell-col, 0)) * 12ms);
+}
+@media (prefers-reduced-motion: reduce) {
+  .heat-bloom {
+    animation: none;
+  }
+}
+
+/* Quick-Log amount motion (P1-10 §7.2): digits slide 6 px over 120 ms on
+   enter and exit; an invalid amount shakes 3 cycles ±4 px over 240 ms plus
+   the error haptic (fired by the keypad). Transform + opacity only. */
+@keyframes digit-enter {
+  from {
+    transform: translateY(6px);
+    opacity: 0;
+  }
+}
+.digit-enter {
+  display: inline-block;
+  animation: digit-enter 120ms var(--ease-out);
+}
+@keyframes digit-exit {
+  to {
+    transform: translateY(-6px);
+    opacity: 0;
+  }
+}
+.digit-exit {
+  animation: digit-exit 120ms var(--ease-in);
+}
+@keyframes invalid-shake {
+  0%, 100% { transform: translateX(0); }
+  20% { transform: translateX(-4px); }
+  40% { transform: translateX(4px); }
+  60% { transform: translateX(-4px); }
+  80% { transform: translateX(4px); }
+}
+.shake {
+  animation: invalid-shake 240ms;
+}
+@media (prefers-reduced-motion: reduce) {
+  .digit-enter,
+  .digit-exit,
+  .shake {
+    animation: none;
+  }
+}
+
+/* Period transitions (P1-06 §7.2 · D5): the grid slides ±16 px and fades
+   in the swipe/chevron direction (160 ms out, 240 ms in); the month label
+   cross-slides. View Transitions path first, CSS slide-in fallback second
+   (synchronous commit + remount replay), instant commit under reduced
+   motion (handled in usePeriodNav). Transform + opacity only. */
+@keyframes slide-in {
+  from {
+    transform: translateX(var(--slide-from, -16px));
+    opacity: 0;
+  }
+  to {
+    transform: translateX(0);
+    opacity: 1;
+  }
+}
+[data-slide-phase="in"] .slide-enter {
+  animation: slide-in var(--dur-base) var(--ease-out);
+}
+.vt-grid {
+  view-transition-name: cal-period;
+}
+.vt-label {
+  view-transition-name: cal-label;
+}
+::view-transition-old(cal-period) {
+  animation: 160ms ease-in both vt-slide-out;
+}
+::view-transition-new(cal-period) {
+  animation: 240ms ease-out both vt-slide-in;
+}
+::view-transition-old(cal-label),
+::view-transition-new(cal-label) {
+  animation-duration: 200ms;
+}
+::view-transition-old(cal-label) {
+  animation-name: vt-label-out;
+}
+::view-transition-new(cal-label) {
+  animation-name: vt-label-in;
+}
+@keyframes vt-slide-out {
+  to {
+    transform: translateX(var(--vt-x, -16px));
+    opacity: 0;
+  }
+}
+@keyframes vt-slide-in {
+  from {
+    transform: translateX(calc(var(--vt-x, -16px) * -1));
+    opacity: 0;
+  }
+}
+@keyframes vt-label-out {
+  to {
+    transform: translateX(calc(var(--vt-x, -16px) * 0.5));
+    opacity: 0;
+  }
+}
+@keyframes vt-label-in {
+  from {
+    transform: translateX(calc(var(--vt-x, -16px) * -0.5));
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  [data-slide-phase="in"] .slide-enter {
+    animation: none;
+  }
 }
 
 .safe-bottom {

@@ -5,6 +5,8 @@ import { format, parseISO } from "date-fns";
 import { ChevronLeft, ChevronRight, Leaf } from "lucide-react";
 import { useLiveDailySpend, useLiveSettings, useLiveBudgetForMonth } from "@/services/storage/live";
 import { useAppStore } from "@/stores/useAppStore";
+import { isV2Theme } from "@/lib/theme-config";
+import { useThemeStore } from "@/stores/useThemeStore";
 import { addIsoDays, mondayOf } from "@/utils/weekDates";
 import { daysInYearMonth } from "@/utils/projection";
 import { cn } from "@/lib/cn";
@@ -38,6 +40,8 @@ export function WeekStrip({ todayIso }: { todayIso: string }) {
   const budget = useLiveBudgetForMonth(activeDate?.slice(0, 7) ?? "");
   const settings = useLiveSettings();
   const currencyCode = settings?.currencyCode ?? "USD";
+  // P1-04 (v2 only): today is a filled accent disc behind the number.
+  const v2 = isV2Theme(useThemeStore((s) => s.theme));
 
   const days = useMemo(() => {
     if (activeDate === null) return [];
@@ -132,7 +136,7 @@ export function WeekStrip({ todayIso }: { todayIso: string }) {
                 selected
                   ? "border-accent bg-accent/10 text-text-primary"
                   : "border-hairline bg-card text-text-secondary hover:bg-hairline",
-                isToday && !selected && "ring-1 ring-accent"
+                isToday && !selected && !v2 && "ring-1 ring-accent"
               )}
             >
               <span className="text-[10px] font-semibold uppercase">
@@ -140,8 +144,12 @@ export function WeekStrip({ todayIso }: { todayIso: string }) {
               </span>
               <span
                 className={cn(
-                  "text-body tabular leading-none",
-                  isToday ? "font-semibold text-accent" : undefined
+                  "tabular leading-none text-body",
+                  v2 && isToday
+                    ? "flex h-7 w-7 items-center justify-center rounded-full bg-accent font-semibold text-on-accent"
+                    : isToday
+                      ? "font-semibold text-accent"
+                      : undefined
                 )}
               >
                 {Number(isoDate.slice(8, 10))}

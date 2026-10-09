@@ -41,6 +41,8 @@
 | A15 | Ledger export prints the **filtered view grouped by day** (filter contract travels as print-route query params); categories gains the **shared month stepper** (**FR-CAT-07**); calendar month nav restyled to the **shared pill chrome** | Print showed whole months regardless of filters; categories had no month scoping; three headers used three different styles |
 | A16 | Custom SVG chart kit kept, Recharts stays demoted (GATE G1 PASS, Sprint 05) | Covered trends scrubbing at ~3.4 KB gzip, 26× smaller than Recharts; budgets hold (TECH §23, 2026-08-27) |
 | A17 | Premium-UX P0 trust & consistency decisions (2026-10-06, roadmap §10): **D1** deep fills + white text on v2 light themes, legacy 4 themes frozen byte-identical; **D6** KPIs always as-of-today (**FR-CAL-05** amendment); **D8** RC6 `PageHeader` kept; Quick-Log always opens on today + save toast with Undo (**FR-LOG-05** scope); over-budget copy states money (`₹518 over`) not percentages; vault card states backups-only encryption; 4 additive v2 themes (porcelain/sandstone/evergreen/midnight) | Unreadable accents, wrong-day logging, jumping projections, inaccurate privacy claim, shouting over-budget states; D2–D5, D7, D9–D10 stay open for P1–P3 |
+| A18 | Premium-UX P1 signature moments, tickets P1-01–P1-10 (2026-10-08, branch `feat/premium-ux-p1-v2`, unpushed): **D2** resolved — legacy freeze holds, colour v2 ships in v2 themes only; **D4** stroke-icon compositions (no illustrations); **D5** horizontal swipe moves prev/next period only; **D7** all new behaviours approved as additive FRs (onboarding, long-press, row swipe, shortcuts, sound, sample data); **D3** (font) deferred to P1-12 at the latest, **D9–D10** stay open. Delivered: motion tokens (`lib/motion.ts`), `<Money>` rollout, data-viz palette + P3 boost, segmented restyle + today disc, log→land + rolling numbers, one swipe model, heatmap bloom, 3-step onboarding + seed-once starter taxonomy + category choice with Quick-Log prefill, calm empty states with discovery CTAs, Quick-Log polish. Reports size gate red (~49.5/40KB Dexie attribution) deferred as issue #5 with an honest CI gate (PR #6); currency picker deferred to a later owner plan | Owner constraints (frozen legacy, no-illustrations rule), swipe-mode ambiguity, first-run heat calibration, undiscoverable routes; size/product-budget call needs post-feature bundle stability |
+| A19 | Calendar initial-JS budget raised 180 KB → **215 KB** (§8.1, owner sign-off 2026-10-09, Premium-UX P1-11 close-out): measured 209.8 KB after P0+P1 feature growth (baseline was 164.86 KB). Interim headroom only — **issue #5 stays OPEN**: the structural product fix (share Dexie into the shell baseline per `alpha/ISSUE_05_SIZE_GATE.md`, option (a)) is deferred post-features, not replaced. CI `build-budget` keeps failing loudly past the new cap. | Honest gate over silent skips; P2 needs room to build while the real fix waits its turn |
 
 ---
 
@@ -317,7 +319,7 @@ Acceptance criteria (AC) are testable statements; each FR ships with tests per `
 ### 8.1 Performance Budgets (CI-enforced — see TECH_STACK §18)
 | Metric | Budget |
 | :--- | :--- |
-| Initial JS, calendar route (gzip) | ≤ 180 KB |
+| Initial JS, calendar route (gzip) | ≤ 215 KB (A19: raised from 180 KB on 2026-10-09 — see amendment log) |
 | Incremental JS, reports route (SVG chart kit) | ≤ 40 KB |
 | Incremental JS, ledger route (virtualized groups, search/filter) | ≤ 55 KB |
 | Incremental JS, export modules | ≤ 20 KB |

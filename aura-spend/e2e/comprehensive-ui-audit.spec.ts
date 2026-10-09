@@ -1,7 +1,7 @@
 import { test, expect } from "@playwright/test";
 import path from "path";
 import fs from "fs";
-import { openCategoryDrawer, openQuickLogDrawer } from "./helpers";
+import { openCategoryDrawer, dismissOnboardingIfPresent, openQuickLogDrawer } from "./helpers";
 
 const ARTIFACT_DIR = "C:/Users/anupa/.gemini/antigravity/brain/2ffdbd9f-5dc0-4f9f-a90f-85a5de64e4c6/scratch/audit_screenshots";
 if (!fs.existsSync(ARTIFACT_DIR)) {
@@ -104,6 +104,7 @@ test("Comprehensive UI & User Flow Audit with Full Reports Visual Validation", a
   // Navigate to Calendar for logging expenses
   await page.goto("/");
   await page.waitForSelector('[data-testid="fab"]', { state: "visible" });
+  await dismissOnboardingIfPresent(page);
 
   // Log expenses
   await logExpense(["1", "3", "7", "5", "2", "0"], 0); // $1375.20

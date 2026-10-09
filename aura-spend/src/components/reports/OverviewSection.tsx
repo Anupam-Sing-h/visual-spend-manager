@@ -17,6 +17,7 @@ import { useAppStore } from "@/stores/useAppStore";
 import { currentIsoDate } from "@/hooks/useCalendarMatrix";
 import { cn } from "@/lib/cn";
 import { formatCents, type SupportedCurrency } from "@/utils/money";
+import { Money } from "@/components/common/Money";
 import {
   daysElapsedFor,
   daysInYearMonth,
@@ -173,13 +174,13 @@ export function OverviewSection() {
           <div>
             <dt className="text-label uppercase text-text-secondary">Inflow</dt>
             <dd data-testid="overview-inflow" className="text-currency tabular text-mint">
-              {formatCents(incomeTotalCents, currency)}
+              <Money cents={incomeTotalCents} currency={currency} precision="auto" />
             </dd>
           </div>
           <div className="text-right">
             <dt className="text-label uppercase text-text-secondary">Outflow</dt>
             <dd data-testid="overview-outflow" className="text-currency tabular text-text-primary">
-              {formatCents(expenseTotalCents, currency)}
+              <Money cents={expenseTotalCents} currency={currency} precision="auto" />
             </dd>
           </div>
         </dl>
@@ -199,7 +200,7 @@ export function OverviewSection() {
           />
         </div>
         <p className="mt-1 text-body tabular text-text-primary" data-testid="overview-net">
-          Net {formatCents(netCents, currency)}
+          Net <Money cents={netCents} currency={currency} precision="auto" />
         </p>
       </section>
 
@@ -208,20 +209,20 @@ export function OverviewSection() {
         <MetricCard
           testId="overview-burn"
           label="Daily Avg Burn"
-          value={`${formatCents(dailyBurn, currency)}/day`}
+          value={<><Money cents={dailyBurn} currency={currency} precision="auto" />/day</>}
           valueClass={KPI_STATUS_CLASS[burnStatus]}
           detail={
             effectiveDailyCapCents === null
               ? "No monthly budget set"
-              : `${formatBpAsPercent(
+              : <>{formatBpAsPercent(
                   Math.round((dailyBurn * 10_000) / effectiveDailyCapCents)
-                )} of ${formatCents(effectiveDailyCapCents, currency)} cap`
+                )} of <Money cents={effectiveDailyCapCents} currency={currency} precision="auto" /> cap</>
           }
         />
         <MetricCard
           testId="overview-peak"
           label="Highest Spend Day"
-          value={peakDay === null ? formatCents(0, currency) : formatCents(peakDay.cents, currency)}
+          value={peakDay === null ? <Money cents={0} currency={currency} precision="auto" /> : <Money cents={peakDay.cents} currency={currency} precision="auto" />}
           valueClass={peakDay === null ? undefined : "text-coral"}
           detail={
             peakDay === null
@@ -261,15 +262,16 @@ export function OverviewSection() {
         ) : (
           <>
             <p
+              data-testid="overview-projected"
               className={cn(
                 "mt-2 text-currency tabular",
                 KPI_STATUS_CLASS[projectedStatus]
               )}
             >
-              {formatCents(projectedEom, currency)}
+              <Money cents={projectedEom} currency={currency} precision="auto" />
             </p>
             <p className="mt-1 text-body tabular text-text-secondary">
-              {Math.round(gaugeRatio * 100)}% of {formatCents(capCents, currency)}{" "}
+              {Math.round(gaugeRatio * 100)}% of <Money cents={capCents} currency={currency} precision="auto" />{" "}
               cap
             </p>
             <div className="mt-stack-gap">
@@ -304,8 +306,8 @@ export function OverviewSection() {
                 )}
               >
                 {projectedStatus === "over"
-                  ? `over by ${formatCents(overPerDayCents, currency)}/day`
-                  : `${formatCents(allowedDailyCents ?? 0, currency)}/day to finish in cap`}
+                  ? <>over by <Money cents={overPerDayCents} currency={currency} precision="auto" />/day</>
+                  : <><Money cents={allowedDailyCents ?? 0} currency={currency} precision="auto" />/day to finish in cap</>}
               </span>
             </div>
             <p className="mt-2 text-center text-[12px] text-text-secondary">
@@ -356,7 +358,7 @@ export function OverviewSection() {
                   {entry.shareBp === null ? "—" : formatBpAsPercent(entry.shareBp)}
                 </span>
                 <span className="shrink-0 text-right text-body tabular text-text-primary">
-                  {formatCents(entry.totalCents, currency)}
+                  <Money cents={entry.totalCents} currency={currency} precision="auto" />
                 </span>
               </li>
             ))}

@@ -2,6 +2,8 @@
 
 import { formatCents, type SupportedCurrency } from "@/utils/money";
 import { cn } from "@/lib/cn";
+import { isV2Theme } from "@/lib/theme-config";
+import { useThemeStore } from "@/stores/useThemeStore";
 import { ChartA11ySummary, ChartDataTable, buildVelocitySummary } from "./ChartA11y";
 
 /**
@@ -34,6 +36,8 @@ export function VelocityBars({
   const maxAvg = Math.max(weekdayAvgCents, weekendAvgCents, 1);
   const weekdayScale = weekdayAvgCents / maxAvg;
   const weekendScale = weekendAvgCents / maxAvg;
+  // P1-03 §5.5: v2 themes use the viz hues; legacy keeps blue-500/amber-500.
+  const useViz = isV2Theme(useThemeStore((s) => s.theme));
 
     const Bar = ({
     id,
@@ -41,12 +45,15 @@ export function VelocityBars({
     avgCents,
     scale,
     fillClass = "bg-accent",
+    fillVar,
   }: {
     id: VelocityBucketId;
     label: string;
     avgCents: number;
     scale: number;
     fillClass?: string;
+    /** v2-themes-only viz fill (CSS var); overrides fillClass when set. */
+    fillVar?: string;
   }) => {
     const isActive = activeBucket === id;
     return (
@@ -84,6 +91,7 @@ export function VelocityBars({
               height: "100%",
               transform: `scaleY(${scale})`,
               transformOrigin: "bottom",
+              ...(fillVar ? { backgroundColor: fillVar } : null),
             }}
           />
         </div>
@@ -110,6 +118,7 @@ export function VelocityBars({
           avgCents={weekdayAvgCents}
           scale={weekdayScale}
           fillClass="bg-blue-500"
+          fillVar={useViz ? "var(--viz-weekday)" : undefined}
         />
         <Bar
           id="weekend"
@@ -117,6 +126,7 @@ export function VelocityBars({
           avgCents={weekendAvgCents}
           scale={weekendScale}
           fillClass="bg-amber-500"
+          fillVar={useViz ? "var(--viz-weekend)" : undefined}
         />
       </div>
       <ChartA11ySummary summary={summary} testId={`${testId}-a11y-summary`} />

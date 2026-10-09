@@ -1,8 +1,9 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { ChevronLeft, ChevronRight, Lightbulb, TrendingDown, TrendingUp } from "lucide-react";
-import { motion, useReducedMotion } from "motion/react";
+import { ChevronLeft, ChevronRight, Lightbulb, Sparkles, TrendingDown, TrendingUp } from "lucide-react";
+import { SegmentedTabs } from "@/components/layout/SegmentedTabs";
+import { EmptyState } from "@/components/common/EmptyState";
 import {
   useLiveBudgetForMonth,
   useLiveDailySpend,
@@ -68,7 +69,7 @@ export function formatWeekRange(dates: string[]): string {
 export function TrendsSection() {
   const activeMonth = useAppStore((s) => s.activeMonth);
   const setActiveMonth = useAppStore((s) => s.setActiveMonth);
-  const reduceMotion = useReducedMotion();
+  const openQuickLog = useAppStore((s) => s.openQuickLog);
   const dailySpend = useLiveDailySpend(activeMonth ?? "");
   const budget = useLiveBudgetForMonth(activeMonth ?? "");
   const settings = useLiveSettings();
@@ -254,6 +255,13 @@ export function TrendsSection() {
 
   const { series, cap, projected, buckets, peakDays, sevenDayPoints, avg7DayCents } = derived;
 
+  // P1-09: trends need a little history — fewer than 3 expenses locks the
+  // insights behind one calm card with an onward CTA (discovery job).
+  const expenseCount = (currentMonthTransactions ?? []).filter(
+    (tx) => tx.type === "expense" && !tx.isDeleted
+  ).length;
+  const insightsLocked = expenseCount < 3;
+
   let velocityInsight: string | null = null;
   const { weekdayAvgCents, weekendAvgCents } = buckets;
   if (weekdayAvgCents > 0 || weekendAvgCents > 0) {
@@ -283,7 +291,20 @@ export function TrendsSection() {
         </aside>
       )}
 
-      {/* Card 1: Spending Velocity */}
+      {/* Card 1: Spending Velocity — comparative insights lock behind
+          3 expenses (P1-09); the pace navigator below never locks, so month
+          and week travel always stay available. */}
+      {insightsLocked ? (
+        <EmptyState
+          icon={Sparkles}
+          title="Log 3 expenses to unlock insights"
+          body="Velocity and month-over-month comparisons need a little history — your pace charts below already work."
+          actionLabel="Log expense"
+          onAction={() => openQuickLog()}
+          actionTestId="trends-locked-log"
+          testId="trends-locked"
+        />
+      ) : (
       <section
         aria-label="Spending velocity"
         data-testid="trends-velocity-card"
@@ -322,6 +343,7 @@ export function TrendsSection() {
           />
         </div>
       </section>
+      )}
 
       {/* Card 2: Daily Pace */}
       <section
@@ -336,63 +358,17 @@ export function TrendsSection() {
               {paceViewMode === "bars" ? "Weekly activity & daily averages" : "Cumulative spend vs budget ceiling"}
             </p>
           </div>
-          <div
-            role="tablist"
-            aria-label="Daily pace view"
-            className="relative flex shrink-0 items-center overflow-hidden rounded-full border border-hairline bg-card p-1 text-label font-medium shadow-sm"
-          >
-            <button
-              type="button"
-              role="tab"
-              aria-selected={paceViewMode === "bars"}
-              onClick={() => setPaceViewMode("bars")}
-              data-testid="pace-mode-7days"
-              className={cn(
-                "relative z-10 flex h-7 min-w-[62px] shrink-0 items-center justify-center rounded-full px-2.5 text-center text-[12px] font-medium whitespace-nowrap transition-colors focus-visible:outline-2 focus-visible:outline-accent",
-                paceViewMode === "bars"
-                  ? "text-on-accent font-semibold"
-                  : "text-text-secondary hover:text-text-primary"
-              )}
-            >
-              {paceViewMode === "bars" && (
-                <motion.span
-                  layoutId="pace-mode-segment-pill"
-                  className="absolute inset-0 rounded-full bg-accent shadow-sm"
-                  transition={
-                    reduceMotion
-                      ? { duration: 0 }
-                      : { type: "spring", stiffness: 350, damping: 28 }
-                  }
-                />
-              )}
-              <span className="relative z-10">7 Days</span>
-            </button>
-            <button
-              type="button"
-              role="tab"
-              aria-selected={paceViewMode === "cumulative"}
-              onClick={() => setPaceViewMode("cumulative")}
-              data-testid="pace-mode-month"
-              className={cn(
-                "relative z-10 flex h-7 min-w-[62px] shrink-0 items-center justify-center rounded-full px-2.5 text-center text-[12px] font-medium whitespace-nowrap transition-colors focus-visible:outline-2 focus-visible:outline-accent",
-                paceViewMode === "cumulative"
-                  ? "text-on-accent font-semibold"
-                  : "text-text-secondary hover:text-text-primary"
-              )}
-            >
-              {paceViewMode === "cumulative" && (
-                <motion.span
-                  layoutId="pace-mode-segment-pill"
-                  className="absolute inset-0 rounded-full bg-accent shadow-sm"
-                  transition={
-                    reduceMotion
-                      ? { duration: 0 }
-                      : { type: "spring", stiffness: 350, damping: 28 }
-                  }
-                />
-              )}
-              <span className="relative z-10">Month</span>
-            </button>
+          <div className="shrink-0">
+            <SegmentedTabs
+              options={[
+                { value: "bars", label: "7 Days", testId: "pace-mode-7days" },
+                { value: "cumulative", label: "Month", testId: "pace-mode-month" },
+              ]}
+              value={paceViewMode}
+              onChange={setPaceViewMode}
+              ariaLabel="Daily pace view"
+              layoutId="pace-mode-segment-pill"
+            />
           </div>
         </div>
 
@@ -405,7 +381,7 @@ export function TrendsSection() {
                 onClick={handlePrevWeek}
                 aria-label="Previous week"
                 data-testid="pace-prev-week"
-                className="flex h-7 w-7 items-center justify-center rounded-full text-text-secondary hover:bg-card hover:text-text-primary active:scale-95 transition-all"
+                className="flex h-7 w-7 items-center justify-center rounded-full text-text-secondary hover:bg-card hover:text-text-primary active:scale-(--press-scale) transition-all"
               >
                 <ChevronLeft size={16} />
               </button>
@@ -417,7 +393,7 @@ export function TrendsSection() {
                 onClick={handleNextWeek}
                 aria-label="Next week"
                 data-testid="pace-next-week"
-                className="flex h-7 w-7 items-center justify-center rounded-full text-text-secondary hover:bg-card hover:text-text-primary active:scale-95 transition-all"
+                className="flex h-7 w-7 items-center justify-center rounded-full text-text-secondary hover:bg-card hover:text-text-primary active:scale-(--press-scale) transition-all"
               >
                 <ChevronRight size={16} />
               </button>
@@ -429,7 +405,7 @@ export function TrendsSection() {
                 onClick={() => activeMonth && setActiveMonth(shiftYearMonth(activeMonth, -1))}
                 aria-label="Previous month"
                 data-testid="pace-prev-month"
-                className="flex h-7 w-7 items-center justify-center rounded-full text-text-secondary hover:bg-card hover:text-text-primary active:scale-95 transition-all"
+                className="flex h-7 w-7 items-center justify-center rounded-full text-text-secondary hover:bg-card hover:text-text-primary active:scale-(--press-scale) transition-all"
               >
                 <ChevronLeft size={16} />
               </button>
@@ -441,7 +417,7 @@ export function TrendsSection() {
                 onClick={() => activeMonth && setActiveMonth(shiftYearMonth(activeMonth, 1))}
                 aria-label="Next month"
                 data-testid="pace-next-month"
-                className="flex h-7 w-7 items-center justify-center rounded-full text-text-secondary hover:bg-card hover:text-text-primary active:scale-95 transition-all"
+                className="flex h-7 w-7 items-center justify-center rounded-full text-text-secondary hover:bg-card hover:text-text-primary active:scale-(--press-scale) transition-all"
               >
                 <ChevronRight size={16} />
               </button>
@@ -471,8 +447,8 @@ export function TrendsSection() {
         </div>
       </section>
 
-      {/* Card 3: Month over Month */}
-      {momCategories.length > 0 && (
+      {/* Card 3: Month over Month — a comparative insight, locked with velocity. */}
+      {momCategories.length > 0 && !insightsLocked && (
         <section
           aria-label="Month over month category trends"
           data-testid="trends-mom-card"

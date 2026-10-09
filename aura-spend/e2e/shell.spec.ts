@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test";
 import fs from "node:fs";
+import { dismissOnboardingIfPresent } from "./helpers";
 
 if (!fs.existsSync("qa-evidence")) {
   fs.mkdirSync("qa-evidence", { recursive: true });
@@ -18,6 +19,7 @@ test.describe("S01-T04 persistent shell evidence", () => {
   }) => {
     await page.goto("/", { waitUntil: "networkidle" });
     await expect(page.getByTestId("tab-calendar")).toBeVisible();
+    await dismissOnboardingIfPresent(page);
     await page.waitForTimeout(400);
 
     for (const [tabId, route] of TAB_ROUTES.slice(1)) {
@@ -35,6 +37,7 @@ test.describe("S01-T04 persistent shell evidence", () => {
   test("active-tab indicator animates via transform only", async ({ page }) => {
     await page.goto("/");
     await expect(page.getByTestId("tab-calendar")).toBeVisible();
+    await dismissOnboardingIfPresent(page);
     await page.waitForTimeout(400);
 
     await page.getByTestId("tab-reports").click();

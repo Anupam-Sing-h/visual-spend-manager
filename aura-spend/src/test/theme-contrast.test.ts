@@ -1,9 +1,15 @@
-import { readFileSync } from "node:fs";
-import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 import { ACCENTS, THEMES, V2_THEMES } from "@/lib/theme-config";
 import { THEME_SWATCHES } from "@/lib/theme-swatches";
-import type { AccentColor, ThemeMode } from "@/types/models";
+import type { AccentColor } from "@/types/models";
+import {
+  HEAT_KEYS,
+  contrast,
+  luminance,
+  over,
+  parseColor,
+  resolveTokens,
+} from "./css-tokens";
 
 /**
  * Theme Contrast Audit (S07-T07 · PRD §8.4 · Premium UX P0-01/02).
@@ -17,103 +23,6 @@ import type { AccentColor, ThemeMode } from "@/types/models";
  *     shortfalls are recorded as exact snapshots (a regression guard, not an
  *     endorsement). Any change to a legacy value fails here on purpose.
  */
-
-const CSS = readFileSync(resolve(__dirname, "../app/globals.css"), "utf8");
-
-type Vars = Record<string, string>;
-
-/** Collect `--name: value;` pairs from every rule whose selector matches. */
-function varsFor(selectorTest: (selector: string) => boolean): Vars {
-  const out: Vars = {};
-  const ruleRe = /([^{}]+)\{([^{}]*)\}/g;
-  let m: RegExpExecArray | null;
-  while ((m = ruleRe.exec(CSS)) !== null) {
-    const selectors = m[1]!
-      .replace(/\/\*[\s\S]*?\*\//g, "")
-      .split(",")
-      .map((s) => s.trim());
-    if (!selectors.some(selectorTest)) continue;
-    const declRe = /(--[\w-]+)\s*:\s*([^;]+);/g;
-    let d: RegExpExecArray | null;
-    while ((d = declRe.exec(m[2]!)) !== null) out[d[1]!] = d[2]!.trim();
-  }
-  return out;
-}
-
-/** Cascade: :root → theme block → legacy accent block → theme×accent block. */
-function resolveTokens(theme: ThemeMode, accent: AccentColor): Vars {
-  const base = varsFor((s) => s === ":root");
-  const themed = varsFor((s) => s === `:root[data-theme="${theme}"]`);
-  const legacyAccent = varsFor((s) => s === `:root[data-accent="${accent}"]`);
-  const pair = varsFor(
-    (s) => s === `:root[data-theme="${theme}"][data-accent="${accent}"]`
-  );
-  const merged: Vars = { ...base, ...themed, ...legacyAccent, ...pair };
-  const deref = (value: string, depth = 0): string => {
-    const ref = /^var\((--[\w-]+)\)$/.exec(value);
-    if (!ref || depth > 5) return value;
-    return deref(merged[ref[1]!] ?? value, depth + 1);
-  };
-  return Object.fromEntries(
-    Object.entries(merged).map(([k, v]) => [k, deref(v)])
-  );
-}
-
-type Rgba = [number, number, number, number];
-
-function parseColor(value: string): Rgba {
-  const hex = /^#([0-9a-f]{6})$/i.exec(value);
-  if (hex) {
-    const n = parseInt(hex[1]!, 16);
-    return [(n >> 16) & 255, (n >> 8) & 255, n & 255, 1];
-  }
-  const rgba = /^rgba?\(([^)]+)\)$/.exec(value);
-  if (rgba) {
-    const [r, g, b, a = "1"] = rgba[1]!.split(",").map((p) => p.trim());
-    return [Number(r), Number(g), Number(b), Number(a)];
-  }
-  throw new Error(`Unparseable colour token: ${value}`);
-}
-
-/** Composite a (possibly translucent) colour over an opaque backdrop. */
-function over(fg: string, bg: string): Rgba {
-  const [r, g, b, a] = parseColor(fg);
-  const [br, bgG, bb] = parseColor(bg);
-  return [
-    r * a + br * (1 - a),
-    g * a + bgG * (1 - a),
-    b * a + bb * (1 - a),
-    1,
-  ];
-}
-
-function luminance([r, g, b]: Rgba): number {
-  const lin = [r, g, b].map((v) => {
-    const s = v / 255;
-    return s <= 0.04045 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4;
-  });
-  return 0.2126 * lin[0]! + 0.7152 * lin[1]! + 0.0722 * lin[2]!;
-}
-
-function ratio(a: Rgba, b: Rgba): number {
-  const la = luminance(a);
-  const lb = luminance(b);
-  return (Math.max(la, lb) + 0.05) / (Math.min(la, lb) + 0.05);
-}
-
-/** Contrast of `fg` drawn on `bg` (bg itself composited over `backdrop`). */
-function contrast(fg: string, bg: string, backdrop = bg): number {
-  const bgSolid = over(bg, backdrop);
-  const fgSolid = over(fg, `rgb(${bgSolid.slice(0, 3).join(",")})`);
-  return +ratio(fgSolid, bgSolid).toFixed(2);
-}
-
-const HEAT_KEYS = [
-  "--heat-band-1-bg",
-  "--heat-band-2-bg",
-  "--heat-band-3-bg",
-  "--heat-over-bg",
-] as const;
 
 describe("globals.css parsing sanity", () => {
   it("finds a canvas, card and accent for every theme × accent", () => {
@@ -190,7 +99,8 @@ describe("v2 themes — strict WCAG AA (P0-01/02)", () => {
         }
         for (let i = 0; i < HEAT_KEYS.length; i++) {
           const prev = i === 0 ? card : t[HEAT_KEYS[i - 1]!]!;
-          expect(contrast(t[HEAT_KEYS[i]!]!, prev, card), `band ${i + 1} vs previous`).toBeGreaterThanOrEqual(1.08);
+          // P1-03: every heat step must clear 1.1:1 (was 1.08 at P0).
+          expect(contrast(t[HEAT_KEYS[i]!]!, prev, card), `band ${i + 1} vs previous`).toBeGreaterThanOrEqual(1.1);
         }
       });
 
@@ -203,6 +113,16 @@ describe("v2 themes — strict WCAG AA (P0-01/02)", () => {
         }
         expect(contrast(t["--heat-over-ring"]!, t["--heat-over-bg"]!, card), "ring/over").toBeGreaterThanOrEqual(3);
       });
+
+      // P1-04 §5.1: accent-ink is the readable accent text on surfaces.
+      for (const accent of ACCENTS) {
+        it(`${accent}: accent-ink ≥ 4.5:1 on card and canvas`, () => {
+          const a = resolveTokens(theme, accent);
+          expect(a["--accent-ink"], "ink token present").toMatch(/^#/);
+          expect(contrast(a["--accent-ink"]!, a["--card-solid"]!), `${accent} ink/card`).toBeGreaterThanOrEqual(4.5);
+          expect(contrast(a["--accent-ink"]!, a["--bg-canvas"]!), `${accent} ink/canvas`).toBeGreaterThanOrEqual(4.5);
+        });
+      }
     });
   }
 });

@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import dynamic from "next/dynamic";
-import { Download, X } from "lucide-react";
+import { Download, ReceiptText, X } from "lucide-react";
 import {
   useLiveAllTransactions,
   useLiveCategories,
@@ -16,7 +16,9 @@ import {
   type LedgerFilters,
 } from "@/utils/ledgerQuery";
 import { openPrintReport } from "@/services/export/printReport";
-import { formatCents, type SupportedCurrency } from "@/utils/money";
+import { type SupportedCurrency } from "@/utils/money";
+import { Money } from "@/components/common/Money";
+import { EmptyState } from "@/components/common/EmptyState";
 import { cn } from "@/lib/cn";
 import { currentIsoDate } from "@/hooks/useCalendarMatrix";
 import {
@@ -78,6 +80,7 @@ export function LedgerView() {
   }, [categories]);
 
   const openTransactionEditor = useAppStore((s) => s.openTransactionEditor);
+  const openQuickLog = useAppStore((s) => s.openQuickLog);
   const [todayIso] = useState(() => currentIsoDate());
 
   // T10 — grouped renderer reuses the S03-T06 exact-sum fold (I01) via
@@ -365,7 +368,16 @@ export function LedgerView() {
       <div className="flex items-center justify-between gap-2">
         <p className="text-body tabular currency-sensitive text-text-secondary" data-testid="ledger-summary">
           {filtered.length} {filtered.length === 1 ? "record" : "records"}
-          {filtered.length > 0 ? ` · ${formatCents(filtered.reduce((s, tx) => s + tx.amountCents, 0), currency)}` : ""}
+          {filtered.length > 0 ? (
+            <span>
+              {" · "}
+              <Money
+                cents={filtered.reduce((s, tx) => s + tx.amountCents, 0)}
+                currency={currency}
+                precision="exact"
+              />
+            </span>
+          ) : null}
         </p>
         <button
           type="button"
@@ -382,6 +394,17 @@ export function LedgerView() {
 
       {/* Grouped, sticky-header, windowed list (T10) */}
       {filtered.length === 0 ? (
+        (allTransactions ?? []).length === 0 && !hasActiveFilters ? (
+          <EmptyState
+            icon={ReceiptText}
+            title="No expenses yet"
+            body="Your ledger is empty — log your first expense to get started."
+            actionLabel="Log expense"
+            onAction={() => openQuickLog()}
+            actionTestId="ledger-empty-first"
+            testId="ledger-empty-fresh"
+          />
+        ) : (
         <div
           data-testid="ledger-empty"
           className="rounded-card border border-hairline bg-card p-card-padding text-center"
@@ -401,6 +424,7 @@ export function LedgerView() {
             </button>
           ) : null}
         </div>
+        )
       ) : (
         <div data-testid="ledger-list" className="flex flex-col">
           {visibleGroups.map((group) => (
@@ -413,7 +437,7 @@ export function LedgerView() {
                   {formatDayHeader(group.isoDate, todayIso)}
                 </span>
                 <span className="text-body tabular currency-sensitive text-text-primary" data-testid="ledger-day-total">
-                  {formatCents(group.totalCents, currency)}
+                  <Money cents={group.totalCents} currency={currency} precision="exact" />
                 </span>
               </div>
               <ul>
@@ -452,8 +476,8 @@ export function LedgerView() {
                           )}
                           data-testid="ledger-row-amount"
                         >
-                          {tx.type === "expense" ? "-" : tx.type === "income" ? "+" : ""}
-                          {formatCents(tx.amountCents, currency)}
+                          {tx.type === "expense" ? "−" : tx.type === "income" ? "+" : ""}
+                          <Money cents={tx.amountCents} currency={currency} precision="exact" />
                         </span>
                       </button>
                     </li>

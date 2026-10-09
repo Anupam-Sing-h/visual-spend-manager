@@ -46,6 +46,10 @@ export function CalendarGrid({ yearMonth, todayIso }: CalendarGridProps) {
   const budget = useLiveBudgetForMonth(yearMonth);
   const settings = useLiveSettings();
   const openDayDetail = useAppStore((s) => s.openDayDetail);
+  // P1-04: the selected day carries a hairline ring (DayCell `selected`).
+  const activeDate = useAppStore((s) => s.activeDate);
+  // P1-05 log→land: the stamped date's cell plays the receive pulse.
+  const lastLoggedAt = useAppStore((s) => s.lastLoggedAt);
 
   /**
    * Band resolution is memoized per (month data, cap) — recomputed once per
@@ -105,8 +109,8 @@ export function CalendarGrid({ yearMonth, todayIso }: CalendarGridProps) {
       </div>
 
       <div className="grid grid-cols-7 gap-1">
-        {matrix.flatMap((week) =>
-          week.map((cell) => {
+        {matrix.flatMap((week, row) =>
+          week.map((cell, col) => {
             const total = dailySpend?.[cell.isoDate];
             return (
               <DayCell
@@ -115,6 +119,14 @@ export function CalendarGrid({ yearMonth, todayIso }: CalendarGridProps) {
                 dayNumber={Number(cell.isoDate.slice(8, 10))}
                 inMonth={cell.inMonth}
                 isToday={cell.isToday}
+                selected={cell.isoDate === activeDate}
+                receiveKey={
+                  lastLoggedAt !== null && lastLoggedAt.date === cell.isoDate
+                    ? lastLoggedAt.at
+                    : null
+                }
+                bloomRow={row}
+                bloomCol={col}
                 totalLabel={
                   total === undefined || total === 0
                     ? null

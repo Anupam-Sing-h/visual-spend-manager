@@ -2,7 +2,7 @@
 
 import { format, parseISO } from "date-fns";
 import { useRouter } from "next/navigation";
-import { ArrowRight, Plus } from "lucide-react";
+import { ArrowRight, CalendarDays, Plus } from "lucide-react";
 import {
   useLiveCategories,
   useLiveSettings,
@@ -10,7 +10,7 @@ import {
 } from "@/services/storage/live";
 import { categoryIcon } from "@/lib/categoryIcons";
 import { useAppStore } from "@/stores/useAppStore";
-import { formatCents } from "@/utils/money";
+import { Money } from "@/components/common/Money";
 import { GlassButton } from "@/components/common/GlassButton";
 
 /**
@@ -42,10 +42,7 @@ export function DayTimeline() {
     0
   );
 
-  const totalLabel =
-    totalCents === 0
-      ? "—"
-      : `${totalCents > 0 ? "+" : "−"}${formatCents(Math.abs(totalCents), currencyCode)}`;
+  const totalSign = totalCents > 0 ? "+" : "−";
 
   return (
     <section aria-label={`Transactions on ${activeDate}`} className="mt-section-margin">
@@ -54,13 +51,28 @@ export function DayTimeline() {
           {format(parseISO(activeDate), "EEEE, MMM d, yyyy")}
         </h3>
         <span className="text-title tabular currency-sensitive text-text-primary">
-          {totalLabel}
+          {totalCents === 0 ? (
+            "—"
+          ) : (
+            <>{totalSign}<Money cents={Math.abs(totalCents)} currency={currencyCode} precision="exact" /></>
+          )}
         </span>
       </header>
 
       {transactions.length === 0 ? (
-        <div className="rounded-card border border-dashed border-hairline bg-card p-6 text-center">
-          <p className="text-body text-text-secondary">
+        <div
+          data-testid="timeline-empty"
+          className="rounded-card border border-dashed border-hairline bg-card p-6 text-center"
+        >
+          <span
+            aria-hidden="true"
+            data-testid="timeline-empty-icon"
+            className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-accent/10"
+          >
+            <CalendarDays size={22} strokeWidth={1.5} className="text-accent" />
+          </span>
+          <p className="mt-3 text-title text-text-primary">A quiet day</p>
+          <p className="mt-1 text-body text-text-secondary">
             Nothing logged this day.
           </p>
           <div className="mt-stack-gap flex flex-col items-center gap-2">
@@ -126,7 +138,7 @@ export function DayTimeline() {
                       }`}
                     >
                       {isExpense ? "−" : "+"}
-                      {formatCents(tx.amountCents, currencyCode)}
+                      <Money cents={tx.amountCents} currency={currencyCode} precision="exact" />
                     </span>
                   </button>
                 </li>

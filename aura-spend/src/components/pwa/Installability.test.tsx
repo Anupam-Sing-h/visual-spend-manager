@@ -20,7 +20,10 @@ describe("PWA Manifest & Installability (S07-T02)", () => {
     // P0-10: launch splash matches the default light canvas (was #0F1412,
     // which flashed dark before a light first paint).
     expect(m.background_color).toBe("#F2F2F7");
-    expect(m.theme_color).toBe("#007AFF");
+    // P1-11 follow-up: static manifest chrome is neutral too (was #007AFF,
+    // which flashed blue on cold boots before JS applied the per-theme
+    // colour). Runtime per-theme retint is unchanged (ThemePicker tests).
+    expect(m.theme_color).toBe("#F2F2F7");
     expect(m.start_url).toBe("/");
 
     const icons = m.icons ?? [];

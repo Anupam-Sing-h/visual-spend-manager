@@ -15,6 +15,8 @@ const KEY_ROWS: KeypadKey[][] = [
 interface NumpadKeypadProps {
   display: string;
   onDisplayChange: (next: string) => void;
+  /** Fired on rejected presses (constraint hit) so parents can shake. */
+  onInvalidKey?: () => void;
 }
 
 /**
@@ -26,7 +28,7 @@ interface NumpadKeypadProps {
  * (Tier 2 — always present). The display string is owned by the parent and
  * transformed ONLY through the pure input machine.
  */
-export function NumpadKeypad({ display, onDisplayChange }: NumpadKeypadProps) {
+export function NumpadKeypad({ display, onDisplayChange, onInvalidKey }: NumpadKeypadProps) {
   const haptics = useHapticFeedback();
 
   function handleKey(key: KeypadKey) {
@@ -34,6 +36,7 @@ export function NumpadKeypad({ display, onDisplayChange }: NumpadKeypadProps) {
     if (next === display && key !== "backspace") {
       // Rejected press (constraint hit) → error pattern instead of silence.
       haptics.error();
+      onInvalidKey?.();
       return;
     }
     haptics.tap();
@@ -58,7 +61,7 @@ export function NumpadKeypad({ display, onDisplayChange }: NumpadKeypadProps) {
               data-testid={`key-${key}`}
               onClick={() => handleKey(key)}
               className={cn(
-                "flex h-16 items-center justify-center rounded-xl border border-hairline bg-card text-currency tabular text-text-primary transition-colors active:bg-hairline",
+                "flex h-16 items-center justify-center rounded-xl border border-hairline bg-card text-currency font-medium tabular text-text-primary transition-colors active:bg-hairline",
                 isBackspace && "text-text-secondary"
               )}
             >

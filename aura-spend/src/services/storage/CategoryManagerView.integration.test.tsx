@@ -483,3 +483,34 @@ describe("Parent card over-budget caption (P0-05)", () => {
     expect(card.textContent).not.toMatch(/% of budget/);
   });
 });
+
+describe("zero-spend guidance banner (P1-09)", () => {
+  it("shows the banner over an unspent taxonomy with a Quick-Log CTA", async () => {
+    await seedStandardTaxonomy();
+    const user = userEvent.setup();
+    renderManager();
+    const banner = await screen.findByTestId("categories-zero-spend");
+    expect(banner).toHaveTextContent("nothing spent yet");
+    await user.click(screen.getByTestId("categories-zero-spend-log"));
+    expect(useAppStore.getState().activeDrawer).toEqual(
+      expect.objectContaining({ name: "quick-log" })
+    );
+  });
+
+  it("hides the banner once the month has spend", async () => {
+    const { cafesId } = await seedStandardTaxonomy();
+    act(() => {
+      useAppStore.setState({ activeMonth: "2026-08" });
+    });
+    await repo.addTransaction({
+      amountCents: 1000,
+      type: "expense",
+      date: "2026-08-14",
+      categoryId: cafesId,
+      isRecurring: false,
+    });
+    renderManager();
+    await screen.findByTestId("parent-card-Food & Dining");
+    expect(screen.queryByTestId("categories-zero-spend")).toBeNull();
+  });
+});

@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it } from "vitest";
 import { OverviewSection } from "./OverviewSection";
@@ -101,9 +101,12 @@ describe("OverviewSection (S05-T02)", () => {
     expect(screen.getByTestId("overview-outflow")).toHaveTextContent(
       formatCents(expense, "USD")
     );
-    expect(screen.getByTestId("overview-net")).toHaveTextContent(
-      `Net ${formatCents(income - expense, "USD")}`
-    );
+    const net = screen.getByTestId("overview-net");
+    expect(net.textContent).toContain("Net");
+    // Exact figure lives in <Money>'s sr-only node (auto hides .00 visually).
+    expect(
+      within(net).getByText(formatCents(income - expense, "USD"))
+    ).toBeInTheDocument();
     const expectedRate = Math.round(((income - expense) * 10_000) / income);
     expect(screen.getByTestId("overview-net-rate")).toHaveTextContent(
       `${(expectedRate / 100).toFixed(1)}%`
@@ -119,7 +122,12 @@ describe("OverviewSection (S05-T02)", () => {
     const elapsed = daysElapsedFor("2026-08", currentIsoDate(), 31);
     const projected = projectEom(250_000, elapsed, 31);
     const gauge = screen.getByTestId("overview-gauge");
-    expect(gauge.textContent).toContain(formatCents(projected, "USD"));
+    // Exact projection is sr-only inside <Money> (robust to auto .00-hiding).
+    expect(
+      within(screen.getByTestId("overview-projected")).getByText(
+        formatCents(projected, "USD")
+      )
+    ).toBeInTheDocument();
     expect(gauge.textContent).toContain(`${Math.round((projected / 500_000) * 100)}%`);
     expect(screen.getByTestId("gauge-arc")).toHaveAttribute("role", "img");
   });
@@ -140,11 +148,14 @@ describe("OverviewSection (S05-T02)", () => {
     );
     const strip = screen.getByTestId("overview-pace-strip");
     expect(strip).toHaveTextContent(`${remainingDays}d left in Aug`);
-    expect(strip).toHaveTextContent(
-      status === "over"
-        ? "over by"
-        : `${formatCents(allowed, "USD")}/day to finish in cap`
-    );
+    if (status === "over") {
+      expect(strip).toHaveTextContent("over by");
+    } else {
+      expect(strip.textContent).toContain("/day to finish in cap");
+      expect(
+        within(strip).getByText(formatCents(allowed, "USD"))
+      ).toBeInTheDocument();
+    }
   });
 
   it("projection card verdict flips to Over budget past the cap (RC6-05c)", async () => {
@@ -193,9 +204,12 @@ describe("OverviewSection (S05-T02)", () => {
     const rate = screen.getByTestId("overview-net-rate");
     expect(rate.className).toContain("text-coral");
     expect(rate.textContent).toMatch(/^-/);
-    expect(screen.getByTestId("overview-net")).toHaveTextContent(
-      `Net ${formatCents(-50_000, "USD")}`
-    );
+    // <Money> renders the true minus (U+2212); exact amount is sr-only.
+    const negNet = screen.getByTestId("overview-net");
+    expect(negNet.textContent).toContain("Net");
+    expect(
+      within(negNet).getByText(formatCents(-50_000, "USD").replace(/-/g, "−"))
+    ).toBeInTheDocument();
   });
 
   it("top-3 ties break deterministically and fewer-than-3 degrades gracefully", async () => {

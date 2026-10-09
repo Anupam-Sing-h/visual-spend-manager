@@ -248,3 +248,65 @@ describe("CalendarGrid + DayCell (S03-T02)", () => {
     }
   });
 });
+
+describe("heatmap bloom (P1-07)", () => {
+  it("cells carry diagonal bloom coordinates for the stagger", async () => {
+    await seedMonthFixture();
+    renderGrid();
+
+    const cells = await waitFor(() => {
+      const found = screen.getAllByTestId("day-cell");
+      expect(found.length).toBeGreaterThan(0);
+      return found;
+    });
+    const rows = cells.length / 7;
+    for (const cell of cells) {
+      expect(cell.className).toContain("heat-bloom");
+    }
+    // First row: all row 0, columns 0–6.
+    const firstRow = cells.slice(0, 7);
+    for (const [col, cell] of firstRow.entries()) {
+      expect(cell.style.getPropertyValue("--cell-row")).toBe("0");
+      expect(cell.style.getPropertyValue("--cell-col")).toBe(String(col));
+    }
+    // Worst-case delay: (rows-1 + 6) × 12 ms + 200 ms fade ≤ 400 ms budget.
+    const worstMs = ((rows - 1 + 6) * 12) + 200;
+    expect(worstMs).toBeLessThanOrEqual(400);
+  });
+
+  it("live data updates reuse cell nodes (bloom never replays mid-month)", async () => {
+    const category = await repo.addCategoryNode({
+      name: "Transit",
+      icon: "bus",
+      colorHex: "#007AFF",
+      parentId: null,
+      orderIndex: 0,
+    });
+    renderGrid();
+    const before = await waitFor(() => {
+      const found = screen.getAllByTestId("day-cell");
+      expect(found.length).toBeGreaterThan(0);
+      return found;
+    });
+    const aug17Before = before.find(
+      (el) => el.getAttribute("data-iso-date") === "2026-08-17"
+    )!;
+
+    await act(async () => {
+      await repo.addTransaction({
+        amountCents: 12300,
+        type: "expense",
+        date: "2026-08-17",
+        categoryId: category.id,
+        isRecurring: false,
+      });
+    });
+
+    await waitFor(() => expect(screen.getByText("$123")).toBeInTheDocument());
+    // Same DOM node updated in place — the mount-only bloom cannot replay.
+    const aug17After = screen
+      .getAllByTestId("day-cell")
+      .find((el) => el.getAttribute("data-iso-date") === "2026-08-17")!;
+    expect(aug17After).toBe(aug17Before);
+  });
+});
