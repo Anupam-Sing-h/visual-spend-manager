@@ -27,6 +27,13 @@ const ROUTE_PRECACHE_ENTRIES: (PrecacheEntry | string)[] = [
   { url: "/settings.txt", revision: "v4.0.0" },
   { url: "/settings/backup.txt", revision: "v4.0.0" },
   { url: "/settings/theme.txt", revision: "v4.0.0" },
+  // NOTE (P1-11): splash PNGs (`public/splash/`) and manifest screenshots
+  // (`public/screenshots/`) are deliberately NOT listed here. @serwist/next
+  // already injects every file under `public/` into __SW_MANIFEST with a
+  // content-hash revision (I20: splash images precached). Adding manual
+  // entries for the same files throws `add-to-cache-list-conflicting-entries`
+  // at worker evaluation (duplicate URL, differing revision) and kills the
+  // service worker — reproduced via offline-resilience e2e.
 ];
 
 /**
@@ -37,6 +44,12 @@ const ROUTE_PRECACHE_ENTRIES: (PrecacheEntry | string)[] = [
  * - RSC Payload Cache (I08): NetworkFirst on empty-destination requests targeting
  *   /_next/data/, *.rsc, *.txt or ?_rsc query into 'next-rsc-payloads' (<=120 entries, 30 days),
  *   with transparent fallback to precached routes when offline.
+ * - Lie-fi guard (P1-11 follow-up): both NetworkFirst handlers carry a
+ *   `networkTimeoutSeconds` so a trickling-but-not-dead connection (e.g.
+ *   0.05 KB/s tunnel relay — document arrives, JS/CSS starve, `onLine`
+ *   stays true) falls back to cache in seconds instead of hanging until
+ *   the socket times out. Safe because every matched URL is immutable per
+ *   deploy (hashed chunks, revision-pinned routes): cache === network.
  */
 const serwist = new Serwist({
   precacheEntries: [
@@ -65,6 +78,8 @@ const serwist = new Serwist({
       },
       handler: new NetworkFirst({
         cacheName: "next-rsc-payloads",
+        // Lie-fi guard: bound the document wait at 8 s, then serve cache.
+        networkTimeoutSeconds: 8,
         plugins: [
           new ExpirationPlugin({
             maxEntries: 120,
@@ -114,6 +129,9 @@ const serwist = new Serwist({
       },
       handler: new NetworkFirst({
         cacheName: "next-static-js-assets",
+        // Lie-fi guard: hashed chunks are immutable, so a 5 s race to cache
+        // is always correct and unblocks paint/CSS on trickling networks.
+        networkTimeoutSeconds: 5,
         plugins: [
           new ExpirationPlugin({
             maxEntries: 120,
