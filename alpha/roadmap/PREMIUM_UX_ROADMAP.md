@@ -282,10 +282,10 @@ Every P2 ticket is verified by unit/e2e tests for the behaviour, reduced-motion 
 
 | Gate | Now | Limit | Headroom | Rule for this track |
 | --- | --- | --- | --- | --- |
-| Calendar initial JS | 164.86 KB | 180 KB | 15.1 KB | keep ≤ 175 KB; onboarding and recap lazy-loaded (I21) |
-| Reports incremental | 6.77 KB | 40 KB | 33.2 KB | chart motion lives here |
-| Ledger incremental | 50.06 KB | 55 KB | 4.9 KB | CSS first; measure every ticket |
-| Export/print | 6.45 KB | 20 KB | 13.6 KB | untouched |
+| Calendar initial JS | 209.8 KB | 215 KB (A19, raised 2026-10-09) | 5.2 KB | keep ≤ 210 KB; every P2 ticket measures; breach reopens the share-Dexie product fix (issue #5) |
+| Reports incremental | 5.34 KB | 40 KB | 34.7 KB | chart motion lives here |
+| Ledger incremental | 8.41 KB | 55 KB | 46.6 KB | CSS first; measure every ticket |
+| Export/print | 6.29 KB | 20 KB | 13.7 KB | untouched |
 | `/categories` first load | 243 kB | not gated | — | no regression |
 
 **Invariants that apply throughout:**
