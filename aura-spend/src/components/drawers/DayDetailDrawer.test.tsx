@@ -7,6 +7,12 @@ const { pushMock } = vi.hoisted(() => ({ pushMock: vi.fn() }));
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ push: pushMock, replace: vi.fn(), back: vi.fn(), prefetch: vi.fn() }),
 }));
+const copyTextMock = vi.hoisted(() =>
+  vi.fn<(text: string) => Promise<boolean>>(async () => true)
+);
+vi.mock("@/lib/clipboard", () => ({ copyText: copyTextMock }));
+const toastMock = vi.hoisted(() => vi.fn());
+vi.mock("sonner", () => ({ toast: toastMock }));
 import { DayDetailDrawer } from "./DayDetailDrawer";
 import { resetDatabaseForTests } from "@/services/storage/DexieDatabase";
 import { DexieRepository } from "@/services/storage/DexieRepository";
@@ -176,5 +182,112 @@ describe("DayDetailDrawer (S03-T06)", () => {
     await waitFor(() =>
       expect(screen.queryByTestId("sheet-content")).not.toBeInTheDocument()
     );
+  });
+
+  describe("copy (P2-01 redirect)", () => {
+    beforeEach(() => {
+      copyTextMock.mockClear();
+      copyTextMock.mockResolvedValue(true);
+      toastMock.mockClear();
+    });
+
+    it("header copy writes the day summary (subtotals + total)", async () => {
+      const user = userEvent.setup();
+      await seedDay();
+      act(() => useAppStore.getState().openDayDetail(TODAY));
+      render(<DayDetailDrawer />);
+
+      await user.click(
+        await waitFor(() => screen.getByTestId("copy-day-summary"))
+      );
+
+      const copied = copyTextMock.mock.calls[0]![0] as string;
+      expect(copied).toContain("Shopping · $118.00");
+      expect(copied).toContain("Food & Dining · $24.50");
+      expect(copied).toContain("Total spent · $142.50");
+      await waitFor(() =>
+        expect(toastMock).toHaveBeenCalledWith("Copied day summary")
+      );
+    });
+
+    it("row copy writes note · category · amount", async () => {
+      const user = userEvent.setup();
+      await seedDay();
+      act(() => useAppStore.getState().openDayDetail(TODAY));
+      render(<DayDetailDrawer />);
+
+      // 3 expense rows + 1 income row, each with an icon-only copy button.
+      const buttons = await waitFor(() =>
+        screen.getAllByTestId("day-detail-copy")
+      );
+      expect(buttons).toHaveLength(4);
+
+      // Largest group first: the Shopping row carries its note.
+      await user.click(buttons[0]!);
+      expect(copyTextMock.mock.calls[0]![0]).toBe(
+        "Merino knit · Shopping · $118.00"
+      );
+      await waitFor(() =>
+        expect(toastMock).toHaveBeenCalledWith("Copied transaction")
+      );
+    });
+
+    it("empty day shows no copy affordances", async () => {
+      act(() => useAppStore.getState().openDayDetail(TODAY));
+      render(<DayDetailDrawer />);
+
+      await waitFor(() =>
+        expect(screen.getByTestId("sheet-content")).toBeInTheDocument()
+      );
+      expect(
+        screen.getByText("Nothing logged on this day yet.")
+      ).toBeInTheDocument();
+      expect(screen.queryByTestId("copy-day-summary")).not.toBeInTheDocument();
+      expect(screen.queryAllByTestId("day-detail-copy")).toHaveLength(0);
+    });
+
+    it("income-only day keeps the header copy route", async () => {
+      const salary = await repo.addCategoryNode({
+        name: "Salary",
+        icon: "briefcase",
+        colorHex: "#34C759",
+        parentId: null,
+        orderIndex: 0,
+      });
+      await repo.addTransaction({
+        amountCents: 500000,
+        type: "income",
+        date: TODAY,
+        categoryId: salary.id,
+        isRecurring: false,
+      });
+      const user = userEvent.setup();
+      act(() => useAppStore.getState().openDayDetail(TODAY));
+      render(<DayDetailDrawer />);
+
+      await user.click(
+        await waitFor(() => screen.getByTestId("copy-day-summary"))
+      );
+      const copied = copyTextMock.mock.calls[0]![0] as string;
+      expect(copied).toContain("Income · Salary · +$5,000.00");
+      expect(copied).toContain("Total spent · $0.00");
+    });
+
+    it("failed copy reports blocked clipboard access", async () => {
+      copyTextMock.mockResolvedValueOnce(false);
+      const user = userEvent.setup();
+      await seedDay();
+      act(() => useAppStore.getState().openDayDetail(TODAY));
+      render(<DayDetailDrawer />);
+
+      await user.click(
+        await waitFor(() => screen.getByTestId("copy-day-summary"))
+      );
+      await waitFor(() =>
+        expect(toastMock).toHaveBeenCalledWith(
+          "Copy failed — clipboard access was blocked"
+        )
+      );
+    });
   });
 });

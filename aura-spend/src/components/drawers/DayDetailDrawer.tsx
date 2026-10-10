@@ -3,7 +3,7 @@
 import { useMemo } from "react";
 import { useRouter } from "next/navigation";
 import { format, parseISO } from "date-fns";
-import { ArrowRight, Plus } from "lucide-react";
+import { ArrowRight, Copy, Plus } from "lucide-react";
 import { GlassButton } from "@/components/common/GlassButton";
 import { SheetShell } from "./SheetShell";
 import {
@@ -12,9 +12,12 @@ import {
   useLiveTransactionsByDate,
 } from "@/services/storage/live";
 import { categoryIcon } from "@/lib/categoryIcons";
+import { copyText } from "@/lib/clipboard";
 import { useAppStore } from "@/stores/useAppStore";
 import { Money } from "@/components/common/Money";
+import { buildDayCopyText, buildTransactionCopyText } from "@/utils/dayCopy";
 import { groupTransactionsByCategory } from "@/utils/transactionGroups";
+import type { Transaction } from "@/types/models";
 
 /**
  * Day Detail bottom sheet (PRD FR-DAY-01..03 · stitch screen 3).
@@ -23,6 +26,12 @@ import { groupTransactionsByCategory } from "@/utils/transactionGroups";
  * row from within updates the groups instantly. Groups sum EXACTLY to the
  * header pill (integer guarantee proven in transactionGroups.test.ts).
  * "Log on this Day" prefills Quick-Log with this sheet's date (FR-DAY-03).
+ *
+ * Copy (P2-01 redirect): the header icon copies the whole day (category
+ * subtotals + total) and every row carries an icon-only copy button —
+ * all right-aligned. Row buttons are pointer-only by owner call (icon
+ * only, no accessible name, off the tab order); keyboard and screen-reader
+ * users copy through the header action instead.
  */
 export function DayDetailDrawer() {
   const activeDrawer = useAppStore((s) => s.activeDrawer);
@@ -48,6 +57,50 @@ export function DayDetailDrawer() {
   if (date === null || breakdown === null) return null;
 
   const currencyCode = settings?.currencyCode ?? "USD";
+  const dateLabel = format(parseISO(date), "EEEE, MMMM d, yyyy");
+  // Header copy exists on every non-empty day (review: income-only days
+  // must keep the keyboard/AT route — row buttons are pointer-only).
+  const hasTransactions =
+    breakdown.expenseGroups.length > 0 || breakdown.incomeGroups.length > 0;
+
+  // sonner rides a dynamic import (AppToaster pattern, I21): the toast
+  // surface stays out of this drawer chunk until a copy actually happens.
+  // copyText never throws (failures return false); only the dynamic import
+  // can reject (offline chunk load) — then no toast surface exists either.
+  const handleCopyDay = () => {
+    void (async () => {
+      try {
+        const ok = await copyText(
+          buildDayCopyText(dateLabel, breakdown, currencyCode)
+        );
+        const { toast } = await import("sonner");
+        toast(
+          ok ? "Copied day summary" : "Copy failed — clipboard access was blocked"
+        );
+      } catch {
+        // No toast surface available; stay silent.
+      }
+    })();
+  };
+
+  const handleCopyTransaction = (
+    tx: Transaction,
+    categoryName: string | null
+  ) => {
+    void (async () => {
+      try {
+        const ok = await copyText(
+          buildTransactionCopyText(tx, categoryName, currencyCode)
+        );
+        const { toast } = await import("sonner");
+        toast(
+          ok ? "Copied transaction" : "Copy failed — clipboard access was blocked"
+        );
+      } catch {
+        // No toast surface available; stay silent.
+      }
+    })();
+  };
 
   return (
     <SheetShell
@@ -59,7 +112,7 @@ export function DayDetailDrawer() {
     >
       <div className="px-card-padding pb-2 pt-3">
         <h2 className="text-title text-text-primary" suppressHydrationWarning>
-          {format(parseISO(date), "EEEE, MMMM d, yyyy")}
+          {dateLabel}
         </h2>
         <div className="mt-1 flex items-center gap-2">
           <span className="rounded-full border border-hairline bg-card px-3 py-1 text-body tabular text-text-primary">
@@ -68,6 +121,18 @@ export function DayDetailDrawer() {
           <span className="text-[12px] text-text-secondary">
             {transactions?.length ?? 0} {(transactions?.length ?? 0) === 1 ? "transaction" : "transactions"}
           </span>
+          {hasTransactions && (
+            <button
+              type="button"
+              data-testid="copy-day-summary"
+              aria-label="Copy day summary"
+              title="Copy day summary"
+              onClick={handleCopyDay}
+              className="ml-auto flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-lg text-text-secondary transition-colors hover:bg-hairline"
+            >
+              <Copy size={16} strokeWidth={1.5} aria-hidden="true" />
+            </button>
+          )}
         </div>
       </div>
 
@@ -108,12 +173,12 @@ export function DayDetailDrawer() {
 
                       <ol>
                         {group.transactions.map((tx) => (
-                          <li key={tx.id}>
+                          <li key={tx.id} className="flex items-center">
                             <button
                               type="button"
                               data-testid="day-detail-row"
                               onClick={() => openTransactionEditor(tx.id)}
-                              className="flex w-full items-baseline justify-between gap-3 px-3 py-2 pl-12 text-left transition-colors hover:bg-hairline"
+                              className="flex min-w-0 flex-1 items-baseline justify-between gap-3 px-3 py-2 pl-12 text-left transition-colors hover:bg-hairline"
                             >
                               <span className="min-w-0 truncate text-body text-text-secondary">
                                 {tx.note && tx.note.length > 0
@@ -127,6 +192,19 @@ export function DayDetailDrawer() {
                                 −<Money cents={tx.amountCents} currency={currencyCode} precision="exact" />
                               </span>
                             </button>
+                            <button
+                              type="button"
+                              data-testid="day-detail-copy"
+                              tabIndex={-1}
+                              aria-hidden="true"
+                              title="Copy transaction"
+                              onClick={() =>
+                                handleCopyTransaction(tx, group.category?.name ?? null)
+                              }
+                              className="mr-1 flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-lg text-text-secondary transition-colors hover:bg-hairline"
+                            >
+                              <Copy size={16} strokeWidth={1.5} aria-hidden="true" />
+                            </button>
                           </li>
                         ))}
                       </ol>
@@ -138,27 +216,40 @@ export function DayDetailDrawer() {
 
             {/* Income rows live apart from expense groups. */}
             {breakdown.incomeGroups.length > 0 && (
-              <ol className="mt-stack-gap overflow-hidden rounded-card border border-hairline bg-card">
-                {breakdown.incomeGroups.flatMap((group) =>
-                  group.transactions.map((tx) => (
-                    <li key={tx.id}>
-                      <button
-                        type="button"
-                        data-testid="day-detail-row-income"
-                        onClick={() => openTransactionEditor(tx.id)}
-                        className="flex w-full items-center justify-between gap-3 px-3 py-2.5 text-left transition-colors hover:bg-hairline"
-                      >
-                        <span className="text-body text-text-secondary">
-                          Income · {group.category?.name ?? "Uncategorized"}
-                        </span>
-                        <span className="text-body tabular text-mint">
-                          +<Money cents={tx.amountCents} currency={currencyCode} precision="exact" />
-                        </span>
-                      </button>
-                    </li>
-                  ))
-                )}
-              </ol>
+                <ol className="mt-stack-gap overflow-hidden rounded-card border border-hairline bg-card">
+                  {breakdown.incomeGroups.flatMap((group) =>
+                    group.transactions.map((tx) => (
+                      <li key={tx.id} className="flex items-center">
+                        <button
+                          type="button"
+                          data-testid="day-detail-row-income"
+                          onClick={() => openTransactionEditor(tx.id)}
+                          className="flex min-w-0 flex-1 items-center justify-between gap-3 px-3 py-2.5 text-left transition-colors hover:bg-hairline"
+                        >
+                          <span className="text-body text-text-secondary">
+                            Income · {group.category?.name ?? "Uncategorized"}
+                          </span>
+                          <span className="text-body tabular text-mint">
+                            +<Money cents={tx.amountCents} currency={currencyCode} precision="exact" />
+                          </span>
+                        </button>
+                        <button
+                          type="button"
+                          data-testid="day-detail-copy"
+                          tabIndex={-1}
+                          aria-hidden="true"
+                          title="Copy transaction"
+                          onClick={() =>
+                            handleCopyTransaction(tx, group.category?.name ?? null)
+                          }
+                          className="mr-1 flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-lg text-text-secondary transition-colors hover:bg-hairline"
+                        >
+                          <Copy size={16} strokeWidth={1.5} aria-hidden="true" />
+                        </button>
+                      </li>
+                    ))
+                  )}
+                </ol>
             )}
           </>
         )}

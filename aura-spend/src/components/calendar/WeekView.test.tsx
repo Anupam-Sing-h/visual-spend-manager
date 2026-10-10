@@ -12,6 +12,12 @@ vi.mock("next/navigation", () => ({
     prefetch: vi.fn(),
   }),
 }));
+const copyTextMock = vi.hoisted(() =>
+  vi.fn<(text: string) => Promise<boolean>>(async () => true)
+);
+vi.mock("@/lib/clipboard", () => ({ copyText: copyTextMock }));
+const toastMock = vi.hoisted(() => vi.fn());
+vi.mock("sonner", () => ({ toast: toastMock }));
 import { CalendarModeToggle } from "./CalendarModeToggle";
 import { DayTimeline } from "./DayTimeline";
 import { WeekStrip } from "./WeekStrip";
@@ -342,5 +348,95 @@ describe("DayTimeline (S03-T05)", () => {
     );
     await user.click(ledgerBtn);
     expect(pushMock).toHaveBeenCalledWith("/ledger");
+  });
+
+  describe("copy (P2-01 redirect)", () => {
+    beforeEach(() => {
+      copyTextMock.mockClear();
+      copyTextMock.mockResolvedValue(true);
+      toastMock.mockClear();
+    });
+
+    async function seedTwoExpenses() {
+      const food = await seedCategory("Food & Dining", "utensils", "#34C759");
+      const transit = await seedCategory("Transit", "bus", "#007AFF");
+      await repo.addTransaction({
+        amountCents: 650,
+        type: "expense",
+        date: TODAY,
+        time: "08:15",
+        note: "Blue Bottle pour-over",
+        categoryId: food.id,
+        isRecurring: false,
+      });
+      await repo.addTransaction({
+        amountCents: 275,
+        type: "expense",
+        date: TODAY,
+        time: "09:40",
+        note: "Subway ride",
+        categoryId: transit.id,
+        isRecurring: false,
+      });
+    }
+
+    it("header copy writes the day summary (subtotals + total)", async () => {
+      const user = userEvent.setup();
+      await seedTwoExpenses();
+      render(<DayTimeline />);
+
+      await user.click(
+        await waitFor(() => screen.getByTestId("timeline-copy-day"))
+      );
+
+      const copied = copyTextMock.mock.calls[0]![0];
+      expect(copied).toContain("Food & Dining · $6.50");
+      expect(copied).toContain("Transit · $2.75");
+      expect(copied).toContain("Total spent · $9.25");
+      await waitFor(() =>
+        expect(toastMock).toHaveBeenCalledWith("Copied day summary")
+      );
+    });
+
+    it("row copy writes note · category · amount", async () => {
+      const user = userEvent.setup();
+      await seedTwoExpenses();
+      render(<DayTimeline />);
+
+      const buttons = await waitFor(() =>
+        screen.getAllByTestId("timeline-copy")
+      );
+      expect(buttons).toHaveLength(2);
+      await user.click(buttons[0]!);
+      expect(copyTextMock.mock.calls[0]![0]).toBe(
+        "Blue Bottle pour-over · Food & Dining · $6.50"
+      );
+      await waitFor(() =>
+        expect(toastMock).toHaveBeenCalledWith("Copied transaction")
+      );
+    });
+
+    it("empty day shows no copy affordances", async () => {
+      render(<DayTimeline />);
+      await waitFor(() => screen.getByTestId("timeline-empty-cta"));
+      expect(screen.queryByTestId("timeline-copy-day")).not.toBeInTheDocument();
+      expect(screen.queryAllByTestId("timeline-copy")).toHaveLength(0);
+    });
+
+    it("failed copy reports blocked clipboard access", async () => {
+      copyTextMock.mockResolvedValueOnce(false);
+      const user = userEvent.setup();
+      await seedTwoExpenses();
+      render(<DayTimeline />);
+
+      await user.click(
+        await waitFor(() => screen.getByTestId("timeline-copy-day"))
+      );
+      await waitFor(() =>
+        expect(toastMock).toHaveBeenCalledWith(
+          "Copy failed — clipboard access was blocked"
+        )
+      );
+    });
   });
 });

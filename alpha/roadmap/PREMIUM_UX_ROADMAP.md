@@ -252,7 +252,7 @@ The secondary-text test threshold rises from 3:1 to 4.5:1.
 
 ### P2 — Interaction depth
 
-- **P2-01 · Long-press a day for quick actions** (Log here · View day · Copy total). 350 ms with a tick haptic; `ContextMenu` / `Shift+F10` on desktop.
+- **P2-01 · Long-press a day for quick actions** (Log here · View day · Copy total). 350 ms with a tick haptic; `ContextMenu` / `Shift+F10` on desktop. → REDIRECTED (owner call 2026-10-11): tap → Day Detail already covers Log-here (`DayDetailDrawer` "Add Expense for this Day") and View-day, so the only capability worth keeping — Copy — shipped as Day-Detail affordances on `feat/premium-ux-p2-v2` instead: a right-aligned header icon copies the day summary (per-category subtotals + total, exact `formatCents`), and every row carries an icon-only copy button (note · category · amount; rows pointer-only icon-only per owner call, the header action is the keyboard/AT route). Rationale: ~0 calendar bytes (all code in on-demand drawer chunks, I21; sonner via dynamic import) vs ~2–4 KB against ~5.2 KB of calendar headroom; discoverable, no gesture conflicts, no new deps. Long-press prototype kept on `feat/premium-ux-p2` (`42c7d50`) for reference.
 - **P2-02 · Row swipe actions** in the ledger and day lists: swipe left to delete with Undo, right to edit. Pointer events, no dependency; measure the ledger budget.
 - **P2-03 · Day Detail snap points** (half and full).
 - **P2-04 · FAB and tab bar on scroll.** The FAB tucks away on scroll-down and returns on scroll-up; "+" rotates to "×" while Quick-Log is open; optional compact tab bar (iOS 26 Liquid Glass behaviour).
