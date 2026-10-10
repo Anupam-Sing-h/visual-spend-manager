@@ -1,6 +1,6 @@
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act } from "react";
 
 const { pushMock } = vi.hoisted(() => ({ pushMock: vi.fn() }));
@@ -288,6 +288,90 @@ describe("DayDetailDrawer (S03-T06)", () => {
           "Copy failed — clipboard access was blocked"
         )
       );
+    });
+  });
+
+  describe("snap points (P2-03)", () => {
+    // Snap engagement is measured (scrollHeight vs half viewport); jsdom
+    // has no layout, so tests drive the tape measure directly. Default
+    // viewport is 1024x768 (half = 384).
+    let mockScrollHeight = 1000;
+    const scrollHeightDesc = Object.getOwnPropertyDescriptor(
+      HTMLElement.prototype,
+      "scrollHeight"
+    );
+    beforeEach(() => {
+      mockScrollHeight = 1000;
+      Object.defineProperty(HTMLElement.prototype, "scrollHeight", {
+        configurable: true,
+        get: () => mockScrollHeight,
+      });
+    });
+    afterEach(() => {
+      if (scrollHeightDesc !== undefined) {
+        Object.defineProperty(
+          HTMLElement.prototype,
+          "scrollHeight",
+          scrollHeightDesc
+        );
+      }
+    });
+
+    it("toggle defaults to expanded full and collapses to half on click", async () => {
+      const user = userEvent.setup();
+      await seedDay();
+      act(() => useAppStore.getState().openDayDetail(TODAY));
+      render(<DayDetailDrawer />);
+
+      const toggle = await waitFor(() => screen.getByTestId("day-snap-toggle"));
+      expect(toggle).toHaveAttribute("aria-expanded", "true");
+      expect(toggle).toHaveAttribute("aria-label", "Collapse day details");
+
+      await user.click(toggle);
+      expect(toggle).toHaveAttribute("aria-expanded", "false");
+      expect(toggle).toHaveAttribute("aria-label", "Expand day details");
+      // Content stays reachable at both snaps.
+      expect(screen.getByTestId("log-on-this-day")).toBeInTheDocument();
+    });
+
+    it("reopens land on full (predictable, flicker-free default)", async () => {
+      const user = userEvent.setup();
+      await seedDay();
+      act(() => useAppStore.getState().openDayDetail(TODAY));
+      render(<DayDetailDrawer />);
+
+      await user.click(
+        await waitFor(() => screen.getByTestId("day-snap-toggle"))
+      );
+      expect(screen.getByTestId("day-snap-toggle")).toHaveAttribute(
+        "aria-expanded",
+        "false"
+      );
+
+      // Close + reopen through the same mounted host (AppDrawers pattern).
+      act(() => useAppStore.getState().closeDrawer());
+      await waitFor(() =>
+        expect(screen.queryByTestId("sheet-content")).not.toBeInTheDocument()
+      );
+      act(() => useAppStore.getState().openDayDetail(TODAY));
+      expect(
+        await waitFor(() => screen.getByTestId("day-snap-toggle"))
+      ).toHaveAttribute("aria-expanded", "true");
+    });
+
+    it("short content stays uncontrolled: no toggle, today's behavior", async () => {
+      mockScrollHeight = 100;
+      await seedDay();
+      act(() => useAppStore.getState().openDayDetail(TODAY));
+      render(<DayDetailDrawer />);
+
+      await waitFor(() =>
+        expect(screen.getByTestId("sheet-content")).toBeInTheDocument()
+      );
+      // No snap points engaged: no toggle, rows + copy still all present.
+      expect(screen.queryByTestId("day-snap-toggle")).not.toBeInTheDocument();
+      expect(screen.getByTestId("copy-day-summary")).toBeInTheDocument();
+      expect(screen.getAllByTestId("day-detail-row")).toHaveLength(3);
     });
   });
 });

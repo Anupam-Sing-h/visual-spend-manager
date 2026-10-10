@@ -12,6 +12,15 @@ interface SheetShellProps {
   description?: string;
   children: ReactNode;
   contentClassName?: string;
+  /**
+   * Opt-in Vaul snap points (P2-03, Day Detail only). When undefined the
+   * sheet keeps today's uncontrolled single-height behavior byte-identical.
+   * When set, `fadeFromIndex` (required by Vaul) rides along and dismissal
+   * stays enabled so a half sheet can never trap the user.
+   */
+  snapPoints?: (string | number)[];
+  activeSnapPoint?: string | number | null;
+  onSnapPointChange?: (snapPoint: string | number | null) => void;
 }
 
 /**
@@ -29,45 +38,74 @@ export function SheetShell({
   description,
   children,
   contentClassName,
+  snapPoints,
+  activeSnapPoint,
+  onSnapPointChange,
 }: SheetShellProps) {
-  return (
-    <Drawer.Root open={open} onOpenChange={onOpenChange}>
-      <Drawer.Portal>
-        <Drawer.Overlay
-          className="fixed inset-0 z-40"
-          style={{ backgroundColor: "var(--scrim)" }}
+  // Vaul types snap-vs-plain Roots as a discriminated union: the two
+  // variants need separate JSX branches (a conditional prop spread cannot
+  // satisfy WithoutFadeFromProps). Empty snap arrays fall back to the
+  // uncontrolled single-height sheet.
+  const body = (
+    <Drawer.Portal>
+      <Drawer.Overlay
+        className="fixed inset-0 z-40"
+        style={{ backgroundColor: "var(--scrim)" }}
+      />
+      <Drawer.Content
+        data-testid="sheet-content"
+        className={cn(
+          "glass-material specular-top safe-bottom fixed inset-x-0 bottom-0 z-50 mx-auto flex max-h-[88dvh] max-w-md flex-col overflow-hidden rounded-t-[28px] outline-none",
+          contentClassName
+        )}
+        style={{
+          // I19 — GPU isolation for the composited glass surface.
+          transform: "translateZ(0)",
+          contain: "paint",
+          boxShadow: "0 -8px 32px rgba(0, 0, 0, 0.22)",
+        }}
+      >
+        {/* Visually hidden accessible identity (WCAG dialog pattern). */}
+        <Drawer.Title className="sr-only">{title}</Drawer.Title>
+        {description !== undefined && (
+          <Drawer.Description className="sr-only">
+            {description}
+          </Drawer.Description>
+        )}
+
+        <div
+          aria-hidden="true"
+          className="mx-auto mt-2 h-1 w-9 shrink-0 rounded-full bg-hairline"
         />
-        <Drawer.Content
-          data-testid="sheet-content"
-          className={cn(
-            "glass-material specular-top safe-bottom fixed inset-x-0 bottom-0 z-50 mx-auto flex max-h-[88dvh] max-w-md flex-col overflow-hidden rounded-t-[28px] outline-none",
-            contentClassName
-          )}
-          style={{
-            // I19 — GPU isolation for the composited glass surface.
-            transform: "translateZ(0)",
-            contain: "paint",
-            boxShadow: "0 -8px 32px rgba(0, 0, 0, 0.22)",
-          }}
-        >
-          {/* Visually hidden accessible identity (WCAG dialog pattern). */}
-          <Drawer.Title className="sr-only">{title}</Drawer.Title>
-          {description !== undefined && (
-            <Drawer.Description className="sr-only">
-              {description}
-            </Drawer.Description>
-          )}
 
-          <div
-            aria-hidden="true"
-            className="mx-auto mt-2 h-1 w-9 shrink-0 rounded-full bg-hairline"
-          />
+        <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain">
+          {children}
+        </div>
+      </Drawer.Content>
+    </Drawer.Portal>
+  );
 
-          <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain">
-            {children}
-          </div>
-        </Drawer.Content>
-      </Drawer.Portal>
+  if (
+    snapPoints === undefined ||
+    snapPoints.length === 0 ||
+    onSnapPointChange === undefined
+  ) {
+    return (
+      <Drawer.Root open={open} onOpenChange={onOpenChange}>
+        {body}
+      </Drawer.Root>
+    );
+  }
+  return (
+    <Drawer.Root
+      open={open}
+      onOpenChange={onOpenChange}
+      snapPoints={snapPoints}
+      activeSnapPoint={activeSnapPoint ?? snapPoints[0] ?? null}
+      setActiveSnapPoint={onSnapPointChange}
+      fadeFromIndex={snapPoints.length - 1}
+    >
+      {body}
     </Drawer.Root>
   );
 }

@@ -1,9 +1,9 @@
 "use client";
 
-import { useMemo } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { format, parseISO } from "date-fns";
-import { ArrowRight, Copy, Plus } from "lucide-react";
+import { ArrowRight, ChevronDown, ChevronUp, Copy, Plus } from "lucide-react";
 import { GlassButton } from "@/components/common/GlassButton";
 import { SheetShell } from "./SheetShell";
 import {
@@ -18,6 +18,10 @@ import { Money } from "@/components/common/Money";
 import { buildDayCopyText, buildTransactionCopyText } from "@/utils/dayCopy";
 import { groupTransactionsByCategory } from "@/utils/transactionGroups";
 import type { Transaction } from "@/types/models";
+
+/** Day Detail full snap (P2-03): natural capped height — today's behavior,
+ *  and the default every open lands on so short days never move at all. */
+const DAY_SNAP_FULL: string | number = 1;
 
 /**
  * Day Detail bottom sheet (PRD FR-DAY-01..03 · stitch screen 3).
@@ -54,6 +58,39 @@ export function DayDetailDrawer() {
     [date, transactions, categories]
   );
 
+  // P2-03 snap state lives above the early return (rules-of-hooks) and
+  // resets to full on every open for a predictable, flicker-free landing.
+  const [snapPoint, setSnapPoint] = useState<string | number | null>(DAY_SNAP_FULL);
+  useEffect(() => {
+    if (open) setSnapPoint(DAY_SNAP_FULL);
+  }, [open]);
+  // Snap ENGAGEMENT is measured, not assumed (P2-03 fix): Vaul fractions
+  // are relative to the DRAWER height, so a blind half snap would cut
+  // short content in two and flash full→half on open. Snap points exist
+  // only when the content is taller than half the viewport; short days
+  // stay uncontrolled — pixel-identical to before P2-03. The half point
+  // is viewport px (true half-screen), never a content fraction.
+  const contentRef = useRef<HTMLDivElement>(null);
+  const [snapHalfPx, setSnapHalfPx] = useState<string | null>(null);
+  const [snappable, setSnappable] = useState(false);
+  // Shared tape measure: viewport-px half + tall-content check.
+  const measureSnap = useCallback(() => {
+    if (!open) return;
+    const el = contentRef.current;
+    if (el === null) return;
+    const halfViewport = Math.round(window.innerHeight * 0.5);
+    setSnapHalfPx(`${halfViewport}px`);
+    setSnappable(el.scrollHeight > halfViewport);
+  }, [open ]);
+  useEffect(() => {
+    measureSnap();
+  }, [open, date, transactions, categories, measureSnap]);
+  const daySnapPoints = useMemo<(string | number)[] | undefined>(
+    () =>
+      snappable && snapHalfPx !== null ? [snapHalfPx, DAY_SNAP_FULL] : undefined,
+    [snappable, snapHalfPx]
+  );
+
   if (date === null || breakdown === null) return null;
 
   const currencyCode = settings?.currencyCode ?? "USD";
@@ -62,6 +99,15 @@ export function DayDetailDrawer() {
   // must keep the keyboard/AT route — row buttons are pointer-only).
   const hasTransactions =
     breakdown.expenseGroups.length > 0 || breakdown.incomeGroups.length > 0;
+  // P2-03: controlled snap mirror for the expand toggle's labelling.
+  const expanded = snapPoint === DAY_SNAP_FULL;
+  const toggleSnap = () => {
+    if (expanded) {
+      if (snapHalfPx !== null) setSnapPoint(snapHalfPx);
+    } else {
+      setSnapPoint(DAY_SNAP_FULL);
+    }
+  };
 
   // sonner rides a dynamic import (AppToaster pattern, I21): the toast
   // surface stays out of this drawer chunk until a copy actually happens.
@@ -109,7 +155,19 @@ export function DayDetailDrawer() {
         if (!next) closeDrawer();
       }}
       title={`Transactions on ${date}`}
+      snapPoints={daySnapPoints}
+      activeSnapPoint={snapPoint}
+      onSnapPointChange={setSnapPoint}
     >
+      {/* Measured for snap engagement (P2-03): plain wrapper, no styling.
+          Callback ref (not the effect above) owns attach timing — Vaul
+          mounts portal content in a later commit than our first effect. */}
+      <div
+        ref={(node) => {
+          contentRef.current = node;
+          if (node !== null) measureSnap();
+        }}
+      >
       <div className="px-card-padding pb-2 pt-3">
         <h2 className="text-title text-text-primary" suppressHydrationWarning>
           {dateLabel}
@@ -121,6 +179,26 @@ export function DayDetailDrawer() {
           <span className="text-[12px] text-text-secondary">
             {transactions?.length ?? 0} {(transactions?.length ?? 0) === 1 ? "transaction" : "transactions"}
           </span>
+          {/* P2-03: keyboard/AT route for snap points (Vaul exposes none).
+              Right cluster stays put whether the toggle shows or not. */}
+          <div className="ml-auto flex items-center">
+          {snappable && (
+          <button
+            type="button"
+            data-testid="day-snap-toggle"
+            aria-expanded={expanded}
+            aria-label={expanded ? "Collapse day details" : "Expand day details"}
+            title={expanded ? "Collapse day details" : "Expand day details"}
+            onClick={toggleSnap}
+            className="flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-lg text-text-secondary transition-colors hover:bg-hairline"
+          >
+            {expanded ? (
+              <ChevronDown size={16} strokeWidth={1.5} aria-hidden="true" />
+            ) : (
+              <ChevronUp size={16} strokeWidth={1.5} aria-hidden="true" />
+            )}
+          </button>
+          )}
           {hasTransactions && (
             <button
               type="button"
@@ -128,11 +206,12 @@ export function DayDetailDrawer() {
               aria-label="Copy day summary"
               title="Copy day summary"
               onClick={handleCopyDay}
-              className="ml-auto flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-lg text-text-secondary transition-colors hover:bg-hairline"
+              className="flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-lg text-text-secondary transition-colors hover:bg-hairline"
             >
               <Copy size={16} strokeWidth={1.5} aria-hidden="true" />
             </button>
           )}
+          </div>
         </div>
       </div>
 
@@ -274,6 +353,7 @@ export function DayDetailDrawer() {
           View full ledger
           <ArrowRight size={16} strokeWidth={1.75} aria-hidden="true" />
         </GlassButton>
+        </div>
       </div>
     </SheetShell>
   );
