@@ -1,6 +1,7 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { act } from "react";
 import { LedgerView } from "./LedgerView";
 
 
@@ -10,7 +11,11 @@ vi.mock("@/components/drawers/TransactionEditSheet", () => ({
 }));
 import { resetDatabaseForTests } from "@/services/storage/DexieDatabase";
 import { DexieRepository } from "@/services/storage/DexieRepository";
+import { StorageProvider } from "@/components/providers/StorageProvider";
 import { useAppStore } from "@/stores/useAppStore";
+
+const toastMock = vi.hoisted(() => vi.fn());
+vi.mock("sonner", () => ({ toast: toastMock }));
 
 // LedgerView's search debounce is 200 ms — fake timers only for that suite.
 let repo: DexieRepository;
@@ -35,6 +40,10 @@ async function seedLedger() {
 beforeEach(async () => {
   await resetDatabaseForTests();
   repo = new DexieRepository();
+  // Pin USD: the StorageProvider boot-seed would otherwise create the
+  // first-boot INR settings row (production always has it; bare renders
+  // used to fall back to USD).
+  await repo.updateSettings({ currencyCode: "USD" });
   localStorage.clear();
   useAppStore.setState({
     activeMonth: "2026-08",
@@ -56,7 +65,11 @@ function allRows(): HTMLElement[] {
 }
 
 async function renderLedger() {
-  render(<LedgerView />);
+  render(
+    <StorageProvider repository={repo}>
+      <LedgerView />
+    </StorageProvider>
+  );
   await screen.findByTestId("ledger-view", {}, { timeout: 8000 });
   // Wait for initial list (4 rows: 2 food-subtree + salary + rent).
   await waitFor(() => expect(allRows()).toHaveLength(4));
@@ -92,7 +105,11 @@ describe("LedgerView search & filters (S05-T09)", () => {
   it("deep-link filter from reports applies identically to manual chip selection (parity)", async () => {
     // Deep-link path: reports sets subtreeFilterId = foodId (subtree = Food + Groceries).
     useAppStore.getState().setSubtreeFilter(foodId);
-    render(<LedgerView />);
+    render(
+    <StorageProvider repository={repo}>
+      <LedgerView />
+    </StorageProvider>
+  );
     await screen.findByTestId("ledger-view", {}, { timeout: 8000 });
     await waitFor(() => expect(allRows()).toHaveLength(2), { timeout: 3000 });
     const deepLinkIds = allRows().map((el) => el.textContent!);
@@ -122,7 +139,11 @@ describe("LedgerView search & filters (S05-T09)", () => {
   it("debounce: keystroke storm issues one query burst (spy count)", async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     try {
-      render(<LedgerView />);
+      render(
+    <StorageProvider repository={repo}>
+      <LedgerView />
+    </StorageProvider>
+  );
       await screen.findByTestId("ledger-view");
       // Hook renders after live data — advance to settle initial load.
       await vi.advanceTimersByTimeAsync(300);
@@ -214,7 +235,11 @@ describe("LedgerView search & filters (S05-T09)", () => {
     await resetDatabaseForTests();
     repo = new DexieRepository();
     const user = userEvent.setup();
-    render(<LedgerView />);
+    render(
+    <StorageProvider repository={repo}>
+      <LedgerView />
+    </StorageProvider>
+  );
     await screen.findByTestId("ledger-view", {}, { timeout: 8000 });
 
     const fresh = await screen.findByTestId("ledger-empty-fresh", {}, { timeout: 8000 });
@@ -223,5 +248,116 @@ describe("LedgerView search & filters (S05-T09)", () => {
     expect(useAppStore.getState().activeDrawer).toEqual(
       expect.objectContaining({ name: "quick-log" })
     );
+  });
+
+  describe("row swipe actions (P2-02)", () => {
+    beforeEach(() => {
+      toastMock.mockClear();
+    });
+
+    function swipeEl(row: HTMLElement): HTMLElement {
+      return row.querySelector('[data-testid="swipe-row"]')!;
+    }
+
+    function swipe(row: HTMLElement, fromX: number, toXs: number[]) {
+      const el = swipeEl(row);
+      const at = (x: number) => ({
+        clientX: x,
+        clientY: 30,
+        button: 0,
+        isPrimary: true,
+        pointerType: "touch",
+      });
+      fireEvent.pointerDown(el, at(fromX));
+      for (const x of toXs) fireEvent.pointerMove(el, at(x));
+      fireEvent.pointerUp(el, at(toXs[toXs.length - 1]!));
+    }
+
+    function swipeSides(): string[] {
+      return screen
+        .getAllByTestId("swipe-row")
+        .map((el) => el.getAttribute("data-side")!);
+    }
+
+    it("swipe left reveals Delete; delete toasts with Undo that restores the row", async () => {
+      const user = userEvent.setup();
+      await renderLedger();
+
+      const rows = allRows();
+      swipe(rows[0]!, 200, [150, 110, 80]);
+      expect(swipeEl(rows[0]!)).toHaveAttribute("data-side", "-1");
+
+      await user.click(screen.getByTestId("swipe-action-delete"));
+      await waitFor(() =>
+        expect(toastMock).toHaveBeenCalledWith("Expense deleted", expect.anything())
+      );
+      await waitFor(() => expect(allRows()).toHaveLength(3));
+
+      const [, options] = toastMock.mock.calls[0]! as [
+        string,
+        { action: { onClick: () => void } },
+      ];
+      await act(async () => {
+        options.action.onClick();
+      });
+      await waitFor(() => expect(allRows()).toHaveLength(4));
+    });
+
+    it("swipe right reveals Edit; Edit opens the transaction editor", async () => {
+      const user = userEvent.setup();
+      await renderLedger();
+
+      const rows = allRows();
+      swipe(rows[0]!, 100, [150, 190, 210]);
+      expect(swipeEl(rows[0]!)).toHaveAttribute("data-side", "1");
+
+      await user.click(screen.getByTestId("swipe-action-edit"));
+      expect(useAppStore.getState().activeDrawer).toEqual({
+        name: "edit-transaction",
+        transactionId: expect.any(String),
+      });
+    });
+
+    it("opening a second row shuts the first; Escape shuts all", async () => {
+      await renderLedger();
+
+      const rows = allRows();
+      swipe(rows[0]!, 200, [150, 110, 80]);
+      swipe(rows[1]!, 200, [150, 110, 80]);
+      expect(swipeSides().filter((s) => s === "-1")).toHaveLength(1);
+      expect(swipeEl(rows[0]!)).toHaveAttribute("data-side", "0");
+
+      fireEvent.keyDown(document, { key: "Escape" });
+      expect(swipeSides().every((s) => s === "0")).toBe(true);
+    });
+
+    it("tap still opens the editor (swipe adds no taps to the AT path)", async () => {
+      const user = userEvent.setup();
+      await renderLedger();
+
+      await user.click(screen.getAllByTestId("ledger-row-button")[0]!);
+      expect(useAppStore.getState().activeDrawer).toEqual({
+        name: "edit-transaction",
+        transactionId: expect.any(String),
+      });
+    });
+
+    it("changing the filter shuts the open row", async () => {
+      const user = userEvent.setup();
+      await renderLedger();
+
+      const rows = allRows();
+      swipe(rows[0]!, 200, [150, 110, 80]);
+      expect(swipeEl(rows[0]!)).toHaveAttribute("data-side", "-1");
+
+      await user.clear(screen.getByTestId("ledger-search"));
+      await user.type(screen.getByTestId("ledger-search"), "groceries");
+      await waitFor(() => expect(allRows()).toHaveLength(1), { timeout: 3000 });
+      // The shut travels two post-commit effects (list resets openRowId,
+      // the row snaps) — poll, don't assert the intermediate commit.
+      await waitFor(() =>
+        expect(swipeSides().every((s) => s === "0")).toBe(true)
+      );
+    });
   });
 });

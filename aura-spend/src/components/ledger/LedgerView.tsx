@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import dynamic from "next/dynamic";
-import { Download, ReceiptText, X } from "lucide-react";
+import { Download, Pencil, ReceiptText, Trash2, X } from "lucide-react";
 import {
   useLiveAllTransactions,
   useLiveCategories,
@@ -10,7 +10,10 @@ import {
 } from "@/services/storage/live";
 import { useAppStore } from "@/stores/useAppStore";
 import { useDebouncedValue } from "@/hooks/useDebouncedValue";
-import type { CategoryNode } from "@/types/models";
+import { useHapticFeedback } from "@/hooks/useHapticFeedback";
+import { useRepository } from "@/components/providers/StorageProvider";
+import { deleteWithUndo } from "@/lib/deleteWithUndo";
+import type { CategoryNode, Transaction } from "@/types/models";
 import {
   filterLedgerTransactions,
   type LedgerFilters,
@@ -20,6 +23,7 @@ import { type SupportedCurrency } from "@/utils/money";
 import { Money } from "@/components/common/Money";
 import { EmptyState } from "@/components/common/EmptyState";
 import { cn } from "@/lib/cn";
+import { SwipeRow } from "./SwipeRow";
 import { currentIsoDate } from "@/hooks/useCalendarMatrix";
 import {
   formatDayHeader,
@@ -82,6 +86,32 @@ export function LedgerView() {
   const openTransactionEditor = useAppStore((s) => s.openTransactionEditor);
   const openQuickLog = useAppStore((s) => s.openQuickLog);
   const [todayIso] = useState(() => currentIsoDate());
+  const getRepository = useRepository();
+  const haptics = useHapticFeedback();
+
+  // P2-02: one swipe-open row per list. Closed on filter change, scroll
+  // and Escape; the tap → editor path stays the keyboard/AT route.
+  const [openRowId, setOpenRowId] = useState<string | null>(null);
+
+  const handleEditTx = (id: string) => {
+    setOpenRowId(null);
+    openTransactionEditor(id);
+  };
+
+  const handleDeleteTx = (tx: Transaction) => {
+    setOpenRowId(null);
+    haptics.error();
+    void (async () => {
+      try {
+        // Sonner first: never delete without an undo surface to report on.
+        const { toast } = await import("sonner");
+        const repository = await getRepository();
+        deleteWithUndo(repository, tx, { toast });
+      } catch {
+        // Offline chunk load — no toast surface, so no delete either.
+      }
+    })();
+  };
 
   // T10 — grouped renderer reuses the S03-T06 exact-sum fold (I01) via
   // groupTransactionsByDay; windowing keeps the DOM bounded.
@@ -96,7 +126,23 @@ export function LedgerView() {
   // Reset window when the filtered set changes (e.g., new search).
   useEffect(() => {
     setVisibleGroupCount(10);
+    setOpenRowId(null);
   }, [filtered?.length]);
+
+  // An open swipe row shuts on scroll or Escape.
+  useEffect(() => {
+    if (openRowId === null) return;
+    const close = () => setOpenRowId(null);
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape") close();
+    };
+    document.addEventListener("keydown", onKey);
+    window.addEventListener("scroll", close, true);
+    return () => {
+      document.removeEventListener("keydown", onKey);
+      window.removeEventListener("scroll", close, true);
+    };
+  }, [openRowId]);
 
   useEffect(() => {
     const sentinel = sentinelRef.current;
@@ -450,36 +496,78 @@ export function LedgerView() {
                       data-testid={isIncome ? "ledger-row-income" : "ledger-row"}
                       data-type={tx.type}
                       className={cn(
-                        "flex min-h-11 items-center justify-between border-t border-hairline py-2 first:border-t-0",
-                        isIncome && "bg-mint/5"
+                        "border-t border-hairline py-2 first:border-t-0"
                       )}
                     >
-                      <button
-                        type="button"
-                        onClick={() => openTransactionEditor(tx.id)}
-                        data-testid="ledger-row-button"
-                        className="flex min-h-11 flex-1 items-center justify-between text-left"
+                      <SwipeRow
+                        rowId={tx.id}
+                        openRowId={openRowId}
+                        onOpenChange={setOpenRowId}
+                        onReveal={() => haptics.tap()}
+                        leadingAction={
+                          <button
+                            type="button"
+                            data-testid="swipe-action-edit"
+                            aria-label="Edit transaction"
+                            onClick={() => handleEditTx(tx.id)}
+                            className="flex min-h-11 w-20 shrink-0 items-center justify-center gap-1.5 bg-accent-soft text-body font-medium text-accent-ink"
+                          >
+                            <Pencil size={16} strokeWidth={1.5} aria-hidden="true" />
+                            Edit
+                          </button>
+                        }
+                        trailingAction={
+                          <button
+                            type="button"
+                            data-testid="swipe-action-delete"
+                            aria-label="Delete transaction"
+                            onClick={() => void handleDeleteTx(tx)}
+                            className="flex min-h-11 w-20 shrink-0 items-center justify-center gap-1.5 bg-coral/15 text-body font-medium text-coral"
+                          >
+                            <Trash2 size={16} strokeWidth={1.5} aria-hidden="true" />
+                            Delete
+                          </button>
+                        }
                       >
-                        <span className="min-w-0 flex-1">
-                          <span className="block truncate text-body text-text-primary">
-                            {tx.note ?? cat?.name ?? "Uncategorized"}
-                          </span>
-                          <span className="block text-body text-text-secondary">
-                            {cat?.name ?? "Uncategorized"} · {tx.date}
-                            {tx.tags?.length ? ` · ${tx.tags.join(", ")}` : ""}
-                          </span>
-                        </span>
-                        <span
-                          className={cn(
-                            "ml-3 shrink-0 text-body tabular currency-sensitive",
-                            isIncome ? "text-mint" : "text-text-primary"
-                          )}
-                          data-testid="ledger-row-amount"
+                        <div
+                          className="bg-canvas"
+                          style={
+                            isIncome
+                              ? {
+                                  backgroundColor:
+                                    "color-mix(in srgb, var(--color-mint) 5%, var(--color-canvas))",
+                                }
+                              : undefined
+                          }
                         >
-                          {tx.type === "expense" ? "−" : tx.type === "income" ? "+" : ""}
-                          <Money cents={tx.amountCents} currency={currency} precision="exact" />
-                        </span>
-                      </button>
+                          <button
+                            type="button"
+                            onClick={() => openTransactionEditor(tx.id)}
+                            data-testid="ledger-row-button"
+                            className="flex min-h-11 w-full flex-1 items-center justify-between text-left"
+                          >
+                            <span className="min-w-0 flex-1">
+                              <span className="block truncate text-body text-text-primary">
+                                {tx.note ?? cat?.name ?? "Uncategorized"}
+                              </span>
+                              <span className="block text-body text-text-secondary">
+                                {cat?.name ?? "Uncategorized"} · {tx.date}
+                                {tx.tags?.length ? ` · ${tx.tags.join(", ")}` : ""}
+                              </span>
+                            </span>
+                            <span
+                              className={cn(
+                                "ml-3 shrink-0 text-body tabular currency-sensitive",
+                                isIncome ? "text-mint" : "text-text-primary"
+                              )}
+                              data-testid="ledger-row-amount"
+                            >
+                              {tx.type === "expense" ? "−" : tx.type === "income" ? "+" : ""}
+                              <Money cents={tx.amountCents} currency={currency} precision="exact" />
+                            </span>
+                          </button>
+                        </div>
+                      </SwipeRow>
                     </li>
                   );
                 })}
