@@ -3,6 +3,7 @@ import type { CategoryTreeItem } from "@/types/models";
 import {
   CANVAS_PADDING,
   CONNECTOR_SPAN,
+  FOLDED_W,
   H_GAP,
   NODE_H,
   NODE_W,
@@ -156,5 +157,58 @@ describe("connectorPath", () => {
   it("emits a cubic bezier through horizontal midpoints", () => {
     const d = connectorPath({ x: 62, y: 100 }, { x: 120, y: 40 });
     expect(d).toBe("M 62 100 C 91 100, 91 40, 120 40");
+  });
+});
+
+describe("computeTreeLayout — folded widths (P2-06 widthOf)", () => {
+  it("default widthOf reproduces the fixed NODE_W stride exactly", () => {
+    const root = withChildren(leaf("Root"), [leaf("A")]);
+    const layout = computeTreeLayout([root]);
+    for (const n of layout.nodes) expect(n.w).toBe(NODE_W);
+    expect(layout.width).toBe(NODE_W + CONNECTOR_SPAN + NODE_W + CANVAS_PADDING);
+  });
+
+  it("folded nodes stretch to FOLDED_W; anchors follow the wider box", () => {
+    const kids = [leaf("A"), leaf("B")];
+    const root = withChildren(leaf("Root"), kids);
+    const byId = new Map(
+      [root, ...kids].map((n) => [n.id, n.id === root.id ? FOLDED_W : NODE_W])
+    );
+    const layout = computeTreeLayout([root], (id) => byId.get(id) ?? NODE_W);
+
+    const rootBox = layout.nodes[0]!;
+    expect(rootBox.w).toBe(FOLDED_W);
+    // Children start after the stretched box plus the connector band.
+    for (const c of layout.nodes.slice(1)) {
+      expect(c.x).toBe(FOLDED_W + CONNECTOR_SPAN);
+      expect(c.w).toBe(NODE_W);
+    }
+    // Anchors span exactly the reserved band from the WIDER edge.
+    for (const c of layout.connectors) {
+      expect(c.from.x).toBe(rootBox.x + FOLDED_W);
+      expect(c.to.x - c.from.x).toBe(CONNECTOR_SPAN);
+    }
+    expect(layout.width).toBe(
+      FOLDED_W + CONNECTOR_SPAN + NODE_W + CANVAS_PADDING
+    );
+  });
+
+  it("mixed widths keep columns non-overlapping", () => {
+    const wide = withChildren(leaf("W"), [leaf("W1")]);
+    const narrow = withChildren(leaf("N"), [leaf("N1")]);
+    const wideIds = new Set([wide.id]);
+    const layout = computeTreeLayout(
+      [wide, narrow],
+      (id) => (wideIds.has(id) ? FOLDED_W : NODE_W)
+    );
+    // Depth-1 column starts after the WIDEST depth-0 card.
+    const kids = layout.nodes.filter((n) => n.depth === 1);
+    for (const k of kids) expect(k.x).toBe(FOLDED_W + CONNECTOR_SPAN);
+    const xs = [...new Set(layout.nodes.map((n) => n.x))].sort((a, b) => a - b);
+    for (let i = 1; i < xs.length; i++) {
+      expect(xs[i]! - xs[i - 1]!).toBeGreaterThanOrEqual(
+        NODE_W + CONNECTOR_SPAN
+      );
+    }
   });
 });

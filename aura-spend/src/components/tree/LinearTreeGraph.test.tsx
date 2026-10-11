@@ -1,7 +1,7 @@
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it } from "vitest";
-import { LinearTreeGraph, MIN_FIT_SCALE } from "./LinearTreeGraph";
+import { LinearTreeGraph, MIN_FIT_SCALE, cascadeDelaysFor } from "./LinearTreeGraph";
 import type { CategoryNode, CategoryTreeItem } from "@/types/models";
 import {
   flattenCategoryTree,
@@ -153,7 +153,14 @@ describe("LinearTreeGraph (S04-T05, folded-first horizontal)", () => {
     ).toBe(2);
 
     await user.click(screen.getByTestId("tree-toggle-Food"));
-    expect(screen.queryByTestId("tree-node-Cafes")).not.toBeInTheDocument();
+    // CSS-only exit (P2-06): still mounted and inert first, then pruned —
+    // never synchronous.
+    expect(
+      screen.getByTestId("tree-node-Cafes").closest('[role="treeitem"]')
+    ).toHaveAttribute("data-state", "closing");
+    await waitFor(() =>
+      expect(screen.queryByTestId("tree-node-Cafes")).not.toBeInTheDocument()
+    );
     expect(
       document.body.querySelectorAll('[data-testid^="branch-"]').length
     ).toBe(0);
@@ -169,7 +176,9 @@ describe("LinearTreeGraph (S04-T05, folded-first horizontal)", () => {
     );
 
     await user.click(screen.getByTestId("zoom-reset"));
-    expect(screen.queryByTestId("tree-node-Cafes")).not.toBeInTheDocument();
+    await waitFor(() =>
+      expect(screen.queryByTestId("tree-node-Cafes")).not.toBeInTheDocument()
+    );
     expect(screen.getByTestId("tree-node-Food")).toBeInTheDocument();
   });
 
@@ -198,9 +207,9 @@ describe("LinearTreeGraph (S04-T05, folded-first horizontal)", () => {
   });
 
   it("fit-to-width never shrinks below MIN_FIT_SCALE and publishes --tree-scale", async () => {
-    // Narrow canvas stub: the folded column is 180 layout px, so a 50px
-    // measurement would fit at ~0.23× without the floor — the floor must
-    // hold it at MIN_FIT_SCALE.
+    // Narrow canvas stub: the folded column is 232 layout px (P2-06 stretch),
+    // so a 50px measurement would fit at ~0.14× without the floor — the
+    // floor must hold it at MIN_FIT_SCALE.
     const original = globalThis.ResizeObserver;
     class NarrowRO {
       constructor(private cb: ResizeObserverCallback) {}
@@ -217,7 +226,9 @@ describe("LinearTreeGraph (S04-T05, folded-first horizontal)", () => {
     try {
       renderGraph();
       const canvas = await screen.findByTestId("tree-canvas");
-      const panLayer = canvas.firstElementChild as HTMLElement;
+      const panLayer = canvas.querySelector(
+        '[data-testid="tree-pan-layer"]'
+      ) as HTMLElement;
       await waitFor(() =>
         expect(panLayer.style.transform).toContain(`scale(${MIN_FIT_SCALE})`)
       );
@@ -244,9 +255,288 @@ describe("LinearTreeGraph (S04-T05, folded-first horizontal)", () => {
     expect((await screen.findByTestId("zoom-out")).className).toMatch(/w-11/);
     expect(screen.getByTestId("zoom-in")).toBeEnabled();
     expect(screen.getByRole("button", { name: "Zoom out" })).toBeEnabled();
-    // single click of Zoom out reaches the floor and disables itself
+    // P2-06 steps [0.5, 0.75, 1, 1.25, 1.5] default 0.75×: one click out to
+    // the floor, four clicks in to the ceiling.
     const user = userEvent.setup();
     await user.click(screen.getByTestId("zoom-out"));
     expect(screen.getByTestId("zoom-out")).toBeDisabled();
+    await user.click(screen.getByTestId("zoom-in"));
+    await user.click(screen.getByTestId("zoom-in"));
+    await user.click(screen.getByTestId("zoom-in"));
+    await user.click(screen.getByTestId("zoom-in"));
+    expect(screen.getByTestId("zoom-in")).toBeDisabled();
+    // Reset restores the 0.75× default (index 1).
+    await user.click(screen.getByTestId("zoom-reset"));
+    expect(screen.getByTestId("zoom-out")).toBeEnabled();
+    expect(screen.getByTestId("zoom-in")).toBeEnabled();
+  });
+
+  it("zoom stepper shows the live scale and taps back to default", async () => {
+    renderGraph();
+    const user = userEvent.setup();
+    const percent = await screen.findByTestId("zoom-percent");
+    expect(percent).toHaveTextContent("75%");
+
+    await user.click(screen.getByTestId("zoom-in"));
+    expect(percent).toHaveTextContent("100%");
+    await user.click(percent);
+    expect(percent).toHaveTextContent("75%");
+    expect(screen.getByTestId("zoom-out")).toBeEnabled();
+  });
+
+  it("canvas starts minimized (440px + fade) and expands to full", async () => {
+    renderGraph();
+    const user = userEvent.setup();
+    const canvas = await screen.findByTestId("tree-canvas");
+    const toggle = screen.getByTestId("tree-canvas-toggle");
+
+    expect(toggle).toHaveAttribute("aria-expanded", "false");
+    expect(canvas.style.height).toBe("440px");
+    expect(screen.getByTestId("tree-canvas-fade")).toBeInTheDocument();
+    await user.click(toggle);
+    expect(toggle).toHaveAttribute("aria-expanded", "true");
+    expect(canvas.style.height).toBe("480px");
+    expect(screen.queryByTestId("tree-canvas-fade")).not.toBeInTheDocument();
+    await user.click(toggle);
+    expect(toggle).toHaveAttribute("aria-expanded", "false");
+    expect(canvas.style.height).toBe("440px");
+  });
+
+  it("toolbar sticks so controls stay reachable on small screens", async () => {
+    renderGraph();
+    await screen.findByTestId("tree-canvas");
+    expect(screen.getByTestId("tree-toolbar").className).toContain("sticky");
+  });
+});
+
+describe("LinearTreeGraph folded cards (P2-06)", () => {
+  it("folded parents stretch wide with count pill and ring (no bar)", async () => {
+    renderGraph();
+    await screen.findByTestId("tree-node-Food");
+
+    const treeitem = screen
+      .getByTestId("tree-node-Food")
+      .closest('[role="treeitem"]') as HTMLElement;
+    // Stretched past the legacy 156 stride; name truncates at the card edge.
+    expect(treeitem.style.width).toBe("232px");
+    // Count folds into the accessible name; the pill chip is visual only.
+    expect(treeitem.getAttribute("aria-label")).toBe(
+      "Food, 100% of monthly spend, 2 subcategories"
+    );
+    expect(screen.getByTestId("tree-count-Food")).toHaveTextContent("2 sub");
+    // Health ring follows the category ladder (10% → under); the ring owns
+    // budget health, so folded cards render no bar.
+    expect(screen.getByTestId("tree-ring-Food")).toHaveAttribute(
+      "data-band",
+      "under"
+    );
+    expect(
+      screen.queryByTestId("budget-bar-Food-folded")
+    ).not.toBeInTheDocument();
+    // Uncapped leaf: no ring, no bar, classic width.
+    expect(screen.queryByTestId("tree-ring-Transport")).not.toBeInTheDocument();
+    expect(
+      screen
+        .getByTestId("tree-node-Transport")
+        .closest('[role="treeitem"]') as HTMLElement
+    ).toHaveStyle({ width: "156px" });
+  });
+
+  it("expanded nodes keep the classic anatomy (no chip, bar or ring)", async () => {
+    renderGraph();
+    const user = userEvent.setup();
+    await user.click(await screen.findByTestId("tree-toggle-Food"));
+
+    const treeitem = screen
+      .getByTestId("tree-node-Food")
+      .closest('[role="treeitem"]') as HTMLElement;
+    expect(treeitem.style.width).toBe("156px");
+    expect(treeitem.getAttribute("aria-label")).toBe(
+      "Food, 100% of monthly spend"
+    );
+    expect(screen.queryByTestId("tree-count-Food")).not.toBeInTheDocument();
+    expect(screen.queryByTestId("tree-ring-Food")).not.toBeInTheDocument();
+  });
+
+  it("reopening mid-exit rescues the subtree", async () => {
+    renderGraph();
+    const user = userEvent.setup();
+    await user.click(await screen.findByTestId("tree-toggle-Food"));
+    await waitFor(() =>
+      expect(screen.getByTestId("tree-node-Cafes")).toBeInTheDocument()
+    );
+
+    await user.click(screen.getByTestId("tree-toggle-Food"));
+    expect(
+      screen.getByTestId("tree-node-Cafes").closest('[role="treeitem"]')
+    ).toHaveAttribute("data-state", "closing");
+    // Reopen before the 120ms commit lands.
+    await user.click(screen.getByTestId("tree-toggle-Food"));
+    // Outlive the exit timer: still mounted, toggle reads expanded.
+    await waitFor(
+      () =>
+        expect(
+          screen.getByTestId("tree-toggle-Food")
+        ).toHaveAttribute("aria-label", "Collapse Food"),
+      { timeout: 1000 }
+    );
+    expect(screen.getByTestId("tree-node-Cafes")).toBeInTheDocument();
+  });
+});
+
+describe("LinearTreeGraph pinch zoom (P2-06 · D11)", () => {
+  it("two-pointer drag scales the canvas focal-stably", async () => {
+    renderGraph();
+    const canvas = await screen.findByTestId("tree-canvas");
+
+    fireEvent.pointerDown(canvas, {
+      pointerId: 1,
+      clientX: 100,
+      clientY: 100,
+      button: 0,
+    });
+    fireEvent.pointerDown(canvas, {
+      pointerId: 2,
+      clientX: 200,
+      clientY: 100,
+      button: 0,
+    });
+    // Fingers spread 100 → 140: pinch ×1.4 over the 0.75× default step.
+    fireEvent.pointerMove(canvas, { pointerId: 1, clientX: 80, clientY: 100 });
+    fireEvent.pointerMove(canvas, { pointerId: 2, clientX: 220, clientY: 100 });
+
+    const panLayer = canvas.querySelector(
+      '[data-testid="tree-pan-layer"]'
+    ) as HTMLElement;
+    await waitFor(() =>
+      expect(panLayer.style.transform).toContain("scale(1.05)")
+    );
+    fireEvent.pointerUp(canvas, { pointerId: 1, clientX: 80, clientY: 100 });
+    fireEvent.pointerUp(canvas, { pointerId: 2, clientX: 220, clientY: 100 });
+  });
+
+  it("pointercancel evicts the finger without wedging pinch mode", async () => {
+    renderGraph();
+    const canvas = await screen.findByTestId("tree-canvas");
+
+    fireEvent.pointerDown(canvas, {
+      pointerId: 1,
+      clientX: 100,
+      clientY: 100,
+      button: 0,
+    });
+    fireEvent.pointerDown(canvas, {
+      pointerId: 2,
+      clientX: 200,
+      clientY: 100,
+      button: 0,
+    });
+    fireEvent.pointerCancel(canvas, { pointerId: 2, clientX: 200, clientY: 100 });
+    // Survivor pans again (no pinch, no jump): +10px travel.
+    fireEvent.pointerMove(canvas, { pointerId: 1, clientX: 110, clientY: 100 });
+
+    const panLayer = canvas.querySelector(
+      '[data-testid="tree-pan-layer"]'
+    ) as HTMLElement;
+    await waitFor(() =>
+      expect(panLayer.style.transform).toContain("translate3d(10px")
+    );
+    // Pinch never engaged: product rests at the 0.75× default step.
+    expect(panLayer.style.transform).toContain("scale(0.75)");
+    fireEvent.pointerUp(canvas, { pointerId: 1, clientX: 110, clientY: 100 });
+  });
+});
+
+describe("LinearTreeGraph spotlight (P2-06)", () => {
+  function renderOverForest() {
+    const over = node({ name: "Splurge", monthlyBudgetCapCents: 10_000 });
+    const big = node({ name: "Big", parentId: over.id, orderIndex: 0 });
+    const calm = node({ name: "Calm", orderIndex: 1 });
+    const spend = new Map<string, number>([[big.id, 60_000]]);
+    const roots = hydrateCategoryTree([over, big, calm], spend);
+    const repoDouble = {} as IExpenseRepository;
+    render(
+      <StorageProvider repository={repoDouble}>
+        <LinearTreeGraph roots={roots} currency="USD" grandSpentCents={60_000} />
+      </StorageProvider>
+    );
+  }
+
+  it("spotlight expands over paths, dims the rest, restores on exit", async () => {
+    renderOverForest();
+    const user = userEvent.setup();
+    const toggle = await screen.findByTestId("tree-spotlight");
+
+    expect(toggle).toHaveAttribute("aria-pressed", "false");
+    await user.click(toggle);
+    expect(toggle).toHaveAttribute("aria-pressed", "true");
+
+    // Over path auto-expanded (600% → over); calm entry dimmed.
+    await waitFor(() =>
+      expect(screen.getByTestId("tree-node-Big")).toBeInTheDocument()
+    );
+    expect(
+      screen.getByTestId("tree-node-Calm").closest('[role="treeitem"]')
+    ).toHaveAttribute("data-dimmed", "true");
+    expect(
+      screen.getByTestId("tree-node-Big").closest('[role="treeitem"]')
+    ).toHaveAttribute("data-dimmed", "false");
+
+    // Exit restores the folded calm (Big prunes again, toggle flips back).
+    await user.click(toggle);
+    expect(toggle).toHaveAttribute("aria-pressed", "false");
+    await waitFor(() =>
+      expect(screen.queryByTestId("tree-node-Big")).not.toBeInTheDocument()
+    );
+  });
+
+  it("spotlight is disabled when nothing is over budget", async () => {
+    renderGraph();
+    const toggle = await screen.findByTestId("tree-spotlight");
+    expect(toggle).toBeDisabled();
+    expect(toggle.title).toMatch(/all clear/i);
+  });
+});
+
+describe("cascadeDelaysFor — domino leaves-inward (P2-06)", () => {
+  it("deepest parents close first at 40ms per depth step", () => {
+    const depthOf = new Map([
+      ["root", 0],
+      ["mid", 1],
+      ["leaf-parent", 2],
+    ]);
+    expect(
+      cascadeDelaysFor(["root", "mid", "leaf-parent"], depthOf)
+    ).toEqual(
+      new Map([
+        ["root", 80],
+        ["mid", 40],
+        ["leaf-parent", 0],
+      ])
+    );
+  });
+
+  it("empty expansion yields no delays", () => {
+    expect(cascadeDelaysFor([], new Map())).toEqual(new Map());
+  });
+
+  it("reset cascades before refolding (domino commit)", async () => {
+    renderGraph();
+    const user = userEvent.setup();
+    await user.click(await screen.findByTestId("tree-toggle-Food"));
+    await waitFor(() =>
+      expect(screen.getByTestId("tree-node-Cafes")).toBeInTheDocument()
+    );
+
+    await user.click(screen.getByTestId("zoom-reset"));
+    // Exit first (single-level fixture: zero cascade delay), then prune.
+    expect(
+      screen.getByTestId("tree-node-Cafes").closest('[role="treeitem"]')
+    ).toHaveAttribute("data-state", "closing");
+    await waitFor(() =>
+      expect(screen.queryByTestId("tree-node-Cafes")).not.toBeInTheDocument()
+    );
+    // Folded summary returns on the parent.
+    expect(screen.getByTestId("tree-count-Food")).toBeInTheDocument();
   });
 });
