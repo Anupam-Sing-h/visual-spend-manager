@@ -7,6 +7,7 @@ import { PRESS_SCALE, dur, spring } from "@/lib/motion";
 import { isCalendarContext } from "@/lib/navigation";
 import { useAppStore } from "@/stores/useAppStore";
 import { useHapticFeedback } from "@/hooks/useHapticFeedback";
+import { useScrollTuck } from "@/hooks/useScrollTuck";
 
 export interface FloatingActionButtonProps {
   /** Icon rendered inside the button — defaults to Plus (quick-log). */
@@ -33,6 +34,16 @@ export interface FloatingActionButtonProps {
  * day sheets pass their own date) — the entry point of the
  * 2-Tap fast path (I15). Page-owned instances (categories create, reports
  * ledger shortcut) pass explicit icon/label/testId/action/visible.
+ *
+ * P2-04 tuck: every instance tucks away on scroll-down and returns on
+ * scroll-up (transform + opacity, `dur.quick`) for consistent chrome
+ * behavior on calendar, categories and reports alike; all instances also
+ * hide behind any open drawer. Tucked = `aria-hidden` + off the tab order
+ * — keyboard and screen-reader users never meet an off-screen CTA.
+ * No tuck at all under reduced motion (hook contract). NOTE: the ticket's
+ * "+ rotates to × while Quick-Log is open" was deliberately dropped — the
+ * open sheet paints above the FAB (same z-50, later DOM), so a rotation
+ * would be invisible; hiding is the honest affordance.
  */
 export function FloatingActionButton({
   icon,
@@ -48,9 +59,14 @@ export function FloatingActionButton({
   const openQuickLog = useAppStore((s) => s.openQuickLog);
   // P0-12: light tick on every FAB press (Tier 1, no-op where unsupported).
   const haptics = useHapticFeedback();
+  // P2-04: scroll tuck (every instance) + hide behind open drawers.
+  const tucked = useScrollTuck();
+  const drawerOpen = useAppStore((s) => s.activeDrawer !== null);
 
   const isVisible = visible ?? isCalendarContext(pathname);
   if (!isVisible) return null;
+
+  const hidden = tucked || drawerOpen;
 
   const handlePress = () => {
     haptics.tap();
@@ -67,18 +83,23 @@ export function FloatingActionButton({
 
   return (
     <motion.div
+      data-testid="fab-wrap"
+      aria-hidden={hidden}
       initial={reduceMotion ? false : { opacity: 0, scale: 0.9 }}
-      animate={{ opacity: 1, scale: 1 }}
+      animate={{ opacity: hidden ? 0 : 1, scale: 1, y: hidden ? 24 : 0 }}
+      transition={{ duration: dur.quick }}
       className="fixed right-container-margin z-50"
       style={{
         // Clear the tab bar (≈72pt chrome) plus the device safe area.
         bottom: "calc(env(safe-area-inset-bottom) + 88px)",
+        visibility: hidden ? "hidden" : "visible",
       }}
     >
       <motion.button
         type="button"
         aria-label={label}
         data-testid={testId}
+        tabIndex={hidden ? -1 : undefined}
         onClick={handlePress}
         whileTap={reduceMotion ? { opacity: 0.9 } : { scale: PRESS_SCALE }}
         transition={reduceMotion ? { duration: dur.press } : spring.press}
