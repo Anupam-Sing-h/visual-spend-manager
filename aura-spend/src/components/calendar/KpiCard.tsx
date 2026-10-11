@@ -112,6 +112,12 @@ export function KpiCard({ yearMonth, todayIso }: KpiCardProps) {
     spentCents !== null && capCents !== null && capCents > 0 && spentCents > 0
       ? Math.min(100, Math.round((spentCents / capCents) * 100))
       : null;
+  // P2-05: the TRUE percent (unclamped) drives the overflow mark + truthful
+  // aria; the track itself still fills to at most 100%.
+  const usedTruePercent =
+    spentCents !== null && capCents !== null && capCents > 0 && spentCents > 0
+      ? Math.round((spentCents / capCents) * 100)
+      : null;
 
   // P0-05: concrete money beats a clamped percent. "₹518 over" / "₹12,400 left".
   const leftCents =
@@ -196,26 +202,38 @@ export function KpiCard({ yearMonth, todayIso }: KpiCardProps) {
         </span>
       </div>
 
-      {/* Usage bar — flat tint fill; budget-health scale only (§3.1). */}
-      <div className="mt-stack-gap h-2 overflow-hidden rounded-full bg-hairline">
-        {usedPercent !== null && (
-          <div
-            role="progressbar"
-            aria-label="Monthly budget used"
-            aria-valuenow={usedPercent}
-            aria-valuemin={0}
-            aria-valuemax={100}
-            data-testid="kpi-progress"
-            className={cn(
-              "h-full rounded-full transition-[width]",
-              spentStatus === "over"
-                ? "bg-coral/70"
-                : spentStatus === "warn"
-                  ? "bg-amber/80"
-                  : "bg-mint/90"
+      {/* Usage bar — flat tint fill; budget-health scale only (§3.1).
+          P2-05: mounts from 0 (scaleX); over-budget shows an overshoot nub
+          past the full track with truthful aria (track stays ≤100%). */}
+      <div className="relative mt-stack-gap h-2 rounded-full bg-hairline">
+        {usedPercent !== null && usedTruePercent !== null && (
+          <>
+            <div
+              role="progressbar"
+              aria-label="Monthly budget used"
+              aria-valuenow={usedTruePercent}
+              aria-valuemin={0}
+              aria-valuemax={Math.max(100, usedTruePercent)}
+              data-testid="kpi-progress"
+              data-overflow={usedTruePercent > 100 ? "true" : "false"}
+              className={cn(
+                "chart-fill-x h-full overflow-hidden rounded-full transition-[width]",
+                spentStatus === "over"
+                  ? "bg-coral/70"
+                  : spentStatus === "warn"
+                    ? "bg-amber/80"
+                    : "bg-mint/90"
+              )}
+              style={{ width: `${Math.max(2, usedPercent)}%` }}
+            />
+            {usedTruePercent > 100 && (
+              <span
+                aria-hidden="true"
+                data-testid="kpi-progress-overflow"
+                className="absolute top-1/2 -right-0.5 h-3 w-1.5 -translate-y-1/2 rounded-full bg-coral/70"
+              />
             )}
-            style={{ width: `${Math.max(2, usedPercent)}%` }}
-          />
+          </>
         )}
       </div>
 

@@ -65,3 +65,53 @@ describe("BudgetBar", () => {
     ).toBeInTheDocument();
   });
 });
+
+describe("BudgetBar overflow (P2-05)", () => {
+  it("exactly-at-budget stays near with no overflow mark", () => {
+    render(<BudgetBar spentCents={100_000} capCents={100_000} label="Exact" />);
+    const bar = screen.getByTestId("budget-bar-Exact");
+    expect(bar).toHaveAttribute("data-band", "near");
+    expect(bar).toHaveAttribute("data-overflow", "false");
+    expect(
+      screen.queryByTestId("budget-bar-Exact-overflow")
+    ).not.toBeInTheDocument();
+    expect(bar).toHaveAttribute("aria-valuenow", "100");
+    expect(bar).toHaveAttribute("aria-valuemax", "100");
+  });
+
+  it("101% and 130% show the overshoot nub with truthful aria", () => {
+    for (const [spent, pct] of [
+      [101_000, "101"],
+      [130_000, "130"],
+    ] as const) {
+      const { unmount } = render(
+        <BudgetBar spentCents={spent} capCents={100_000} label={`O${spent}`} />
+      );
+      const bar = screen.getByTestId(`budget-bar-O${spent}`);
+      expect(bar).toHaveAttribute("data-band", "over");
+      expect(bar).toHaveAttribute("data-overflow", "true");
+      expect(
+        screen.getByTestId(`budget-bar-O${spent}-overflow`)
+      ).toBeInTheDocument();
+      // Track still fills the physical 100%; aria carries the truth.
+      expect(
+        (bar.querySelector("div") as HTMLElement).style.width
+      ).toBe("100%");
+      expect(bar).toHaveAttribute("aria-valuenow", pct);
+      expect(bar).toHaveAttribute("aria-valuemax", pct);
+      unmount();
+    }
+  });
+
+  it("fill mounts from 0 with an optional capped stagger delay", () => {
+    render(
+      <BudgetBar spentCents={40_000} capCents={100_000} label="S" staggerIndex={10} />
+    );
+    const fill = screen
+      .getByTestId("budget-bar-S")
+      .querySelector("div") as HTMLElement;
+    expect(fill.className).toContain("chart-fill-x");
+    // Stagger caps at 8 items × 30 ms = 210 ms.
+    expect(fill.style.animationDelay).toBe("210ms");
+  });
+});

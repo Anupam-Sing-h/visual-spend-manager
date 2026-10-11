@@ -39,10 +39,15 @@ export function PeakDaysList({
 
   return (
     <ol aria-label="Peak spend days" data-testid={testId} className="flex flex-col">
-      {days.map((day) => {
+      {days.map((day, index) => {
         const isActive = activeDate === day.isoDate;
         return (
-          <li key={day.isoDate} className="border-t border-hairline first:border-t-0">
+          /* P2-05: mount-only fade; 30 ms stagger capped at 8. */
+          <li
+            key={day.isoDate}
+            className="chart-fade-in border-t border-hairline first:border-t-0"
+            style={{ animationDelay: `${Math.min(index, 7) * 30}ms` }}
+          >
             <button
               type="button"
               aria-current={isActive ? "true" : undefined}

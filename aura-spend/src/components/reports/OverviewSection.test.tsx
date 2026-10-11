@@ -128,7 +128,13 @@ describe("OverviewSection (S05-T02)", () => {
         formatCents(projected, "USD")
       )
     ).toBeInTheDocument();
-    expect(gauge.textContent).toContain(`${Math.round((projected / 500_000) * 100)}%`);
+    // P2-05: the gauge number rolls (integer cents) while screen readers get
+    // the final value only — poll until the roll settles, never synchronously.
+    await waitFor(() =>
+      expect(gauge.textContent).toContain(
+        `${Math.round((projected / 500_000) * 100)}%`
+      )
+    );
     expect(screen.getByTestId("gauge-arc")).toHaveAttribute("role", "img");
   });
 

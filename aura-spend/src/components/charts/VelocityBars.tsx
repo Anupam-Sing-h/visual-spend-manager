@@ -44,6 +44,7 @@ export function VelocityBars({
     label,
     avgCents,
     scale,
+    staggerIndex,
     fillClass = "bg-accent",
     fillVar,
   }: {
@@ -51,6 +52,8 @@ export function VelocityBars({
     label: string;
     avgCents: number;
     scale: number;
+    /** Position in the mount stagger (P2-05: 30 ms steps). */
+    staggerIndex: number;
     fillClass?: string;
     /** v2-themes-only viz fill (CSS var); overrides fillClass when set. */
     fillVar?: string;
@@ -84,13 +87,16 @@ export function VelocityBars({
           className="flex h-16 sm:h-20 w-full items-end justify-center overflow-hidden rounded-lg bg-hairline/60"
           data-testid={`${testId}-track-${id}`}
         >
+          {/* P2-05: mounts from 0 (scaleY, transform-only); the final
+              scale is the inline style, so the entrance never replays. */}
           <div
             data-testid={`${testId}-fill-${id}`}
-            className={cn("w-full transition-transform duration-500 rounded-t", fillClass)}
+            className={cn("chart-fill-y w-full transition-transform duration-500 rounded-t", fillClass)}
             style={{
               height: "100%",
               transform: `scaleY(${scale})`,
               transformOrigin: "bottom",
+              animationDelay: `${Math.min(staggerIndex, 7) * 30}ms`,
               ...(fillVar ? { backgroundColor: fillVar } : null),
             }}
           />
@@ -117,6 +123,7 @@ export function VelocityBars({
           label="Weekday (Mon–Fri)"
           avgCents={weekdayAvgCents}
           scale={weekdayScale}
+          staggerIndex={0}
           fillClass="bg-blue-500"
           fillVar={useViz ? "var(--viz-weekday)" : undefined}
         />
@@ -125,6 +132,7 @@ export function VelocityBars({
           label="Weekend (Sat–Sun)"
           avgCents={weekendAvgCents}
           scale={weekendScale}
+          staggerIndex={1}
           fillClass="bg-amber-500"
           fillVar={useViz ? "var(--viz-weekend)" : undefined}
         />

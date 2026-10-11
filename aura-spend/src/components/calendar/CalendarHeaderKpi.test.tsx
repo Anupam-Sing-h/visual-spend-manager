@@ -230,6 +230,20 @@ describe("KpiCard (S03-T04)", () => {
     ).toBeInTheDocument();
   });
 
+  it("over-budget bar marks the spill with truthful aria (P2-05)", async () => {
+    await repo.setMonthlyBudget({ monthYear: MONTH, totalBudgetCapCents: 40000 });
+    await seedSpent(45000); // 113% → over
+    await renderExpandedKpi();
+
+    const bar = await waitFor(() => screen.getByTestId("kpi-progress"));
+    // Track caps at the physical 100%; the nub marks the spill.
+    expect(bar.style.width).toBe("100%");
+    expect(bar).toHaveAttribute("data-overflow", "true");
+    expect(bar).toHaveAttribute("aria-valuenow", "113");
+    expect(bar).toHaveAttribute("aria-valuemax", "113");
+    expect(screen.getByTestId("kpi-progress-overflow")).toBeInTheDocument();
+  });
+
   it("no budget configured → Remaining stays calm; projection still works", async () => {
     await seedSpent(5000);
     await renderExpandedKpi();

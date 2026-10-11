@@ -2,14 +2,14 @@
 
 import { useMemo } from "react";
 import { format, parseISO } from "date-fns";
-import { ArrowRight, TrendingDown, TrendingUp } from "lucide-react";
-import {
+import { ArrowRight, TrendingDown, TrendingUp } from "lucide-react";import {
   useLiveBudgetForMonth,
   useLiveDailySpend,
   useLiveSettings,
   useLiveTransactionsByMonth,
 } from "@/services/storage/live";
 import { useCategoryForest } from "@/hooks/useCategoryTree";
+import { useRollingNumber } from "@/hooks/useRollingNumber";
 import { CategoryIconBadge } from "@/components/categories/CategoryIconBadge";
 import { MetricCard } from "./MetricCard";
 import { GaugeArc } from "@/components/charts/GaugeArc";
@@ -78,6 +78,32 @@ export function OverviewSection() {
     ] as const;
   }, [monthTransactions, forest, dailySpend, activeMonth]);
 
+  // Shared S03-T04 projection semantics — same helper the calendar KPI uses.
+  // Computed BEFORE the loading early-return: the P2-05 rolling-number
+  // hooks below must run unconditionally (hooks-before-return). While
+  // loading the targets fall back to 0; the values are identical to the
+  // post-guard computation once data lands.
+  const daysInMonthPre = activeMonth === null ? 0 : daysInYearMonth(activeMonth);
+  const elapsedPre =
+    activeMonth === null
+      ? 0
+      : daysElapsedFor(activeMonth, currentIsoDate(), daysInMonthPre);
+  const capCents =
+    budget && budget.totalBudgetCapCents > 0 ? budget.totalBudgetCapCents : null;
+  const projectedEom =
+    cashflow === null || activeMonth === null
+      ? 0
+      : projectEom(cashflow.expenseTotalCents, elapsedPre, daysInMonthPre);
+  const gaugeRatio = capCents === null ? 0 : projectedEom / capCents;
+  const projectedStatus = kpiUsageStatus(projectedEom, capCents);
+
+  // P2-05: the gauge stays a static paint — only its number rolls (integer
+  // cents, mount-exact, instant under reduced motion via the shared hook).
+  // Screen readers get final values only: Money carries srCents={final} and
+  // the gauge aria-label stays on the true figures (KpiCard pattern).
+  const rolledProjected = useRollingNumber(projectedEom);
+  const rolledGaugePct = useRollingNumber(Math.round(gaugeRatio * 100));
+
   if (cashflow === null || topCategories === null || activeMonth === null) {
     return (
       <div
@@ -115,12 +141,6 @@ export function OverviewSection() {
       ? Math.round(budget.totalBudgetCapCents / daysInMonth)
       : null);
   const burnStatus = kpiUsageStatus(dailyBurn, effectiveDailyCapCents);
-
-  // Shared S03-T04 projection semantics — same helper the calendar KPI uses.
-  const capCents = budget && budget.totalBudgetCapCents > 0 ? budget.totalBudgetCapCents : null;
-  const projectedEom = projectEom(expenseTotalCents, elapsed, daysInMonth);
-  const gaugeRatio = capCents === null ? 0 : projectedEom / capCents;
-  const projectedStatus = kpiUsageStatus(projectedEom, capCents);
 
   // Pace verdict (RC6-05c): remaining days include today (same convention
   // as the calendar KPI's daily allowance); all integer math.
@@ -191,12 +211,15 @@ export function OverviewSection() {
           data-testid="overview-flow-bar"
         >
           <div
-            className="h-full bg-mint/80"
+            className="chart-fill-x h-full bg-mint/80"
             style={{ width: `${(10_000 - outflowShareBp) / 100}%` }}
           />
           <div
-            className="h-full bg-coral/70"
-            style={{ width: `${outflowShareBp / 100}%` }}
+            className="chart-fill-x h-full bg-coral/70"
+            style={{
+              width: `${outflowShareBp / 100}%`,
+              transformOrigin: "right",
+            }}
           />
         </div>
         <p className="mt-1 text-body tabular text-text-primary" data-testid="overview-net">
@@ -268,7 +291,7 @@ export function OverviewSection() {
                 KPI_STATUS_CLASS[projectedStatus]
               )}
             >
-              <Money cents={projectedEom} currency={currency} precision="auto" />
+              <Money cents={rolledProjected} currency={currency} precision="auto" srCents={projectedEom} />
             </p>
             <p className="mt-1 text-body tabular text-text-secondary">
               {Math.round(gaugeRatio * 100)}% of <Money cents={capCents} currency={currency} precision="auto" />{" "}
@@ -277,7 +300,7 @@ export function OverviewSection() {
             <div className="mt-stack-gap">
               <GaugeArc
                 ratio={gaugeRatio}
-                label={`${Math.round(gaugeRatio * 100)}%`}
+                label={`${rolledGaugePct}%`}
                 sublabel={`${formatCents(projectedEom, currency)} projected`}
                 ariaLabel={`Projected end-of-month burn ${formatCents(
                   projectedEom,

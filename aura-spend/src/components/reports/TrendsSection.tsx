@@ -460,8 +460,13 @@ export function TrendsSection() {
           </p>
 
           <div className="mt-stack-gap flex flex-col divide-y divide-hairline">
-            {momCategories.map((cat) => (
-              <div key={cat.id} className="flex items-center justify-between py-3">
+            {momCategories.map((cat, index) => (
+              /* P2-05: mount-only fade; 30 ms stagger capped at 8. */
+              <div
+                key={cat.id}
+                className="chart-fade-in flex items-center justify-between py-3"
+                style={{ animationDelay: `${Math.min(index, 7) * 30}ms` }}
+              >
                 <div className="flex items-center gap-3 min-w-0">
                   <CategoryIconBadge
                     icon={cat.icon}

@@ -791,10 +791,16 @@ function SubRow({
         </div>
         {hasCap && own.percent !== null && (
           <div className="ml-9 mr-1 flex items-center gap-2">
-            <div className="h-1 flex-1 overflow-hidden rounded-full bg-hairline">
+            <div
+              className="h-1 flex-1 overflow-hidden rounded-full bg-hairline"
+              data-overflow={own.percent > 100 ? "true" : "false"}
+            >
+              {/* P2-05: mounts from 0 (scaleX); the track caps at 100% and
+                  the nub beside it marks the spill (percent text stays
+                  truthful). */}
               <div
                 className={cn(
-                  "h-full rounded-full transition-all",
+                  "chart-fill-x h-full rounded-full transition-all",
                   over
                     ? "bg-[var(--tint-coral-fg)]"
                     : own.band === "near"
@@ -804,6 +810,12 @@ function SubRow({
                 style={{ width: `${Math.min(100, Math.max(2, own.percent))}%` }}
               />
             </div>
+            {own.percent > 100 && (
+              <span
+                aria-hidden="true"
+                className="h-2 w-1 shrink-0 rounded-full bg-[var(--tint-coral-fg)]"
+              />
+            )}
             <span className="text-[10px] tabular font-medium text-text-secondary">
               {own.percent}%
             </span>

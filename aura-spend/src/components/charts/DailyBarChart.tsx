@@ -174,13 +174,16 @@ export function DailyBarChart({
                 width={BAR_WIDTH}
                 height={barH}
                 rx={4}
+                /* P2-05: mounts from 0 (scaleY around its own base);
+                   30 ms stagger capped at 8. Hit area above is untouched. */
                 className={
                   isSelected
-                    ? "fill-accent stroke-white stroke-2"
+                    ? "chart-svg-bar fill-accent stroke-white stroke-2"
                     : isAboveAvg
-                    ? "fill-accent transition-colors hover:brightness-110"
-                    : "fill-accent/35 transition-colors hover:fill-accent/55"
+                    ? "chart-svg-bar fill-accent transition-colors hover:brightness-110"
+                    : "chart-svg-bar fill-accent/35 transition-colors hover:fill-accent/55"
                 }
+                style={{ animationDelay: `${Math.min(index, 7) * 30}ms` }}
               />
               <text
                 x={x + BAR_WIDTH / 2}
