@@ -284,14 +284,14 @@ describe("LinearTreeGraph (S04-T05, folded-first horizontal)", () => {
     expect(screen.getByTestId("zoom-out")).toBeEnabled();
   });
 
-  it("canvas starts minimized (440px + fade) and expands to full", async () => {
+  it("canvas starts minimized (300px + fade) and expands to full", async () => {
     renderGraph();
     const user = userEvent.setup();
     const canvas = await screen.findByTestId("tree-canvas");
     const toggle = screen.getByTestId("tree-canvas-toggle");
 
     expect(toggle).toHaveAttribute("aria-expanded", "false");
-    expect(canvas.style.height).toBe("440px");
+    expect(canvas.style.height).toBe("300px");
     expect(screen.getByTestId("tree-canvas-fade")).toBeInTheDocument();
     await user.click(toggle);
     expect(toggle).toHaveAttribute("aria-expanded", "true");
@@ -299,7 +299,7 @@ describe("LinearTreeGraph (S04-T05, folded-first horizontal)", () => {
     expect(screen.queryByTestId("tree-canvas-fade")).not.toBeInTheDocument();
     await user.click(toggle);
     expect(toggle).toHaveAttribute("aria-expanded", "false");
-    expect(canvas.style.height).toBe("440px");
+    expect(canvas.style.height).toBe("300px");
   });
 
   it("toolbar sticks so controls stay reachable on small screens", async () => {
@@ -342,7 +342,7 @@ describe("LinearTreeGraph folded cards (P2-06)", () => {
     ).toHaveStyle({ width: "156px" });
   });
 
-  it("expanded nodes keep the classic anatomy (no chip, bar or ring)", async () => {
+  it("expanded parents keep their width (never shrink on expand)", async () => {
     renderGraph();
     const user = userEvent.setup();
     await user.click(await screen.findByTestId("tree-toggle-Food"));
@@ -350,7 +350,8 @@ describe("LinearTreeGraph folded cards (P2-06)", () => {
     const treeitem = screen
       .getByTestId("tree-node-Food")
       .closest('[role="treeitem"]') as HTMLElement;
-    expect(treeitem.style.width).toBe("156px");
+    // Parents stay FOLDED_W either way; only the summary dressing changes.
+    expect(treeitem.style.width).toBe("232px");
     expect(treeitem.getAttribute("aria-label")).toBe(
       "Food, 100% of monthly spend"
     );

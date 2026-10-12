@@ -514,3 +514,153 @@ describe("zero-spend guidance banner (P1-09)", () => {
     expect(screen.queryByTestId("categories-zero-spend")).toBeNull();
   });
 });
+
+describe("List batch (sort · integers · attention · counts · drill · exit)", () => {
+  function today(): string {
+    const now = new Date();
+    return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
+  }
+
+  async function seedSpend() {
+    const { foodId, cafesId } = await seedStandardTaxonomy();
+    const fuel = (await repo.getAllCategoryNodes()).find(
+      (n) => n.name === "Fuel"
+    )!;
+    await repo.addTransaction({
+      amountCents: 6_550,
+      type: "expense",
+      date: today(),
+      categoryId: cafesId,
+      isRecurring: false,
+    });
+    await repo.addTransaction({
+      amountCents: 9_000,
+      type: "expense",
+      date: today(),
+      categoryId: fuel.id,
+      isRecurring: false,
+    });
+    return { foodId };
+  }
+
+  function firstCardName(): string | null {
+    const cards = screen.getAllByTestId(/^parent-card-/);
+    return cards[0]?.getAttribute("data-testid") ?? null;
+  }
+
+  it("defaults to spend-desc and cycles to name order on demand", async () => {
+    await seedSpend();
+    const user = userEvent.setup();
+    renderManager();
+    await screen.findByTestId("parent-card-Food & Dining");
+
+    // Transport (90) outspends Food (65.50) → first by default.
+    expect(firstCardName()).toBe("parent-card-Transport");
+    const sort = screen.getByTestId("list-sort");
+    expect(sort).toHaveTextContent("Spend");
+    await user.click(sort); // spend → budget
+    expect(sort).toHaveTextContent("% Budget");
+    await user.click(sort); // budget → name
+    expect(sort).toHaveTextContent("A–Z");
+    expect(firstCardName()).toBe("parent-card-Food & Dining");
+  });
+
+  it("shows integer rupees with exact cents in sr-only", async () => {
+    await seedSpend();
+    renderManager();
+    const card = await screen.findByTestId("parent-card-Food & Dining");
+    // 6550 → visual "$66", never "$65.50" outside sr-only.
+    expect(card.textContent).toContain("$66");
+    expect(
+      within(card).getByText("$65.50", { selector: ".sr-only" })
+    ).toBeInTheDocument();
+  });
+
+  it("pins over-budget parents under Needs attention with rings", async () => {
+    const { cafesId } = await seedStandardTaxonomy();
+    // Caps roll up bottom-up (Food's envelope is 100k + 5k + 60k = 165k),
+    // so the tripwire needs 200k to read over.
+    await repo.addTransaction({
+      amountCents: 200_000,
+      type: "expense",
+      date: today(),
+      categoryId: cafesId,
+      isRecurring: false,
+    });
+    renderManager();
+
+    // Live rollup propagation through Dexie can take seconds under
+    // parallel workers — poll generously, never synchronously.
+    const section = await waitFor(
+      () => screen.getByTestId("attention-section"),
+      { timeout: 10000 }
+    );
+    expect(
+      within(section).getByTestId("parent-card-Food & Dining")
+    ).toBeInTheDocument();
+    expect(
+      within(section).queryByTestId("parent-card-Transport")
+    ).not.toBeInTheDocument();
+    expect(screen.getByTestId("list-ring-Food & Dining")).toHaveAttribute(
+      "data-band",
+      "over"
+    );
+    // Sticky carries the over-by money (200k − 165k rolled-up cap = 35k).
+    const summary = screen.getByTestId("list-summary");
+    expect(summary.textContent).toMatch(/over/i);
+    expect(summary.textContent).toContain("$350");
+    expect(
+      within(summary).getByText("$350.00", { selector: ".sr-only" })
+    ).toBeInTheDocument();
+  });
+
+  it("parent cards carry pinned count pills", async () => {
+    await seedStandardTaxonomy();
+    renderManager();
+    await screen.findByTestId("parent-card-Food & Dining");
+    expect(screen.getByTestId("list-count-Food & Dining")).toHaveTextContent(
+      "2 sub"
+    );
+  });
+
+  it("ledger icon sets the subtree filter for the parent (tap still edits)", async () => {
+    const { foodId } = await seedStandardTaxonomy();
+    const user = userEvent.setup();
+    renderManager();
+    await screen.findByTestId("parent-card-Food & Dining");
+
+    await user.click(screen.getByTestId("ledger-Food & Dining"));
+    expect(useAppStore.getState().subtreeFilterId).toBe(foodId);
+    // Tap-to-expand is untouched: the parent body still unfolds subs.
+    await user.click(screen.getByTestId("toggle-Food & Dining"));
+    await waitFor(() =>
+      expect(screen.getByTestId("sub-row-Cafes & Coffee")).toBeInTheDocument()
+    );
+  });
+
+  it("collapsing a sublist rides the CSS exit before unmount", async () => {
+    await seedStandardTaxonomy();
+    const user = userEvent.setup();
+    renderManager();
+
+    await user.click(await screen.findByTestId("toggle-Food & Dining"));
+    await waitFor(() =>
+      expect(screen.getByTestId("sub-row-Cafes & Coffee")).toBeInTheDocument()
+    );
+    await user.click(screen.getByTestId("toggle-Food & Dining"));
+    const sub = screen.getByTestId("sub-row-Cafes & Coffee");
+    expect(sub.closest("ul")).toHaveAttribute("data-state", "closing");
+    await waitFor(() =>
+      expect(
+        screen.queryByTestId("sub-row-Cafes & Coffee")
+      ).not.toBeInTheDocument()
+    );
+  });
+
+  it("sticky summary line orients the month", async () => {
+    await seedSpend();
+    renderManager();
+    await screen.findByTestId("parent-card-Food & Dining");
+    expect(screen.getByTestId("list-summary")).toHaveTextContent(/spent/i);
+  });
+});

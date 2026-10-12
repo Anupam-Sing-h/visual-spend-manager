@@ -103,18 +103,18 @@ export function LinearTreeGraph({
     baseY: number;
   } | null>(null);
 
-  // P2-06 folded stretch: folded parents render FOLDED_W wide so names
-  // survive untruncated; expanded nodes stay NODE_W. Read from the UNPRUNED
-  // forest (pruning wipes children) and thread through layout's widthOf so
-  // anchors + fit-scale stay truthful.
+  // P2-06 folded stretch: parents render FOLDED_W wide so names survive
+  // untruncated — folded AND expanded alike (owner call: expanding must
+  // never shrink the card). Read from the UNPRUNED forest (pruning wipes
+  // children) and thread through layout's widthOf so anchors + fit-scale
+  // stay truthful.
   const parentIdSet = useMemo(
     () => new Set(collectParentIds(roots)),
     [roots]
   );
   const widthOf = useMemo(
-    () => (id: string) =>
-      collapsed.has(id) && parentIdSet.has(id) ? FOLDED_W : NODE_W,
-    [collapsed, parentIdSet]
+    () => (id: string) => (parentIdSet.has(id) ? FOLDED_W : NODE_W),
+    [parentIdSet]
   );
 
   // P2-06 collapse exit: CSS-only closing state mirroring the Categories
@@ -214,10 +214,10 @@ export function LinearTreeGraph({
   );
 
   // The canvas hugs short forests (480 floor) and grows with tall ones up
-  // to 560. Default is MINIMIZED (owner call): a fixed 300px window — the
-  // default view fills the screen zone, Expand reveals the full forest.
-  // Always starts minimized on every visit (no persistence: predictable,
-  // one tap to expand). Content stays mounted in both states.
+  // to 560. Default is MINIMIZED (owner call, 300px): compact by default,
+  // Expand reveals the full forest. Always starts minimized on every visit
+  // (no persistence: predictable, one tap to expand). Content stays mounted
+  // in both states.
   const MINIMIZED_H = 300;
   const [canvasCollapsed, setCanvasCollapsed] = useState(true);
   const canvasHeight = canvasCollapsed

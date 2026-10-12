@@ -9,16 +9,8 @@ import type { SupportedCurrency } from "@/utils/money";
 import { Money } from "@/components/common/Money";
 import { budgetProgress, fillPercent } from "@/utils/budgetProgress";
 import type { CategoryTreeItem } from "@/types/models";
+import { displayCents } from "@/components/categories/displayCents";
 import { NODE_W } from "./layout";
-
-/**
- * Display rounding for tree cards (owner call): whole major units only
- * (₹1,375 — never ₹1,375.20). Presentation-only; exact cents stay in the
- * math and in `sr-only`, so honesty and screen readers are untouched.
- */
-export function displayCents(cents: number): number {
-  return Math.round(cents / 100) * 100;
-}
 
 /** Badge-ring geometry (P2-06): 3px arc painted INSIDE the 34px avatar. */
 const RING_R = 14.5;
