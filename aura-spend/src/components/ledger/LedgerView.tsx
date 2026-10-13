@@ -1,8 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import dynamic from "next/dynamic";
-import { Download, Pencil, ReceiptText, Trash2, X } from "lucide-react";
+import { ChevronDown, Download, Pencil, ReceiptText, Trash2, X } from "lucide-react";
 import {
   useLiveAllTransactions,
   useLiveCategories,
@@ -23,6 +22,7 @@ import { type SupportedCurrency } from "@/utils/money";
 import { Money } from "@/components/common/Money";
 import { EmptyState } from "@/components/common/EmptyState";
 import { cn } from "@/lib/cn";
+import { categoryIcon } from "@/lib/categoryIcons";
 import { SwipeRow } from "./SwipeRow";
 import { currentIsoDate } from "@/hooks/useCalendarMatrix";
 import {
@@ -30,10 +30,7 @@ import {
   groupTransactionsByDay,
 } from "@/utils/ledgerGroups";
 
-const TransactionEditSheet = dynamic(
-  () => import("@/components/drawers/TransactionEditSheet").then((m) => m.TransactionEditSheet),
-  { ssr: false }
-);
+
 
 /**
  * LedgerView — searchable / filterable transaction ledger
@@ -92,6 +89,10 @@ export function LedgerView() {
   // P2-02: one swipe-open row per list. Closed on filter change, scroll
   // and Escape; the tap → editor path stays the keyboard/AT route.
   const [openRowId, setOpenRowId] = useState<string | null>(null);
+  // P2-07 S2 (owner revision): boxed filter layout as before; the two
+  // dropdowns are custom (button + menu, color dots on categories).
+  // One open menu at a time; Escape / outside press shuts it.
+  const [openMenu, setOpenMenu] = useState<"type" | "cat" | null>(null);
 
   const handleEditTx = (id: string) => {
     setOpenRowId(null);
@@ -143,6 +144,56 @@ export function LedgerView() {
       window.removeEventListener("scroll", close, true);
     };
   }, [openRowId]);
+
+  // An open filter menu shuts on Escape, outside press, or PAGE scroll
+  // (its anchor box scrolls away under the sticky strip otherwise).
+  // Scrolls INSIDE the menu itself (category list) must NOT shut it: scroll
+  // events don't bubble but capture does, so the menu's own scrolling would
+  // otherwise unmount it mid-gesture on mobile (2026-10-13 report).
+  useEffect(() => {
+    if (openMenu === null) return;
+    const close = () => setOpenMenu(null);
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape") close();
+    };
+    const onPointer = (event: PointerEvent) => {
+      const box = (event.target as HTMLElement).closest(
+        '[data-testid="ledger-filter-box"]'
+      );
+      if (!box) close();
+    };
+    const onScroll = (event: Event) => {
+      const target = event.target as HTMLElement | null;
+      if (target?.closest?.('[role="listbox"]')) return;
+      close();
+    };
+    document.addEventListener("keydown", onKey);
+    document.addEventListener("pointerdown", onPointer);
+    window.addEventListener("scroll", onScroll, true);
+    return () => {
+      document.removeEventListener("keydown", onKey);
+      document.removeEventListener("pointerdown", onPointer);
+      window.removeEventListener("scroll", onScroll, true);
+    };
+  }, [openMenu]);
+
+  // Slim sticky strip (owner 2026-10-13): chips + summary stick; day
+  // headers dock below at the measured strip height. Guarded — jsdom has
+  // neither layout nor ResizeObserver, so tests keep today's top-0.
+  // Callback-ref state (not a [] effect on stickRef.current): the strip
+  // mounts only AFTER the Dexie loading gate resolves, so an effect pinned
+  // to first commit would see ref null and never subscribe — headers would
+  // then hide behind the opaque strip forever (2026-10-13 review).
+  const [stickEl, setStickEl] = useState<HTMLDivElement | null>(null);
+  const [stickTop, setStickTop] = useState<number | null>(null);
+  useEffect(() => {
+    if (stickEl === null || typeof ResizeObserver === "undefined") return;
+    const measure = () => setStickTop(stickEl.offsetHeight);
+    measure();
+    const ro = new ResizeObserver(measure);
+    ro.observe(stickEl);
+    return () => ro.disconnect();
+  }, [stickEl]);
 
   useEffect(() => {
     const sentinel = sentinelRef.current;
@@ -273,34 +324,169 @@ export function LedgerView() {
           </button>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2 rounded-card border border-hairline/70 bg-card/40 p-2">
-          <select
+        {/* P2-07 S2 (owner revision 2026-10-13): boxed filter layout exactly
+            as before (screenshot parity); the two dropdowns are custom
+            button+menu (native selects gone) with color dots on categories.
+            Subtree + deep-link parity preserved. Dates inline as before. */}
+        <div
+          data-testid="ledger-filter-box"
+          className="flex flex-wrap items-center gap-2 rounded-card border border-hairline/70 bg-card/40 p-2"
+        >
+          <div
+            role="group"
             aria-label="Filter by type"
-            value={type}
-            onChange={(e) => setType(e.target.value as LedgerFilters["type"])}
             data-testid="ledger-type-filter"
-            className="min-h-9 rounded-full border border-hairline bg-card px-3 text-[13px] text-text-primary focus:border-accent focus:outline-none"
+            className="relative"
           >
-            <option value="all">All types</option>
-            <option value="expense">Expense</option>
-            <option value="income">Income</option>
-            <option value="transfer">Transfer</option>
-          </select>
+            <button
+              type="button"
+              data-testid="ledger-type-trigger"
+              aria-haspopup="listbox"
+              aria-expanded={openMenu === "type"}
+              onClick={() =>
+                setOpenMenu((m) => (m === "type" ? null : "type"))
+              }
+              className="flex min-h-9 items-center gap-2 rounded-full border border-hairline bg-card px-3 text-[13px] text-text-primary focus:border-accent focus:outline-none"
+            >
+              <span className="truncate">
+                {type === "all"
+                  ? "All types"
+                  : type === "expense"
+                    ? "Expense"
+                    : type === "income"
+                      ? "Income"
+                      : "Transfer"}
+              </span>
+              <ChevronDown size={14} strokeWidth={1.75} aria-hidden="true" />
+            </button>
+            {openMenu === "type" ? (
+              <ul
+                role="listbox"
+                aria-label="Transaction type options"
+                className="absolute left-0 top-full z-30 mt-1 min-w-full overflow-hidden rounded-card border border-hairline bg-card shadow-lg"
+              >
+                {(
+                  [
+                    { value: "all", label: "All types" },
+                    { value: "expense", label: "Expense" },
+                    { value: "income", label: "Income" },
+                    { value: "transfer", label: "Transfer" },
+                  ] as const
+                ).map((opt) => (
+                  <li key={opt.value} role="option" aria-selected={type === opt.value}>
+                    <button
+                      type="button"
+                      data-testid={`ledger-type-${opt.value}`}
+                      onClick={() => {
+                        setType(opt.value);
+                        setOpenMenu(null);
+                      }}
+                      className={cn(
+                        "flex min-h-11 w-full items-center px-3 text-left text-[13px] transition-colors hover:bg-hairline/40",
+                        type === opt.value
+                          ? "font-semibold text-accent"
+                          : "text-text-primary"
+                      )}
+                    >
+                      {opt.label}
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            ) : null}
+          </div>
 
-          <select
+          <div
+            role="group"
             aria-label="Filter by category"
-            value={subtreeFilterId ?? ""}
-            onChange={(e) => setSubtreeFilter(e.target.value || null)}
             data-testid="ledger-category-filter"
-            className="min-h-9 max-w-[180px] truncate rounded-full border border-hairline bg-card px-3 text-[13px] text-text-primary focus:border-accent focus:outline-none"
+            className="relative"
           >
-            <option value="">All categories</option>
-            {(categories ?? []).map((cat) => (
-              <option key={cat.id} value={cat.id}>
-                {cat.name}
-              </option>
-            ))}
-          </select>
+            <button
+              type="button"
+              data-testid="ledger-category-trigger"
+              aria-haspopup="listbox"
+              aria-expanded={openMenu === "cat"}
+              onClick={() => setOpenMenu((m) => (m === "cat" ? null : "cat"))}
+              className="flex min-h-9 max-w-[180px] items-center gap-2 rounded-full border border-hairline bg-card px-3 text-[13px] text-text-primary focus:border-accent focus:outline-none"
+            >
+              {subtreeFilterId !== null ? (
+                <span
+                  aria-hidden="true"
+                  className="h-2 w-2 shrink-0 rounded-full"
+                  style={{
+                    backgroundColor:
+                      (categories ?? []).find((c) => c.id === subtreeFilterId)
+                        ?.colorHex ?? "#8E8E93",
+                  }}
+                />
+              ) : null}
+              <span className="truncate">
+                {subtreeFilterId !== null
+                  ? ((categories ?? []).find((c) => c.id === subtreeFilterId)
+                      ?.name ?? "Category")
+                  : "All categories"}
+              </span>
+              <ChevronDown size={14} strokeWidth={1.75} aria-hidden="true" />
+            </button>
+            {openMenu === "cat" ? (
+              <ul
+                role="listbox"
+                aria-label="Category options"
+                className="absolute left-0 top-full z-30 mt-1 max-h-64 min-w-full overflow-y-auto overscroll-contain rounded-card border border-hairline bg-card shadow-lg"
+              >
+                <li role="option" aria-selected={subtreeFilterId === null}>
+                  <button
+                    type="button"
+                    data-testid="ledger-cat-all"
+                    onClick={() => {
+                      setSubtreeFilter(null);
+                      setOpenMenu(null);
+                    }}
+                    className={cn(
+                      "flex min-h-11 w-full items-center px-3 text-left text-[13px] transition-colors hover:bg-hairline/40",
+                      subtreeFilterId === null
+                        ? "font-semibold text-accent"
+                        : "text-text-primary"
+                    )}
+                  >
+                    All categories
+                  </button>
+                </li>
+                {(categories ?? []).map((cat) => (
+                  <li
+                    key={cat.id}
+                    role="option"
+                    aria-selected={subtreeFilterId === cat.id}
+                  >
+                    <button
+                      type="button"
+                      data-testid={`ledger-cat-${cat.id}`}
+                      onClick={() => {
+                        setSubtreeFilter(
+                          subtreeFilterId === cat.id ? null : cat.id
+                        );
+                        setOpenMenu(null);
+                      }}
+                      className={cn(
+                        "flex min-h-11 w-full items-center gap-2 px-3 text-left text-[13px] transition-colors hover:bg-hairline/40",
+                        subtreeFilterId === cat.id
+                          ? "font-semibold text-accent"
+                          : "text-text-primary"
+                      )}
+                    >
+                      <span
+                        aria-hidden="true"
+                        className="h-2 w-2 shrink-0 rounded-full"
+                        style={{ backgroundColor: cat.colorHex }}
+                      />
+                      <span className="truncate">{cat.name}</span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            ) : null}
+          </div>
 
           <div className="flex items-center gap-1">
             <input
@@ -324,13 +510,21 @@ export function LedgerView() {
         </div>
       </div>
 
-      {/* Active-filter chip bar */}
+      {/* Slim sticky strip (owner 2026-10-13): active-filter chips + the
+          N-records summary stick (solid bg, z-20 over the day headers);
+          the full search/preset/box block scrolls away. Day headers dock
+          below at the measured strip height (see stickTop). */}
+      <div
+        ref={setStickEl}
+        data-testid="ledger-sticky-strip"
+        className="sticky top-0 z-20 bg-canvas pb-2 pt-1"
+      >
       {hasActiveFilters ? (
         <div
           role="group"
           aria-label="Active filters"
           data-testid="ledger-active-filters"
-          className="flex flex-wrap items-center gap-2"
+          className="mb-2 flex flex-wrap items-center gap-2"
         >
           {debouncedQuery.trim() !== "" ? (
             <span
@@ -437,6 +631,7 @@ export function LedgerView() {
           Export
         </button>
       </div>
+      </div>
 
       {/* Grouped, sticky-header, windowed list (T10) */}
       {filtered.length === 0 ? (
@@ -477,6 +672,7 @@ export function LedgerView() {
             <section key={group.isoDate} data-testid="ledger-day-group">
               <div
                 data-testid="ledger-day-header"
+                style={stickTop !== null ? { top: stickTop } : undefined}
                 className="sticky top-0 z-10 flex items-center justify-between border-b border-hairline bg-card px-2 py-1"
               >
                 <span className="text-label uppercase text-text-secondary">
@@ -489,7 +685,31 @@ export function LedgerView() {
               <ul>
                 {group.transactions.map((tx) => {
                   const cat = categoryById.get(tx.categoryId);
+                  // P2-07 S1: parent lookup is O(1) via the existing map —
+                  // no per-row tree walk, gated utils untouched.
+                  const parent =
+                    cat?.parentId != null
+                      ? categoryById.get(cat.parentId)
+                      : undefined;
                   const isIncome = tx.type === "income";
+                  const leafName = cat?.name ?? "Uncategorized";
+                  const parentName = parent?.name;
+                  const title =
+                    tx.note != null && tx.note.trim() !== ""
+                      ? tx.note
+                      : leafName;
+                  const subParts: string[] = [];
+                  if (tx.note != null && tx.note.trim() !== "") {
+                    subParts.push(leafName);
+                    if (parentName && parentName !== leafName)
+                      subParts.push(parentName);
+                  } else if (parentName) {
+                    subParts.push(parentName);
+                  }
+                  if (tx.time) subParts.push(tx.time);
+                  if (tx.tags?.length) subParts.push(tx.tags.join(", "));
+                  const Icon = categoryIcon(cat?.icon);
+                  const badgeColor = cat?.colorHex ?? "#8E8E93";
                   return (
                     <li
                       key={tx.id}
@@ -544,15 +764,31 @@ export function LedgerView() {
                             type="button"
                             onClick={() => openTransactionEditor(tx.id)}
                             data-testid="ledger-row-button"
-                            className="flex min-h-11 w-full flex-1 items-center justify-between text-left"
+                            className="flex min-h-11 w-full flex-1 items-center gap-3 text-left"
                           >
+                            <span
+                              aria-hidden="true"
+                              data-testid="ledger-row-badge"
+                              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full"
+                              style={{
+                                backgroundColor: `${badgeColor}26`,
+                                color: badgeColor,
+                              }}
+                            >
+                              <Icon size={17} strokeWidth={1.5} />
+                            </span>
                             <span className="min-w-0 flex-1">
                               <span className="block truncate text-body text-text-primary">
-                                {tx.note ?? cat?.name ?? "Uncategorized"}
+                                {title}
                               </span>
-                              <span className="block text-body text-text-secondary">
-                                {cat?.name ?? "Uncategorized"} · {tx.date}
-                                {tx.tags?.length ? ` · ${tx.tags.join(", ")}` : ""}
+                              {subParts.length > 0 ? (
+                                <span className="block truncate text-[12px] text-text-secondary">
+                                  {subParts.join(" · ")}
+                                </span>
+                              ) : null}
+                              <span className="sr-only">
+                                {tx.date}
+                                {tx.time ? ` ${tx.time}` : ""}
                               </span>
                             </span>
                             <span
@@ -579,7 +815,6 @@ export function LedgerView() {
           ) : null}
         </div>
       )}
-      <TransactionEditSheet />
     </div>
   );
 }

@@ -93,10 +93,11 @@ test.describe("ledger swipe rows", () => {
     await expect(page.getByTestId("swipe-action-edit")).toBeVisible();
 
     await page.getByTestId("swipe-action-edit").click();
-    // Editor-specific handle: SheetShell reuses `sheet-content` for every
-    // drawer, and the editor mounts twice on /ledger (shell AppDrawers host
-    // + LedgerView's local instance) — so assert the first editor save
-    // button instead of a strict-single match.
+    // Single-mount regression (2026-10-13 double-keypad fix): the shell
+    // AppDrawers host owns the editor — exactly one edit sheet on /ledger.
+    await expect(page.getByTestId("edit-save")).toHaveCount(1, {
+      timeout: 10000,
+    });
     await expect(page.getByTestId("edit-save").first()).toBeVisible({
       timeout: 10000,
     });
