@@ -20,6 +20,7 @@ export type ActiveDrawer =
   | { name: "day-detail"; date: string }
   | { name: "bill-detail"; billId: string }
   | { name: "edit-transaction"; transactionId: string }
+  | { name: "overspend"; month: string }
   | null;
 
 /** Reports sub-tabs (S05-T01 · PRD §5 journey J3). Ephemeral — not persisted. */
@@ -62,6 +63,7 @@ interface AppStoreState {
   openDayDetail: (date: string) => void;
   openBillDetail: (billId: string) => void;
   openTransactionEditor: (transactionId: string) => void;
+  openOverspend: (month: string) => void;
   closeDrawer: () => void;
   setSubtreeFilter: (categoryId: string | null) => void;
   setReportsTab: (tab: ReportsTab) => void;
@@ -133,6 +135,8 @@ export const useAppStore = create<AppStoreState>()((set, get) => ({
 
   openTransactionEditor: (transactionId) =>
     set({ activeDrawer: { name: "edit-transaction", transactionId } }),
+
+  openOverspend: (month) => set({ activeDrawer: { name: "overspend", month } }),
 
   closeDrawer: () => set({ activeDrawer: null }),
   setSubtreeFilter: (subtreeFilterId) => set({ subtreeFilterId }),

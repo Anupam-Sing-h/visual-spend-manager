@@ -9,6 +9,7 @@ import {
 } from "@/services/storage/live";
 import { Money } from "@/components/common/Money";
 import { useRollingNumber } from "@/hooks/useRollingNumber";
+import { useAppStore } from "@/stores/useAppStore";
 import {
   daysElapsedFor,
   daysInYearMonth,
@@ -73,6 +74,9 @@ export function KpiCard({ yearMonth, todayIso }: KpiCardProps) {
   const settings = useLiveSettings();
 
   const currency = settings?.currencyCode ?? "USD";
+  // P2-09: the over-budget chip opens the quick-adjust sheet. Store only
+  // (month key travels with the open action; entities stay in the repo).
+  const openOverspend = useAppStore((s) => s.openOverspend);
 
   const spentCents = useMemo(() => {
     if (!dailySpend) return null;
@@ -158,19 +162,30 @@ export function KpiCard({ yearMonth, todayIso }: KpiCardProps) {
             </span>
           )}
           {usedPercent !== null && leftCents !== null && (
-            <span
-              data-testid="kpi-chip"
-              className={cn(
-                "rounded-full px-2 py-0.5 text-[11px] font-semibold tabular currency-sensitive",
-                isOver ? "bg-[var(--tint-coral-bg)] text-coral" : "bg-hairline text-text-secondary"
-              )}
-            >
-              {overMoney !== null ? (
-                <>{overMoney} over</>
-              ) : (
+            isOver ? (
+              <button
+                type="button"
+                data-testid="kpi-chip"
+                onClick={() => openOverspend(yearMonth)}
+                className={cn(
+                  "rounded-full px-3 py-0.5 -my-3 min-h-11 text-[11px] font-semibold tabular currency-sensitive",
+                  "bg-[var(--tint-coral-bg)] text-coral transition-transform active:scale-95",
+                  "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+                )}
+              >
+                {overMoney} over
+              </button>
+            ) : (
+              <span
+                data-testid="kpi-chip"
+                className={cn(
+                  "rounded-full px-2 py-0.5 text-[11px] font-semibold tabular currency-sensitive",
+                  "bg-hairline text-text-secondary"
+                )}
+              >
                 <><Money cents={rolledLeft} currency={currency} precision="auto" srCents={leftCents!} /> left</>
-              )}
-            </span>
+              </span>
+            )
           )}
         </div>
         <button
