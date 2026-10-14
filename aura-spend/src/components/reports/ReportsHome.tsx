@@ -173,33 +173,34 @@ export function ReportsHome() {
         touchStartRef.current = null;
       }}
     >
-      {/* Canonical PageHeader (RC6-01) — Reports was already the reference
-          stacking (Title → stepper + Export → tabs); now it is literally
-          the shared component, so the three screens cannot drift apart. */}
+      {/* P2-11 dense PageHeader (D8 revised) — the month pill (h1) +
+          Export share row 1, tabs stay row 2. Same dense skeleton as
+          Calendar + Categories, so the three screens cannot drift apart. */}
       <PageHeader
         testId="reports-header"
-        title="Reports"
+        density="dense"
         stepper={
           <div className="flex items-center rounded-full border border-hairline bg-card p-1 shadow-sm">
             <button
               type="button"
               onClick={() => stepMonth(-1)}
               aria-label="Previous month"
-              className="flex min-h-9 min-w-11 items-center justify-center rounded-full text-text-secondary transition-colors hover:bg-hairline/40 hover:text-text-primary"
+              className="flex min-h-11 min-w-11 items-center justify-center rounded-full text-text-secondary transition-colors hover:bg-hairline/40 hover:text-text-primary"
             >
               <ChevronLeft size={15} strokeWidth={1.5} aria-hidden="true" />
             </button>
-            <span
+            <h1
               data-testid="reports-month-label"
-              className="min-w-24 flex-1 text-center text-body text-text-primary tabular"
+              suppressHydrationWarning
+              className="min-w-24 flex-1 select-none text-center text-body text-text-primary tabular"
             >
               {activeMonth === null ? "…" : formatMonthLabel(activeMonth)}
-            </span>
+            </h1>
             <button
               type="button"
               onClick={() => stepMonth(1)}
               aria-label="Next month"
-              className="flex min-h-9 min-w-11 items-center justify-center rounded-full text-text-secondary transition-colors hover:bg-hairline/40 hover:text-text-primary"
+              className="flex min-h-11 min-w-11 items-center justify-center rounded-full text-text-secondary transition-colors hover:bg-hairline/40 hover:text-text-primary"
             >
               <ChevronRight size={15} strokeWidth={1.5} aria-hidden="true" />
             </button>

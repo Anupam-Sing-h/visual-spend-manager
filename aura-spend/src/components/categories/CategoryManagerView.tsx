@@ -252,14 +252,13 @@ export function CategoryManagerView() {
       }}
       className="flex flex-col gap-stack-gap pb-content-clearance"
     >
-      {/* Canonical PageHeader (RC6-01): Title + count chip → full-width
-          stepper → view tabs. Same skeleton as Calendar + Reports; the
-          rows are intentionally swapped vs. the legacy layout. */}
+      {/* P2-11 dense PageHeader (D8 revised): month pill (h1) + search
+          share one row → view tabs. Same dense skeleton as Calendar +
+          Reports. The counts live in the sticky summary below (row 1 has
+          no room for the chip at 390px). */}
       <PageHeader
         testId="categories-header"
-        title="Categories"
-        eyebrow={countsLabel}
-        eyebrowTestId="counts-badge"
+        density="dense"
         trailing={
           <button
             type="button"
@@ -298,22 +297,23 @@ export function CategoryManagerView() {
               onClick={() => stepMonth(-1)}
               aria-label="Previous month"
               data-testid="categories-month-prev"
-              className="flex min-h-9 min-w-11 items-center justify-center rounded-full text-text-secondary transition-colors hover:bg-hairline/40 hover:text-text-primary"
+              className="flex min-h-11 min-w-11 items-center justify-center rounded-full text-text-secondary transition-colors hover:bg-hairline/40 hover:text-text-primary"
             >
               <ChevronLeft size={15} strokeWidth={1.5} aria-hidden="true" />
             </button>
-            <span
+            <h1
               data-testid="categories-month-label"
-              className="min-w-24 flex-1 text-center text-body tabular text-text-primary"
+              suppressHydrationWarning
+              className="min-w-24 flex-1 select-none text-center text-body tabular text-text-primary"
             >
               {formatMonthLabel(monthKey)}
-            </span>
+            </h1>
             <button
               type="button"
               onClick={() => stepMonth(1)}
               aria-label="Next month"
               data-testid="categories-month-next"
-              className="flex min-h-9 min-w-11 items-center justify-center rounded-full text-text-secondary transition-colors hover:bg-hairline/40 hover:text-text-primary"
+              className="flex min-h-11 min-w-11 items-center justify-center rounded-full text-text-secondary transition-colors hover:bg-hairline/40 hover:text-text-primary"
             >
               <ChevronRight size={15} strokeWidth={1.5} aria-hidden="true" />
             </button>
@@ -412,6 +412,7 @@ export function CategoryManagerView() {
             roots={activeRoots}
             monthSpendCents={monthSpendCents}
             currency={currency}
+            countsLabel={countsLabel}
             searching={searching}
             query={searchQuery.trim()}
             expandedIds={expandedIds}
@@ -540,6 +541,7 @@ interface ListSegmentProps {
   roots: CategoryTreeItem[];
   monthSpendCents: number;
   currency: SupportedCurrency;
+  countsLabel: string;
   searching: boolean;
   query: string;
   expandedIds: ReadonlySet<string>;
@@ -564,6 +566,7 @@ function ListSegment({
   roots,
   monthSpendCents,
   currency,
+  countsLabel,
   searching,
   query,
   expandedIds,
@@ -706,28 +709,38 @@ function ListSegment({
         className="sticky top-0 z-10 -mx-1 bg-canvas px-1 py-1"
       >
         <div className="flex items-center justify-between gap-2">
-          {/* Month lives in the stepper above — the summary stays one line. */}
-          <p className="truncate text-[11px] uppercase tabular tracking-wider text-text-secondary">
-            <Money
-              cents={displayCents(monthSpendCents)}
-              currency={currency}
-              precision="auto"
-              srCents={monthSpendCents}
-            />{" "}
-            spent
-            {overTotalCents > 0 && (
-              <>
-                {" "}·{" "}
-                <Money
-                  cents={displayCents(overTotalCents)}
-                  currency={currency}
-                  precision="auto"
-                  srCents={overTotalCents}
-                />{" "}
-                over
-              </>
-            )}
-          </p>
+          {/* Month lives in the dense header above — the summary stacks the
+              money line over the taxonomy counts (moved from the header
+              chip: chip + search overflow row 1 at 390px). */}
+          <div className="min-w-0">
+            <p className="truncate text-[11px] uppercase tabular tracking-wider text-text-secondary">
+              <Money
+                cents={displayCents(monthSpendCents)}
+                currency={currency}
+                precision="auto"
+                srCents={monthSpendCents}
+              />{" "}
+              spent
+              {overTotalCents > 0 && (
+                <>
+                  {" "}·{" "}
+                  <Money
+                    cents={displayCents(overTotalCents)}
+                    currency={currency}
+                    precision="auto"
+                    srCents={overTotalCents}
+                  />{" "}
+                  over
+                </>
+              )}
+            </p>
+            <p
+              data-testid="counts-badge"
+              className="truncate text-[11px] uppercase tabular tracking-wider text-text-secondary"
+            >
+              {countsLabel}
+            </p>
+          </div>
           <button
             type="button"
             data-testid="list-sort"

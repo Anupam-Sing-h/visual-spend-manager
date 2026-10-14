@@ -114,7 +114,7 @@ describe("CategoryManagerView (S04-T02)", () => {
     ).toBeInTheDocument();
   });
 
-  it("header follows the canonical order: title + count chip, stepper, tabs", async () => {
+  it("header follows the dense order: month h1, search, tabs — counts live in the summary", async () => {
     await seedStandardTaxonomy();
     const { container } = renderManager();
 
@@ -130,17 +130,26 @@ describe("CategoryManagerView (S04-T02)", () => {
         header!.querySelectorAll("h1, [data-testid]"),
         header!.querySelector(selector)
       );
+    // P2-11: the month label is the page h1 — same node as the stepper
+    // label testid.
     const title = at("h1");
-    const eyebrow = at('[data-testid="counts-badge"]');
     const stepper = at('[data-testid="categories-month-label"]');
+    const search = at('[data-testid="categories-search-toggle"]');
     const tabs = at('[data-testid="segment-list"]');
     expect(title).toBeGreaterThan(-1);
-    expect(eyebrow).toBeGreaterThan(-1);
-    expect(stepper).toBeGreaterThan(-1);
+    expect(title).toBe(stepper);
+    expect(search).toBeGreaterThan(-1);
     expect(tabs).toBeGreaterThan(-1);
-    expect(title).toBeLessThan(eyebrow);
-    expect(eyebrow).toBeLessThan(stepper);
-    expect(stepper).toBeLessThan(tabs);
+    expect(title).toBeLessThan(search);
+    expect(search).toBeLessThan(tabs);
+    // Row 1 has no room for the counts chip at 390px — it lives in the
+    // sticky summary below the header, not inside it.
+    expect(header!.querySelector('[data-testid="counts-badge"]')).toBeNull();
+    const summary = container.querySelector('[data-testid="list-summary"]');
+    expect(summary).not.toBeNull();
+    expect(
+      summary!.querySelector('[data-testid="counts-badge"]')
+    ).toHaveTextContent("2 parents · 3 subs");
   });
 
   it("shows month spend from transactions with tabular currency", async () => {
@@ -433,12 +442,12 @@ describe("CategoryManagerView (S04-T02)", () => {
     );
 
     // Stepper shares the tabs' depth chrome (RC6-07c): inset + shadow,
-    // compact chevrons (min-h-9).
+    // true 44pt chevrons (min-h-11, P2-11).
     const stepperPill = screen.getByTestId("categories-month-label").parentElement!;
     expect(stepperPill.className).toMatch(/p-1/);
     expect(stepperPill.className).toMatch(/shadow-sm/);
     for (const id of ["categories-month-prev", "categories-month-next"]) {
-      expect(screen.getByTestId(id).className).toMatch(/min-h-9/);
+      expect(screen.getByTestId(id).className).toMatch(/min-h-11/);
     }
 
     // Step forward: shared store moves, rollups re-scope to September.

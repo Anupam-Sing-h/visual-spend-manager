@@ -152,12 +152,13 @@ export default function CalendarHome() {
       data-slide-phase={slidePhase ?? undefined}
       data-slide-dir={slidePhase === null ? undefined : slideDir < 0 ? "prev" : "next"}
     >
-      {/* Canonical PageHeader (RC6-01): Title → full-width stepper →
-          view tabs. Same skeleton as Categories + Reports; the grid below
-          is untouched. */}
+      {/* P2-11 dense PageHeader (D8 revised): the MonthHeader pill docks
+          into row 1 with the month as the page h1 — one row saved above
+          the grid. Same dense skeleton as Categories + Reports; the grid
+          below is untouched. */}
       <PageHeader
         testId="calendar-header"
-        title="Calendar"
+        density="dense"
         stepper={<MonthHeader />}
         tabs={<CalendarModeToggle />}
       />

@@ -60,7 +60,11 @@ describe("ReportsHome (S05-T01)", () => {
 
   it("renders header, segmented control and the active section", async () => {
     await renderShell();
-    expect(screen.getByRole("heading", { name: "Reports" })).toBeVisible();
+    // P2-11: the month label is the page heading (August 2026 per the
+    // hydrated view prefs) — no separate "Reports" title row.
+    expect(
+      screen.getByRole("heading", { name: "August 2026" })
+    ).toBeVisible();
     expect(screen.getByRole("tablist", { name: "Report sections" })).toBeVisible();
     expect(screen.getByRole("tab", { name: "Overview" })).toHaveAttribute(
       "aria-selected",
@@ -69,7 +73,7 @@ describe("ReportsHome (S05-T01)", () => {
     expect(screen.getByTestId("overview-section")).toBeVisible();
   });
 
-  it("header follows the canonical order: title, stepper + Export, tabs", async () => {
+  it("header follows the dense order: month h1, then Export, then tabs", async () => {
     const { container } = await renderShell();
     const header = container.querySelector('[data-testid="reports-header"]');
     expect(header).not.toBeNull();
@@ -78,17 +82,18 @@ describe("ReportsHome (S05-T01)", () => {
         header!.querySelectorAll('h1, [data-testid], [role="tablist"]'),
         header!.querySelector(selector)
       );
+    // P2-11: the month label is the page h1 — same node as the stepper
+    // label testid.
     const title = at("h1");
     const stepper = at('[data-testid="reports-month-label"]');
     const exportBtn = at('[data-testid="reports-export-button"]');
     const tabs = at('[role="tablist"]');
     expect(title).toBeGreaterThan(-1);
-    expect(stepper).toBeGreaterThan(-1);
+    expect(title).toBe(stepper);
     expect(exportBtn).toBeGreaterThan(-1);
     expect(tabs).toBeGreaterThan(-1);
-    expect(title).toBeLessThan(stepper);
+    expect(stepper).toBeLessThan(exportBtn);
     expect(exportBtn).toBeLessThan(tabs);
-    expect(stepper).toBeLessThan(tabs);
   });
 
   it("stepper shares the tabs' depth chrome (RC6-07c)", async () => {
@@ -103,7 +108,7 @@ describe("ReportsHome (S05-T01)", () => {
     const user = userEvent.setup();
     await renderShell();
 
-    const header = screen.getByRole("heading", { name: "Reports" });
+    const header = screen.getByTestId("reports-header");
     const overviewPanel = screen.getByTestId("overview-section").parentElement!;
     const overviewSectionNode = screen.getByTestId("overview-section");
 
@@ -111,7 +116,12 @@ describe("ReportsHome (S05-T01)", () => {
     await screen.findByTestId("categories-section", {}, { timeout: 8000 });
 
     // Shell identity survives the switch (I14 — no remount, no flicker).
-    expect(screen.getByRole("heading", { name: "Reports" })).toBe(header);
+    // P2-11: the screen name lives in the header container, the month h1
+    // stays put.
+    expect(screen.getByTestId("reports-header")).toBe(header);
+    expect(
+      screen.getByRole("heading", { name: "August 2026" })
+    ).toBeVisible();
 
     await user.click(screen.getByRole("tab", { name: "Overview" }));
     await waitFor(() =>
