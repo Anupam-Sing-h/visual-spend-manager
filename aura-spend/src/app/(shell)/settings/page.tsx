@@ -7,6 +7,7 @@ import {
   Eye,
   Shield,
   Vibrate,
+  Volume2,
   CircleDollarSign,
   Download,
   Database,
@@ -51,6 +52,8 @@ export default function SettingsPage() {
   const isReduceTransparency =
     liveSettings?.reduceTransparency ?? reduceTransparency;
   const isHapticsEnabled = liveSettings?.hapticFeedbackEnabled ?? true;
+  // Tier-3 audio tick (P2-10): default OFF, legacy rows resolve to false.
+  const isAudioTickEnabled = liveSettings?.audioTickEnabled ?? false;
   const currentCurrency = (liveSettings?.currencyCode ?? "USD") as SupportedCurrency;
 
   const [isCurrencySheetOpen, setIsCurrencySheetOpen] = useState(false);
@@ -79,6 +82,15 @@ export default function SettingsPage() {
     try {
       const repo = await getRepository();
       await repo.updateSettings({ hapticFeedbackEnabled: checked });
+    } catch {
+      // Degrades silently
+    }
+  };
+
+  const handleToggleAudioTick = async (checked: boolean) => {
+    try {
+      const repo = await getRepository();
+      await repo.updateSettings({ audioTickEnabled: checked });
     } catch {
       // Degrades silently
     }
@@ -343,6 +355,35 @@ export default function SettingsPage() {
                   className="sr-only peer"
                 />
                 <div className="w-11 h-6 bg-hairline peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-accent" />
+              </label>
+            </div>
+
+            {/* Tier-3 audio tick (P2-10): the only tactile channel iOS gets.
+                Nested under the master — OFF while the master is OFF. */}
+            <div className="flex items-center justify-between p-4">
+              <div className="flex items-center gap-3 pr-2">
+                <div className="w-8 h-8 rounded-lg bg-canvas text-text-primary border border-hairline flex items-center justify-center shrink-0">
+                  <Volume2 size={18} />
+                </div>
+                <div>
+                  <span className="block text-body font-medium text-text-primary">
+                    Sound Tick
+                  </span>
+                  <span className="block text-[12px] text-text-secondary">
+                    Short tick on taps · plays even in silent mode
+                  </span>
+                </div>
+              </div>
+              <label className="relative inline-flex items-center cursor-pointer shrink-0">
+                <input
+                  type="checkbox"
+                  data-testid="settings-audio-tick-toggle"
+                  checked={isAudioTickEnabled}
+                  disabled={!isHapticsEnabled}
+                  onChange={(e) => handleToggleAudioTick(e.target.checked)}
+                  className="sr-only peer"
+                />
+                <div className="w-11 h-6 bg-hairline peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-accent peer-disabled:opacity-40" />
               </label>
             </div>
           </div>

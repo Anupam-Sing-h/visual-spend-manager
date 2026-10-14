@@ -96,7 +96,7 @@ export function LedgerView() {
 
   const handleEditTx = (id: string) => {
     setOpenRowId(null);
-    openTransactionEditor(id);
+    openTransactionEditor(id, "ledger");
   };
 
   const handleDeleteTx = (tx: Transaction) => {
@@ -762,7 +762,7 @@ export function LedgerView() {
                         >
                           <button
                             type="button"
-                            onClick={() => openTransactionEditor(tx.id)}
+                            onClick={() => openTransactionEditor(tx.id, "ledger")}
                             data-testid="ledger-row-button"
                             className="flex min-h-11 w-full flex-1 items-center gap-3 text-left"
                           >

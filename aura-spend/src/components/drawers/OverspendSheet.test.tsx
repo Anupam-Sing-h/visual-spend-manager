@@ -1,6 +1,6 @@
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { KpiCard } from "@/components/calendar/KpiCard";
 import { OverspendSheet } from "./OverspendSheet";
@@ -68,19 +68,28 @@ function renderCardAndSheet() {
 describe("OverspendSheet (P2-09)", () => {
   it("over chip is a button that opens the sheet with the over driver", async () => {
     const user = userEvent.setup();
-    await seedMonthBudget(4000);
-    const foodId = await seedParent("Food", 0, 100, 4250);
-    renderCardAndSheet();
+    const vibrate = vi.fn().mockReturnValue(true);
+    const original = navigator.vibrate;
+    navigator.vibrate = vibrate;
+    try {
+      await seedMonthBudget(4000);
+      const foodId = await seedParent("Food", 0, 100, 4250);
+      renderCardAndSheet();
 
-    const chip = await screen.findByTestId("kpi-chip");
-    await waitFor(() => expect(chip).toHaveTextContent(/over/));
-    expect(chip.tagName).toBe("BUTTON");
+      const chip = await screen.findByTestId("kpi-chip");
+      await waitFor(() => expect(chip).toHaveTextContent(/over/));
+      expect(chip.tagName).toBe("BUTTON");
 
-    await user.click(chip);
-    await screen.findByTestId("overspend-sheet");
-    const row = await screen.findByTestId(`overspend-row-${foodId}`);
-    expect(row).toHaveTextContent("Food");
-    expect(row).toHaveTextContent(/over/);
+      await user.click(chip);
+      // P2-10 follow-up: the chip tap ticks.
+      expect(vibrate).toHaveBeenCalledWith(8);
+      await screen.findByTestId("overspend-sheet");
+      const row = await screen.findByTestId(`overspend-row-${foodId}`);
+      expect(row).toHaveTextContent("Food");
+      expect(row).toHaveTextContent(/over/);
+    } finally {
+      navigator.vibrate = original;
+    }
   });
 
   it("under-budget chip stays a non-interactive span", async () => {
@@ -116,26 +125,38 @@ describe("OverspendSheet (P2-09)", () => {
 
   it("raising the cap clears the row live", async () => {
     const user = userEvent.setup();
-    await seedMonthBudget(4000);
-    const foodId = await seedParent("Food", 0, 100, 4250);
-    renderCardAndSheet();
+    const vibrate = vi.fn().mockReturnValue(true);
+    const original = navigator.vibrate;
+    navigator.vibrate = vibrate;
+    try {
+      await seedMonthBudget(4000);
+      const foodId = await seedParent("Food", 0, 100, 4250);
+      renderCardAndSheet();
 
-    await user.click(await screen.findByTestId("kpi-chip"));
-    await screen.findByTestId(`overspend-row-${foodId}`);
-    await user.click(screen.getByTestId(`overspend-edit-${foodId}`));
-    const cap = screen.getByTestId(`overspend-cap-${foodId}`);
-    await user.clear(cap);
-    await user.type(cap, "100");
-    await user.click(screen.getByTestId(`overspend-save-${foodId}`));
+      await user.click(await screen.findByTestId("kpi-chip"));
+      await screen.findByTestId(`overspend-row-${foodId}`);
+      await user.click(screen.getByTestId(`overspend-edit-${foodId}`));
+      const cap = screen.getByTestId(`overspend-cap-${foodId}`);
+      await user.clear(cap);
+      await user.type(cap, "100");
+      await user.click(screen.getByTestId(`overspend-save-${foodId}`));
 
-    await waitFor(() =>
+      await waitFor(() =>
+        expect(
+          screen.queryByTestId(`overspend-row-${foodId}`)
+        ).not.toBeInTheDocument()
+      );
+      // P2-10 follow-up: the cap save commits. Asserted AFTER the row
+      // clears: handleSave awaits the Dexie write before firing, so an
+      // eager assert races the async save (and the late fire would then
+      // hit the finally-restored navigator).
+      expect(vibrate).toHaveBeenCalledWith(16);
       expect(
-        screen.queryByTestId(`overspend-row-${foodId}`)
-      ).not.toBeInTheDocument()
-    );
-    expect(
-      await screen.findByText("Back on track — nothing is over budget.")
-    ).toBeInTheDocument();
+        await screen.findByText("Back on track — nothing is over budget.")
+      ).toBeInTheDocument();
+    } finally {
+      navigator.vibrate = original;
+    }
   });
 
   it("invalid cap disables save", async () => {

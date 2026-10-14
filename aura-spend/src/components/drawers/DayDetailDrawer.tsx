@@ -256,7 +256,7 @@ export function DayDetailDrawer() {
                             <button
                               type="button"
                               data-testid="day-detail-row"
-                              onClick={() => openTransactionEditor(tx.id)}
+                              onClick={() => openTransactionEditor(tx.id, "day")}
                               className="flex min-w-0 flex-1 items-baseline justify-between gap-3 px-3 py-2 pl-12 text-left transition-colors hover:bg-hairline"
                             >
                               <span className="min-w-0 truncate text-body text-text-secondary">
@@ -301,8 +301,8 @@ export function DayDetailDrawer() {
                       <li key={tx.id} className="flex items-center">
                         <button
                           type="button"
-                          data-testid="day-detail-row-income"
-                          onClick={() => openTransactionEditor(tx.id)}
+                            data-testid="day-detail-row-income"
+                            onClick={() => openTransactionEditor(tx.id, "day")}
                           className="flex min-w-0 flex-1 items-center justify-between gap-3 px-3 py-2.5 text-left transition-colors hover:bg-hairline"
                         >
                           <span className="text-body text-text-secondary">

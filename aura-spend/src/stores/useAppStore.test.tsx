@@ -173,16 +173,28 @@ describe("useAppStore (S03-T01)", () => {
       ["openQuickLog", { name: "quick-log" }],
       ["openDayDetail", { name: "day-detail", date: TODAY }],
       ["openBillDetail", { name: "bill-detail", billId: "b1" }],
-      ["openTransactionEditor", { name: "edit-transaction", transactionId: "t1" }],
+      ["openTransactionEditor", { name: "edit-transaction", transactionId: "t1", origin: "ledger" }],
     ] as const)("%s carries its payload", async (action, expected) => {
       const { useAppStore } = await importStore();
       act(() => {
         if (action === "openQuickLog") useAppStore.getState().openQuickLog();
         else if (action === "openDayDetail") useAppStore.getState().openDayDetail(TODAY);
         else if (action === "openBillDetail") useAppStore.getState().openBillDetail("b1");
-        else useAppStore.getState().openTransactionEditor("t1");
+        else useAppStore.getState().openTransactionEditor("t1", "ledger");
       });
       expect(useAppStore.getState().activeDrawer).toEqual(expected);
+    });
+
+    it("day-surface editor opens carry the day origin (ledger-only save tick)", async () => {
+      const { useAppStore } = await importStore();
+      act(() => {
+        useAppStore.getState().openTransactionEditor("t1", "day");
+      });
+      expect(useAppStore.getState().activeDrawer).toEqual({
+        name: "edit-transaction",
+        transactionId: "t1",
+        origin: "day",
+      });
     });
 
     it("quick-log prefill survives round-trip and openDayDetail selects the date", async () => {

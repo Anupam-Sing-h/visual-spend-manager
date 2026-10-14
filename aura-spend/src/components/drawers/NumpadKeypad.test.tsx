@@ -100,14 +100,16 @@ describe("useHapticFeedback — degradation ladder", () => {
     }
   });
 
-  it("audio tier is absent by construction (default OFF proven structurally)", () => {
-    // No WebAudio code path exists in the hook module this sprint —
-    // Tier 3 lands with Sprint 06's settings surface (documented deviation).
+  it("audio tier is gated default-OFF (Tier 3 ships behind the opt-in)", () => {
+    // Tier 3 EXISTS in the hook module but fires ONLY behind the
+    // audioTickEnabled opt-in (default false) AND the haptics master —
+    // a bare, ungated oscillator must never reach CI (P2-10).
     const source = readFileSync(
       join(import.meta.dirname, "..", "..", "hooks", "useHapticFeedback.ts"),
       "utf8"
     );
-    expect(source).not.toMatch(/AudioContext|oscillator/i);
+    expect(source).toMatch(/AudioContext/);
+    expect(source).toMatch(/audioTickEnabled \?\? false/);
   });
 });
 

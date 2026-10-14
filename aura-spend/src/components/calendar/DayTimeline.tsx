@@ -188,7 +188,7 @@ export function DayTimeline() {
                 <li key={tx.id} className={(index > 0 ? "border-t border-hairline " : "") + "flex items-center"}>
                   <button
                     type="button"
-                    onClick={() => openTransactionEditor(tx.id)}
+                    onClick={() => openTransactionEditor(tx.id, "day")}
                     data-testid="timeline-row"
                     className="flex min-w-0 flex-1 items-center gap-3 px-card-padding py-3 text-left transition-colors hover:bg-hairline"
                   >

@@ -19,7 +19,7 @@ export type ActiveDrawer =
   | { name: "quick-log"; prefillDate?: string; prefillCategoryId?: string }
   | { name: "day-detail"; date: string }
   | { name: "bill-detail"; billId: string }
-  | { name: "edit-transaction"; transactionId: string }
+  | { name: "edit-transaction"; transactionId: string; origin: "ledger" | "day" }
   | { name: "overspend"; month: string }
   | null;
 
@@ -62,7 +62,7 @@ interface AppStoreState {
   openQuickLog: (prefillDate?: string, prefillCategoryId?: string) => void;
   openDayDetail: (date: string) => void;
   openBillDetail: (billId: string) => void;
-  openTransactionEditor: (transactionId: string) => void;
+  openTransactionEditor: (transactionId: string, origin: "ledger" | "day") => void;
   openOverspend: (month: string) => void;
   closeDrawer: () => void;
   setSubtreeFilter: (categoryId: string | null) => void;
@@ -133,8 +133,8 @@ export const useAppStore = create<AppStoreState>()((set, get) => ({
   openBillDetail: (billId) =>
     set({ activeDrawer: { name: "bill-detail", billId } }),
 
-  openTransactionEditor: (transactionId) =>
-    set({ activeDrawer: { name: "edit-transaction", transactionId } }),
+  openTransactionEditor: (transactionId, origin) =>
+    set({ activeDrawer: { name: "edit-transaction", transactionId, origin } }),
 
   openOverspend: (month) => set({ activeDrawer: { name: "overspend", month } }),
 

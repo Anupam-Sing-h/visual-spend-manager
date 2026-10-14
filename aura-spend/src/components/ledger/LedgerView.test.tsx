@@ -340,6 +340,7 @@ describe("LedgerView search & filters (S05-T09)", () => {
       expect(useAppStore.getState().activeDrawer).toEqual({
         name: "edit-transaction",
         transactionId: expect.any(String),
+        origin: "ledger",
       });
     });
 
@@ -364,6 +365,7 @@ describe("LedgerView search & filters (S05-T09)", () => {
       expect(useAppStore.getState().activeDrawer).toEqual({
         name: "edit-transaction",
         transactionId: expect.any(String),
+        origin: "ledger",
       });
     });
 

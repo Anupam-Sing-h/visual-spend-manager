@@ -12,22 +12,78 @@ import { useLiveSettings } from "@/services/storage/live";
  *           must never assume it fired.
  *   Tier 2  Spring press states — rendered by motion primitives in every
  *           interactive component (always present, all platforms).
- *   Tier 3  Optional audio tick — arrives with Sprint 06's settings
- *           surface; deliberately ABSENT this sprint (default-OFF proven by
- *           construction: there is no audio code path at all yet).
+ *   Tier 3  Optional audio tick (P2-10) — a ≤30ms WebAudio sine blip on the
+ *           same trigger points as Tier 1, gated by the `audioTickEnabled`
+ *           setting (default OFF) AND the master switch. This is the only
+ *           tactile channel iOS gets (no vibrate API there at all).
  *
  * Master switch: `hapticFeedbackEnabled` (PRD FR-SET-05) gates every tier
- * simultaneously. Before settings hydrate the default (ON) applies.
+ * simultaneously. Before settings hydrate the default (ON) applies, while
+ * the audio tick stays OFF until explicitly enabled (`?? false`).
  */
+
+// Silent-switch honesty (P2-10, owner order): WebAudio CANNOT read the iOS
+// silent switch, so "respects silent-switch etiquette" is unshippable as
+// worded — this tick plays even in silent mode. The Settings label says so
+// outright; never promise mute-switch deference in copy or docs.
 
 const PATTERN_TAP_MS = 8;
 const PATTERN_COMMIT_MS = 16;
 const PATTERN_ERROR_MS = [10, 30] as const;
 
+/** Tier-3 blip voices (Hz) — tap neutral, commit lifted, error low. */
+const TICK_HZ_TAP = 660;
+const TICK_HZ_COMMIT = 880;
+const TICK_HZ_ERROR = 220;
+/** Envelope length in seconds — the ≤30ms TECH_STACK §13 budget. */
+const TICK_SECONDS = 0.025;
+
 export type VibrationPattern = number | number[];
 
 function supportsVibration(): boolean {
   return typeof navigator !== "undefined" && typeof navigator.vibrate === "function";
+}
+
+function supportsAudioTick(): boolean {
+  return typeof AudioContext !== "undefined";
+}
+
+/**
+ * Lazy Tier-3 singleton (I17): created on the first enabled trigger — i.e.
+ * inside a user gesture — so iOS Safari's suspended-until-gesture autoplay
+ * policy is satisfied by construction. Never created at import, never
+ * assumed running: a suspended or missing context is a silent no-op.
+ */
+let sharedAudioContext: AudioContext | null = null;
+
+function playTick(hertz: number): void {
+  if (!supportsAudioTick()) return;
+  try {
+    if (sharedAudioContext === null) {
+      sharedAudioContext = new AudioContext();
+    }
+    const context = sharedAudioContext;
+    if (context.state === "suspended") {
+      void context.resume();
+      return;
+    }
+    const oscillator = context.createOscillator();
+    const gain = context.createGain();
+    oscillator.type = "sine";
+    oscillator.frequency.value = hertz;
+    gain.gain.setValueAtTime(0.0001, context.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.2, context.currentTime + 0.005);
+    gain.gain.exponentialRampToValueAtTime(
+      0.0001,
+      context.currentTime + TICK_SECONDS
+    );
+    oscillator.connect(gain);
+    gain.connect(context.destination);
+    oscillator.start();
+    oscillator.stop(context.currentTime + TICK_SECONDS + 0.01);
+  } catch {
+    // Audio is best-effort feedback, never load-bearing (I17).
+  }
 }
 
 export interface HapticFeedback {
@@ -47,20 +103,26 @@ export function useHapticFeedback(): HapticFeedback {
   const settings = useLiveSettings();
   // Settings default ON (PRD FR-SET defaults); undefined ⇒ enabled.
   const enabled = settings?.hapticFeedbackEnabled ?? true;
+  // Tier 3 stays OFF until explicitly enabled; legacy rows without the key
+  // resolve to false here (no migration needed for an opt-in).
+  const audioOn = enabled && (settings?.audioTickEnabled ?? false);
   const vibrationSupported = useMemo(supportsVibration, []);
 
   const fire = useCallback(
-    (pattern: VibrationPattern) => {
-      if (!enabled || !vibrationSupported) return;
-      navigator.vibrate(pattern);
+    (pattern: VibrationPattern, hertz: number) => {
+      if (!enabled) return;
+      if (vibrationSupported) navigator.vibrate(pattern);
+      // The tick is vibration-independent by design: it is iOS's only
+      // tactile channel, where vibrationSupported is always false.
+      if (audioOn) playTick(hertz);
     },
-    [enabled, vibrationSupported]
+    [enabled, vibrationSupported, audioOn]
   );
 
   return {
-    tap: () => fire(PATTERN_TAP_MS),
-    commit: () => fire(PATTERN_COMMIT_MS),
-    error: () => fire(PATTERN_ERROR_MS as unknown as number[]),
+    tap: () => fire(PATTERN_TAP_MS, TICK_HZ_TAP),
+    commit: () => fire(PATTERN_COMMIT_MS, TICK_HZ_COMMIT),
+    error: () => fire(PATTERN_ERROR_MS as unknown as number[], TICK_HZ_ERROR),
     vibrationSupported,
     enabled,
   };

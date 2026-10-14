@@ -42,6 +42,12 @@ export function TransactionEditSheet() {
     open && activeDrawer.name === "edit-transaction"
       ? activeDrawer.transactionId
       : null;
+  // Ledger-only save commit (owner call): day-surface edits open this same
+  // sheet, but their saves stay silent — the origin travels in the payload.
+  const editorOrigin =
+    open && activeDrawer.name === "edit-transaction"
+      ? activeDrawer.origin
+      : null;
 
   const transaction = useLiveTransactionById(transactionId);
   const getRepository = useRepository();
@@ -114,6 +120,9 @@ export function TransactionEditSheet() {
           ? undefined
           : (details.recurrence as Exclude<RecurrenceChoice, "none">),
     });
+    // P2-10 follow-up: ledger saves commit like Quick-Log (day-surface
+    // saves stay silent per the origin gate above; delete warns everywhere).
+    if (editorOrigin === "ledger") haptics.commit();
     toast.success("Changes saved");
   }
 

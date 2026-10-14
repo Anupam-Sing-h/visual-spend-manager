@@ -9,6 +9,7 @@ import { overBudgetParents } from "@/components/categories/categoryList";
 import { displayCents } from "@/components/categories/displayCents";
 import { useRepository } from "@/components/providers/StorageProvider";
 import { useLiveSettings } from "@/services/storage/live";
+import { useHapticFeedback } from "@/hooks/useHapticFeedback";
 import { parseAmountToCents, type SupportedCurrency } from "@/utils/money";
 import { useAppStore } from "@/stores/useAppStore";
 import type { CategoryTreeItem, Cents } from "@/types/models";
@@ -48,6 +49,7 @@ function OverspendRow({
   currency: SupportedCurrency;
 }) {
   const getRepository = useRepository();
+  const haptics = useHapticFeedback();
   const [editing, setEditing] = useState(false);
   const [capInput, setCapInput] = useState(() =>
     capToDisplay(item.totalBudgetCapCents)
@@ -71,6 +73,8 @@ function OverspendRow({
         monthlyBudgetCapCents:
           parsed === null ? (undefined as Cents | undefined) : parsed,
       });
+      // P2-10 follow-up: cap saves commit like the ledger editor.
+      haptics.commit();
       setEditing(false);
     } finally {
       setSaving(false);

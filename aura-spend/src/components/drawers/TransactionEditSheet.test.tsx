@@ -43,8 +43,8 @@ afterEach(() => {
   toast.dismiss();
 });
 
-function openEditor(id: string) {
-  act(() => useAppStore.getState().openTransactionEditor(id));
+function openEditor(id: string, origin: "ledger" | "day" = "ledger") {
+  act(() => useAppStore.getState().openTransactionEditor(id, origin));
 }
 
 function renderSheet() {
@@ -147,6 +147,52 @@ describe("TransactionEditSheet — edit / delete with undo (S03-T11)", () => {
         expect(useAppStore.getState().activeDrawer).toBeNull()
       );
       expect(vibrate).toHaveBeenCalledWith([10, 30]);
+    } finally {
+      navigator.vibrate = original;
+    }
+  }, 60000);
+
+  it("haptics (P2-10 follow-up): save commits", async () => {
+    const user = userEvent.setup();
+    const vibrate = vi.fn().mockReturnValue(true);
+    const original = navigator.vibrate;
+    navigator.vibrate = vibrate;
+    try {
+      openEditor(txId);
+      renderSheet();
+      await waitFor(() => expect(screen.getByTestId("edit-save")).toBeInTheDocument());
+      await user.click(screen.getByTestId("edit-save"));
+      await waitFor(() =>
+        expect(useAppStore.getState().activeDrawer).toBeNull()
+      );
+      // The save awaits the Dexie write before firing: poll for the commit
+      // instead of asserting synchronously (an eager assert races the save
+      // and the late fire would hit the finally-restored navigator).
+      await waitFor(() => expect(vibrate).toHaveBeenCalledWith(16));
+    } finally {
+      navigator.vibrate = original;
+    }
+  }, 60000);
+
+  it("haptics (ledger-only gate): day-surface saves stay silent", async () => {
+    const user = userEvent.setup();
+    const vibrate = vi.fn().mockReturnValue(true);
+    const original = navigator.vibrate;
+    navigator.vibrate = vibrate;
+    try {
+      openEditor(txId, "day");
+      renderSheet();
+      await waitFor(() => expect(screen.getByTestId("edit-save")).toBeInTheDocument());
+      await user.click(screen.getByTestId("edit-save"));
+      await waitFor(() =>
+        expect(useAppStore.getState().activeDrawer).toBeNull()
+      );
+      // Give the async save every chance to fire, then assert silence.
+      await waitFor(async () => {
+        const rows = await repo.getTransactionsByDate(TODAY);
+        expect(rows).toHaveLength(1);
+      });
+      expect(vibrate).not.toHaveBeenCalled();
     } finally {
       navigator.vibrate = original;
     }

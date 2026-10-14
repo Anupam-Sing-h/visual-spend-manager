@@ -9,6 +9,7 @@ import {
 } from "@/services/storage/live";
 import { Money } from "@/components/common/Money";
 import { useRollingNumber } from "@/hooks/useRollingNumber";
+import { useHapticFeedback } from "@/hooks/useHapticFeedback";
 import { useAppStore } from "@/stores/useAppStore";
 import {
   daysElapsedFor,
@@ -77,6 +78,8 @@ export function KpiCard({ yearMonth, todayIso }: KpiCardProps) {
   // P2-09: the over-budget chip opens the quick-adjust sheet. Store only
   // (month key travels with the open action; entities stay in the repo).
   const openOverspend = useAppStore((s) => s.openOverspend);
+  // P2-10: the chip tap ticks like every other Tier-1 trigger.
+  const haptics = useHapticFeedback();
 
   const spentCents = useMemo(() => {
     if (!dailySpend) return null;
@@ -166,7 +169,10 @@ export function KpiCard({ yearMonth, todayIso }: KpiCardProps) {
               <button
                 type="button"
                 data-testid="kpi-chip"
-                onClick={() => openOverspend(yearMonth)}
+                onClick={() => {
+                  haptics.tap();
+                  openOverspend(yearMonth);
+                }}
                 className={cn(
                   "rounded-full px-3 py-0.5 -my-3 min-h-11 text-[11px] font-semibold tabular currency-sensitive",
                   "bg-[var(--tint-coral-bg)] text-coral transition-transform active:scale-95",
