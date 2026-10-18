@@ -64,7 +64,13 @@ describe("MonthHeader (S03-T04)", () => {
     expect(screen.getByRole("heading", { name: "August 2026" })).toBeInTheDocument();
   });
 
-  it("calendar home pairs the page heading with the stepper in one header row", async () => {
+  it("calendar home merges the month title and stepper into one dense header row", async () => {
+    // Seed view prefs BEFORE mount: CalendarHome hydrates the store from
+    // localStorage on mount (P0-04 pattern) — otherwise the real today wins.
+    window.localStorage.setItem(
+      "auraspend-view-prefs",
+      JSON.stringify({ activeMonth: MONTH, activeDate: TODAY, viewMode: "month" })
+    );
     const { default: CalendarHome } = await import("./CalendarHome");
     const { StorageProvider } = await import(
       "@/components/providers/StorageProvider"
@@ -74,16 +80,22 @@ describe("MonthHeader (S03-T04)", () => {
         <CalendarHome />
       </StorageProvider>
     );
+    // P2-11: the month label IS the page heading — no separate title row.
     expect(
-      screen.getByRole("heading", { name: "Calendar" })
+      await screen.findByRole("heading", { name: "August 2026" })
     ).toBeInTheDocument();
-    // Stepper keeps its chrome + behavior beside the heading.
+    // Stepper keeps its chrome + behavior in the dense row.
     expect(screen.getByTestId("month-header")).toBeInTheDocument();
     expect(screen.getByTestId("month-prev")).toBeInTheDocument();
     expect(screen.getByTestId("month-next")).toBeInTheDocument();
   });
 
-  it("calendar header follows the canonical order: title, stepper, tabs", async () => {
+  it("calendar header follows the dense order: month stepper, then tabs", async () => {
+    // Same hydration seed as above — the suite beforeEach clears storage.
+    window.localStorage.setItem(
+      "auraspend-view-prefs",
+      JSON.stringify({ activeMonth: MONTH, activeDate: TODAY, viewMode: "month" })
+    );
     const { default: CalendarHome } = await import("./CalendarHome");
     const { StorageProvider } = await import(
       "@/components/providers/StorageProvider"
@@ -95,19 +107,20 @@ describe("MonthHeader (S03-T04)", () => {
     );
     const header = container.querySelector('[data-testid="calendar-header"]');
     expect(header).not.toBeNull();
-    const order = ["Calendar", "month-header", "mode-toggle"].map((id) =>
+    // P2-11: exactly one h1 (the month) lives inside the stepper pill.
+    await screen.findByRole("heading", { name: "August 2026" });
+    const headings = header!.querySelectorAll("h1");
+    expect(headings).toHaveLength(1);
+    expect(headings[0]).toHaveTextContent("August 2026");
+    const order = ["month-header", "mode-toggle"].map((id) =>
       Array.prototype.indexOf.call(
         header!.querySelectorAll("h1, [data-testid]"),
-        id === "Calendar"
-          ? header!.querySelector("h1")
-          : header!.querySelector(`[data-testid="${id}"]`)
+        header!.querySelector(`[data-testid="${id}"]`)
       )
     );
     expect(order[0]).toBeGreaterThan(-1);
     expect(order[1]).toBeGreaterThan(-1);
-    expect(order[2]).toBeGreaterThan(-1);
     expect(order[0]).toBeLessThan(order[1]);
-    expect(order[1]).toBeLessThan(order[2]);
   });
 
   it("uses the shared pill chrome (reports/categories parity)", () => {
@@ -120,9 +133,9 @@ describe("MonthHeader (S03-T04)", () => {
     // Depth matches the SegmentedTabs pills: inset padding + shadow.
     expect(pill!.className).toMatch(/p-1/);
     expect(pill!.className).toMatch(/shadow-sm/);
-    // Chevron buttons use the compact stepper metrics (min-h-9).
+    // Chevron buttons are true 44pt targets (min-h-11, P2-11).
     for (const id of ["month-prev", "month-next"]) {
-      expect(screen.getByTestId(id).className).toMatch(/min-h-9/);
+      expect(screen.getByTestId(id).className).toMatch(/min-h-11/);
     }
   });
 
@@ -228,6 +241,20 @@ describe("KpiCard (S03-T04)", () => {
     expect(
       within(overBy).getByText(formatCents(5000, "USD"), { selector: ".sr-only" })
     ).toBeInTheDocument();
+  });
+
+  it("over-budget bar marks the spill with truthful aria (P2-05)", async () => {
+    await repo.setMonthlyBudget({ monthYear: MONTH, totalBudgetCapCents: 40000 });
+    await seedSpent(45000); // 113% → over
+    await renderExpandedKpi();
+
+    const bar = await waitFor(() => screen.getByTestId("kpi-progress"));
+    // Track caps at the physical 100%; the nub marks the spill.
+    expect(bar.style.width).toBe("100%");
+    expect(bar).toHaveAttribute("data-overflow", "true");
+    expect(bar).toHaveAttribute("aria-valuenow", "113");
+    expect(bar).toHaveAttribute("aria-valuemax", "113");
+    expect(screen.getByTestId("kpi-progress-overflow")).toBeInTheDocument();
   });
 
   it("no budget configured → Remaining stays calm; projection still works", async () => {

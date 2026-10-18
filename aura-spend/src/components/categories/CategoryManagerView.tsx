@@ -1,15 +1,18 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { ChevronLeft, ChevronRight, Pencil, Plus, Search, Sparkles, Tags, X } from "lucide-react";
+import { useRouter } from "next/navigation";
+import { ArrowRight, ArrowUpDown, ChevronLeft, ChevronRight, Pencil, Plus, Search, Sparkles, Tags, X } from "lucide-react";
 import { cn } from "@/lib/cn";
 import { useCategoryForest } from "@/hooks/useCategoryTree";
 import { useLiveSettings } from "@/services/storage/live";
 import { useRepository } from "@/components/providers/StorageProvider";
 import type { CategoryTreeItem, UUID } from "@/types/models";
-import { budgetProgress, type BudgetBand } from "@/utils/budgetProgress";
+import { budgetProgress, fillPercent, type BudgetBand } from "@/utils/budgetProgress";
 import type { SupportedCurrency } from "@/utils/money";
 import { Money } from "@/components/common/Money";
+import { displayCents } from "./displayCents";
+import { overBudgetParents, sortRoots, type ListSortKey } from "./categoryList";
 import { EmptyState } from "@/components/common/EmptyState";
 import {
   CategoryEditDrawer,
@@ -18,7 +21,6 @@ import {
 import { DeleteGuardSheet } from "./DeleteGuardSheet";
 import { MoveCategorySheet } from "./MoveCategorySheet";
 import { LinearTreeGraph } from "@/components/tree/LinearTreeGraph";
-import { BudgetBar } from "./BudgetBar";
 import { CategoryIconBadge } from "./CategoryIconBadge";
 import { FloatingActionButton } from "@/components/navigation/FloatingActionButton";
 import { PageHeader } from "@/components/layout/PageHeader";
@@ -119,10 +121,24 @@ export function CategoryManagerView() {
   const forest = useCategoryForest(monthKey);
   const settings = useLiveSettings();
   const currency: SupportedCurrency = settings?.currencyCode ?? "USD";
-  // P1-02: summary amounts render through the shared <Money> (auto precision).
+  // P1-02: summary amounts render through the shared <Money>; List batch:
+  // whole major units visually, exact cents in sr-only (displayCents).
   const money = (cents: number) => (
-    <Money cents={cents} currency={currency} precision="auto" />
+    <Money cents={displayCents(cents)} currency={currency} precision="auto" srCents={cents} />
   );
+  const router = useRouter();
+  const setSubtreeFilter = useAppStore((s) => s.setSubtreeFilter);
+  // Parent-only ledger drill (List batch): tap expands, pencil/sub-taps
+  // edit — only this icon deep-links, reusing the reports→ledger contract
+  // (subtree filter + /ledger) verbatim.
+  function openLedgerFor(id: UUID): void {
+    setSubtreeFilter(id);
+    try {
+      router.push("/ledger");
+    } catch {
+      // jsdom without App Router (tests) — filter state still set.
+    }
+  }
 
   const query = searchQuery.trim().toLowerCase();
   const searching = query.length > 0;
@@ -236,14 +252,13 @@ export function CategoryManagerView() {
       }}
       className="flex flex-col gap-stack-gap pb-content-clearance"
     >
-      {/* Canonical PageHeader (RC6-01): Title + count chip → full-width
-          stepper → view tabs. Same skeleton as Calendar + Reports; the
-          rows are intentionally swapped vs. the legacy layout. */}
+      {/* P2-11 dense PageHeader (D8 revised): month pill (h1) + search
+          share one row → view tabs. Same dense skeleton as Calendar +
+          Reports. The counts live in the sticky summary below (row 1 has
+          no room for the chip at 390px). */}
       <PageHeader
         testId="categories-header"
-        title="Categories"
-        eyebrow={countsLabel}
-        eyebrowTestId="counts-badge"
+        density="dense"
         trailing={
           <button
             type="button"
@@ -282,22 +297,23 @@ export function CategoryManagerView() {
               onClick={() => stepMonth(-1)}
               aria-label="Previous month"
               data-testid="categories-month-prev"
-              className="flex min-h-9 min-w-11 items-center justify-center rounded-full text-text-secondary transition-colors hover:bg-hairline/40 hover:text-text-primary"
+              className="flex min-h-11 min-w-11 items-center justify-center rounded-full text-text-secondary transition-colors hover:bg-hairline/40 hover:text-text-primary"
             >
               <ChevronLeft size={15} strokeWidth={1.5} aria-hidden="true" />
             </button>
-            <span
+            <h1
               data-testid="categories-month-label"
-              className="min-w-24 flex-1 text-center text-body tabular text-text-primary"
+              suppressHydrationWarning
+              className="min-w-24 flex-1 select-none text-center text-body tabular text-text-primary"
             >
               {formatMonthLabel(monthKey)}
-            </span>
+            </h1>
             <button
               type="button"
               onClick={() => stepMonth(1)}
               aria-label="Next month"
               data-testid="categories-month-next"
-              className="flex min-h-9 min-w-11 items-center justify-center rounded-full text-text-secondary transition-colors hover:bg-hairline/40 hover:text-text-primary"
+              className="flex min-h-11 min-w-11 items-center justify-center rounded-full text-text-secondary transition-colors hover:bg-hairline/40 hover:text-text-primary"
             >
               <ChevronRight size={15} strokeWidth={1.5} aria-hidden="true" />
             </button>
@@ -394,6 +410,9 @@ export function CategoryManagerView() {
           <ListSegment
             forest={forest}
             roots={activeRoots}
+            monthSpendCents={monthSpendCents}
+            currency={currency}
+            countsLabel={countsLabel}
             searching={searching}
             query={searchQuery.trim()}
             expandedIds={expandedIds}
@@ -402,6 +421,7 @@ export function CategoryManagerView() {
             onEditNode={(id: UUID) =>
               setEditorTarget({ editingId: id, initialParentId: null })
             }
+            onLedgerNode={openLedgerFor}
             onAddCategory={() =>
               setEditorTarget({ editingId: null, initialParentId: null })
             }
@@ -519,26 +539,114 @@ function ArchivedSection({
 interface ListSegmentProps {
   forest: ReturnType<typeof useCategoryForest>;
   roots: CategoryTreeItem[];
+  monthSpendCents: number;
+  currency: SupportedCurrency;
+  countsLabel: string;
   searching: boolean;
   query: string;
   expandedIds: ReadonlySet<string>;
   onToggle: (id: string) => void;
   money: (cents: number) => ReactNode;
   onEditNode: (id: UUID) => void;
+  onLedgerNode: (id: UUID) => void;
   onAddCategory: () => void;
 }
+
+/** Sort cycle order + labels for the compact sort button. */
+const SORT_ORDER: readonly ListSortKey[] = ["spend", "budget", "name"];
+const SORT_LABELS: Record<ListSortKey, string> = {
+  forest: "Added",
+  spend: "Spend",
+  budget: "% Budget",
+  name: "A–Z",
+};
 
 function ListSegment({
   forest,
   roots,
+  monthSpendCents,
+  currency,
+  countsLabel,
   searching,
   query,
   expandedIds,
   onToggle,
   money,
   onEditNode,
+  onLedgerNode,
   onAddCategory,
 }: ListSegmentProps) {
+  // List batch: user sort (default spend ↓), CSS-only sublist exits, and
+  // the sticky summary line that also homes the sort control.
+  const [sortKey, setSortKey] = useState<ListSortKey>("spend");
+  const [closingId, setClosingId] = useState<string | null>(null);
+  const closeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(() => {
+    const timer = closeTimer.current;
+    return () => {
+      if (timer !== null) clearTimeout(timer);
+    };
+  }, []);
+
+  function handleToggle(id: string): void {
+    if (closeTimer.current !== null) {
+      clearTimeout(closeTimer.current);
+      closeTimer.current = null;
+    }
+    // Expand (or rescue mid-exit) is instant; collapse rides the exit.
+    if (!expandedIds.has(id)) {
+      setClosingId(null);
+      onToggle(id);
+      return;
+    }
+    if (
+      typeof window !== "undefined" &&
+      window.matchMedia?.("(prefers-reduced-motion: reduce)").matches
+    ) {
+      onToggle(id);
+      return;
+    }
+    setClosingId(id);
+    closeTimer.current = setTimeout(() => {
+      setClosingId(null);
+      onToggle(id);
+    }, 120);
+  }
+
+  const sorted = useMemo(() => sortRoots(roots, sortKey), [roots, sortKey]);
+  // "Needs attention" (owner call): over-budget parents pin above the rest
+  // outside find-mode; searching keeps today's flat filtered behavior.
+  const attention = useMemo(
+    () => (searching ? [] : overBudgetParents(sorted)),
+    [sorted, searching]
+  );
+  const attentionIds = useMemo(
+    () => new Set(attention.map((r) => r.id)),
+    [attention]
+  );
+  // Total overage across the visible scope (owner call: the sticky shows
+  // "over by" money, not just a count — minimal, one suffix).
+  const overTotalCents = useMemo(
+    () =>
+      roots.reduce((sum, r) => {
+        const p = budgetProgress(
+          r.totalMonthlySpentCents,
+          r.totalBudgetCapCents
+        );
+        return (
+          sum +
+          (p.band === "over"
+            ? r.totalMonthlySpentCents - r.totalBudgetCapCents
+            : 0)
+        );
+      }, 0),
+    [roots]
+  );
+  const rest = useMemo(
+    () => sorted.filter((r) => !attentionIds.has(r.id)),
+    [sorted, attentionIds]
+  );
+
   if (!forest) {
     return (
       <div aria-busy="true" className="flex flex-col gap-stack-gap">
@@ -580,19 +688,93 @@ function ListSegment({
     );
   }
 
+  const renderCard = (root: CategoryTreeItem) => (
+    <ParentCard
+      key={root.id}
+      node={root}
+      forceExpanded={searching}
+      expandedIds={expandedIds}
+      closing={closingId === root.id}
+      onToggle={handleToggle}
+      money={money}
+      onEditNode={onEditNode}
+      onLedgerNode={onLedgerNode}
+    />
+  );
+
   return (
     <section className="flex flex-col gap-stack-gap">
-      {roots.map((root) => (
-        <ParentCard
-          key={root.id}
-          node={root}
-          forceExpanded={searching}
-          expandedIds={expandedIds}
-          onToggle={onToggle}
-          money={money}
-          onEditNode={onEditNode}
-        />
-      ))}
+      <div
+        data-testid="list-summary"
+        className="sticky top-0 z-10 -mx-1 bg-canvas px-1 py-1"
+      >
+        <div className="flex items-center justify-between gap-2">
+          {/* Month lives in the dense header above — the summary stacks the
+              money line over the taxonomy counts (moved from the header
+              chip: chip + search overflow row 1 at 390px). */}
+          <div className="min-w-0">
+            <p className="truncate text-[11px] uppercase tabular tracking-wider text-text-secondary">
+              <Money
+                cents={displayCents(monthSpendCents)}
+                currency={currency}
+                precision="auto"
+                srCents={monthSpendCents}
+              />{" "}
+              spent
+              {overTotalCents > 0 && (
+                <>
+                  {" "}·{" "}
+                  <Money
+                    cents={displayCents(overTotalCents)}
+                    currency={currency}
+                    precision="auto"
+                    srCents={overTotalCents}
+                  />{" "}
+                  over
+                </>
+              )}
+            </p>
+            <p
+              data-testid="counts-badge"
+              className="truncate text-[11px] uppercase tabular tracking-wider text-text-secondary"
+            >
+              {countsLabel}
+            </p>
+          </div>
+          <button
+            type="button"
+            data-testid="list-sort"
+            aria-label={`Sort categories, current: ${SORT_LABELS[sortKey]}. Activate to change.`}
+            title={`Sort: ${SORT_LABELS[sortKey]}`}
+            onClick={() =>
+              setSortKey(
+                (prev) =>
+                  SORT_ORDER[(SORT_ORDER.indexOf(prev) + 1) % SORT_ORDER.length]!
+              )
+            }
+            className="flex min-h-11 shrink-0 items-center gap-1.5 rounded-full border border-hairline bg-card px-3 text-body text-text-secondary transition-colors hover:text-text-primary"
+          >
+            <ArrowUpDown size={14} strokeWidth={1.5} aria-hidden="true" />
+            {SORT_LABELS[sortKey]}
+          </button>
+        </div>
+      </div>
+      {attention.length > 0 && (
+        <section aria-label="Needs attention" data-testid="attention-section">
+          <h2 className="mb-2 text-label uppercase text-coral">
+            Needs attention
+          </h2>
+          <div className="flex flex-col gap-stack-gap">
+            {attention.map(renderCard)}
+          </div>
+        </section>
+      )}
+      {attention.length > 0 && rest.length > 0 && (
+        <h2 className="text-label uppercase text-text-secondary">
+          All categories
+        </h2>
+      )}
+      {rest.map(renderCard)}
     </section>
   );
 }
@@ -629,18 +811,23 @@ interface ParentCardProps {
   node: CategoryTreeItem;
   forceExpanded: boolean;
   expandedIds: ReadonlySet<string>;
+  /** True while the sublist rides its CSS closing exit. */
+  closing: boolean;
   onToggle: (id: string) => void;
   money: (cents: number) => ReactNode;
   onEditNode: (id: UUID) => void;
+  onLedgerNode: (id: UUID) => void;
 }
 
 function ParentCard({
   node,
   forceExpanded,
   expandedIds,
+  closing,
   onToggle,
   money,
   onEditNode,
+  onLedgerNode,
 }: ParentCardProps) {
   const expanded = forceExpanded || expandedIds.has(node.id);
   const progress = budgetProgress(
@@ -655,6 +842,15 @@ function ParentCard({
         ? <>{money(overCents)} over</>
         : `${progress.percent}% of budget`
       : "No budget set";
+  // List batch: the ring owns budget health (bar removed — same trade as
+  // the tree cards), so the caption line carries amounts + count freely.
+  const ringFill = progress.percent === null ? 0 : fillPercent(progress);
+  const ringColor =
+    progress.band === "over"
+      ? "var(--tint-coral-fg)"
+      : progress.band === "near"
+        ? "var(--tint-amber-fg)"
+        : "var(--tint-mint-fg)";
 
   return (
     <article
@@ -670,14 +866,36 @@ function ParentCard({
           data-testid={`toggle-${node.name}`}
           className="-m-2 flex min-h-11 min-w-0 flex-1 items-center gap-2.5 rounded-xl p-2 text-left"
         >
-          <CategoryIconBadge icon={node.icon} colorHex={node.colorHex} size={34} />
-          <span className="min-w-0">
+          {progress.band !== null ? (
+            <span
+              aria-hidden="true"
+              data-band={progress.band}
+              data-testid={`list-ring-${node.name}`}
+              className="relative shrink-0"
+              style={{ width: 40, height: 40 }}
+            >
+              <span
+                aria-hidden="true"
+                className="absolute rounded-full"
+                style={{
+                  inset: 0,
+                  background: `conic-gradient(${ringColor} ${ringFill}%, transparent ${ringFill}%)`,
+                }}
+              />
+              <span className="absolute flex items-center justify-center rounded-full bg-card" style={{ inset: 3 }}>
+                <CategoryIconBadge icon={node.icon} colorHex={node.colorHex} size={28} />
+              </span>
+            </span>
+          ) : (
+            <CategoryIconBadge icon={node.icon} colorHex={node.colorHex} size={34} />
+          )}
+          <span className="min-w-0 flex-1">
             <span className="block truncate text-body font-semibold text-text-primary">
               {node.name}
             </span>
             <span
               className={cn(
-                "block text-label uppercase",
+                "block truncate text-label uppercase",
                 progress.band
                   ? BAND_TEXT_CLASS[progress.band]
                   : "text-text-secondary"
@@ -687,37 +905,57 @@ function ParentCard({
             </span>
           </span>
         </button>
-        <div className="shrink-0 text-right">
-          <div className="flex items-center justify-end gap-1">
-            <button
-              type="button"
-              aria-label={`Edit ${node.name}`}
-              data-testid={`edit-${node.name}`}
-              onClick={() => onEditNode(node.id)}
-              className="flex h-11 w-11 items-center justify-center rounded-full text-text-secondary"
+        <div className="flex shrink-0 items-center gap-1">
+          <button
+            type="button"
+            aria-label={`View ${node.name} transactions in ledger`}
+            data-testid={`ledger-${node.name}`}
+            onClick={() => onLedgerNode(node.id)}
+            className="flex h-11 w-11 items-center justify-center rounded-full text-text-secondary"
+          >
+            <ArrowRight size={16} strokeWidth={1.5} aria-hidden="true" />
+          </button>
+          <button
+            type="button"
+            aria-label={`Edit ${node.name}`}
+            data-testid={`edit-${node.name}`}
+            onClick={() => onEditNode(node.id)}
+            className="flex h-11 w-11 items-center justify-center rounded-full text-text-secondary"
+          >
+            <Pencil size={16} strokeWidth={1.5} />
+          </button>
+        </div>
+      </div>
+      {/* Facts row (owner call, minimal symmetry): count pill left-aligned
+          under the name, amounts right — one shared line. */}
+      <div className="flex items-center justify-between gap-3">
+        <span>
+          {node.children.length > 0 && (
+            <span
+              data-testid={`list-count-${node.name}`}
+              className="rounded-full bg-hairline px-1.5 py-px text-[11px] tabular text-text-secondary"
             >
-              <Pencil size={16} strokeWidth={1.5} />
-            </button>
-          </div>
-          <div className="text-title tabular text-text-primary">
-            {money(node.totalMonthlySpentCents)}
-          </div>
+              {node.children.length} sub
+            </span>
+          )}
+        </span>
+        <div className="text-title tabular text-text-primary">
+          {money(node.totalMonthlySpentCents)}
           {node.totalBudgetCapCents > 0 && (
-            <div className="text-[13px] tabular text-text-secondary">
-              / {money(node.totalBudgetCapCents)}
-            </div>
+            <span className="text-[13px] tabular text-text-secondary">
+              {" "}/ {money(node.totalBudgetCapCents)}
+            </span>
           )}
         </div>
       </div>
 
-      <BudgetBar
-        spentCents={node.totalMonthlySpentCents}
-        capCents={node.totalBudgetCapCents}
-        label={node.name}
-      />
-
-      {expanded && node.children.length > 0 && (
-        <ul id={`subtree-${node.id}`} className="ml-6 flex flex-col">
+      {(expanded || closing) && node.children.length > 0 && (
+        <ul
+          id={`subtree-${node.id}`}
+          data-state={closing ? "closing" : "open"}
+          inert={closing || undefined}
+          className="ml-6 flex flex-col"
+        >
           {node.children.map((child) => (
             <SubRow
               key={child.id}
@@ -791,10 +1029,16 @@ function SubRow({
         </div>
         {hasCap && own.percent !== null && (
           <div className="ml-9 mr-1 flex items-center gap-2">
-            <div className="h-1 flex-1 overflow-hidden rounded-full bg-hairline">
+            <div
+              className="h-1 flex-1 overflow-hidden rounded-full bg-hairline"
+              data-overflow={own.percent > 100 ? "true" : "false"}
+            >
+              {/* P2-05: mounts from 0 (scaleX); the track caps at 100% and
+                  the nub beside it marks the spill (percent text stays
+                  truthful). */}
               <div
                 className={cn(
-                  "h-full rounded-full transition-all",
+                  "chart-fill-x h-full rounded-full transition-all",
                   over
                     ? "bg-[var(--tint-coral-fg)]"
                     : own.band === "near"
@@ -804,6 +1048,12 @@ function SubRow({
                 style={{ width: `${Math.min(100, Math.max(2, own.percent))}%` }}
               />
             </div>
+            {own.percent > 100 && (
+              <span
+                aria-hidden="true"
+                className="h-2 w-1 shrink-0 rounded-full bg-[var(--tint-coral-fg)]"
+              />
+            )}
             <span className="text-[10px] tabular font-medium text-text-secondary">
               {own.percent}%
             </span>

@@ -41,6 +41,7 @@ describe("Settings Main Screen & Toggle Wiring (S06-T01)", () => {
     expect(screen.getByTestId("settings-currency-button")).toBeInTheDocument();
     expect(screen.getByTestId("settings-privacy-shield-toggle")).toBeInTheDocument();
     expect(screen.getByTestId("settings-haptics-toggle")).toBeInTheDocument();
+    expect(screen.getByTestId("settings-audio-tick-toggle")).toBeInTheDocument();
     expect(screen.getByTestId("settings-version")).toHaveTextContent("v4.0-alpha");
     expect(screen.getByTestId("settings-wipe-button")).toBeInTheDocument();
   });
@@ -86,6 +87,33 @@ describe("Settings Main Screen & Toggle Wiring (S06-T01)", () => {
       const repo = new DexieRepository();
       const s = await repo.getSettings();
       expect(s.hapticFeedbackEnabled).toBe(false);
+    });
+  });
+
+  it("audio tick toggle defaults OFF and writes through to database", async () => {
+    renderWithProviders(<SettingsPage />);
+
+    const toggle = screen.getByTestId(
+      "settings-audio-tick-toggle"
+    ) as HTMLInputElement;
+    expect(toggle).not.toBeChecked();
+
+    fireEvent.click(toggle);
+
+    await waitFor(async () => {
+      const repo = new DexieRepository();
+      const s = await repo.getSettings();
+      expect(s.audioTickEnabled).toBe(true);
+    });
+  });
+
+  it("audio tick toggle disables while the haptics master is OFF", async () => {
+    renderWithProviders(<SettingsPage />);
+
+    fireEvent.click(screen.getByTestId("settings-haptics-toggle"));
+
+    await waitFor(() => {
+      expect(screen.getByTestId("settings-audio-tick-toggle")).toBeDisabled();
     });
   });
 

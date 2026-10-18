@@ -1,17 +1,22 @@
 "use client";
 
+import { useMemo } from "react";
 import { format, parseISO } from "date-fns";
 import { useRouter } from "next/navigation";
-import { ArrowRight, CalendarDays, Plus } from "lucide-react";
+import { ArrowRight, CalendarDays, Copy, Plus } from "lucide-react";
 import {
   useLiveCategories,
   useLiveSettings,
   useLiveTransactionsByDate,
 } from "@/services/storage/live";
 import { categoryIcon } from "@/lib/categoryIcons";
+import { copyText } from "@/lib/clipboard";
 import { useAppStore } from "@/stores/useAppStore";
 import { Money } from "@/components/common/Money";
 import { GlassButton } from "@/components/common/GlassButton";
+import { buildDayCopyText, buildTransactionCopyText } from "@/utils/dayCopy";
+import { groupTransactionsByCategory } from "@/utils/transactionGroups";
+import type { Transaction } from "@/types/models";
 
 /**
  * Chronological timeline for the selected day (PRD FR-WEEK-02/03 ·
@@ -19,6 +24,12 @@ import { GlassButton } from "@/components/common/GlassButton";
  * opens Quick-Log prefilled with THIS date (FR-DAY-03 fast path). The
  * ledger link mirrors the day drawer's "View full ledger" (RC6-03 parity:
  * week users get the same ledger reachability as month users).
+ *
+ * Copy parity with DayDetailDrawer (P2-01 redirect): the header icon copies
+ * the whole day and every row carries an icon-only copy button — all
+ * right-aligned. Row buttons are pointer-only by owner call (icon only, no
+ * accessible name, off the tab order); keyboard and screen-reader users
+ * copy through the header action instead.
  */
 export function DayTimeline() {
   const router = useRouter();
@@ -29,7 +40,23 @@ export function DayTimeline() {
   const openQuickLog = useAppStore((s) => s.openQuickLog);
   const openTransactionEditor = useAppStore((s) => s.openTransactionEditor);
 
-  if (activeDate === null || transactions === undefined || categories === undefined) {
+  // Grouped day summary for the header copy (memoized per dataset change,
+  // same discipline as CalendarGrid's band resolution). This useMemo MUST
+  // live above the early return — hooks run unconditionally every render.
+  const breakdown = useMemo(
+    () =>
+      transactions !== undefined && categories !== undefined
+        ? groupTransactionsByCategory(transactions, categories)
+        : null,
+    [transactions, categories]
+  );
+
+  if (
+    activeDate === null ||
+    transactions === undefined ||
+    categories === undefined ||
+    breakdown === null
+  ) {
     return <DayTimelineSkeleton />;
   }
 
@@ -44,19 +71,75 @@ export function DayTimeline() {
 
   const totalSign = totalCents > 0 ? "+" : "−";
 
+  const dateLabel = format(parseISO(activeDate), "EEEE, MMM d, yyyy");
+
+  // sonner rides a dynamic import (AppToaster pattern, I21): the toast
+  // surface stays out of the calendar's initial graph until a copy actually
+  // happens. copyText never throws (failures return false); only the
+  // dynamic import can reject (offline chunk load) — then no toast surface
+  // exists either.
+  const handleCopyDay = () => {
+    void (async () => {
+      try {
+        const ok = await copyText(
+          buildDayCopyText(dateLabel, breakdown, currencyCode)
+        );
+        const { toast } = await import("sonner");
+        toast(
+          ok ? "Copied day summary" : "Copy failed — clipboard access was blocked"
+        );
+      } catch {
+        // No toast surface available; stay silent.
+      }
+    })();
+  };
+
+  const handleCopyTransaction = (
+    tx: Transaction,
+    categoryName: string | null
+  ) => {
+    void (async () => {
+      try {
+        const ok = await copyText(
+          buildTransactionCopyText(tx, categoryName, currencyCode)
+        );
+        const { toast } = await import("sonner");
+        toast(
+          ok ? "Copied transaction" : "Copy failed — clipboard access was blocked"
+        );
+      } catch {
+        // No toast surface available; stay silent.
+      }
+    })();
+  };
+
   return (
     <section aria-label={`Transactions on ${activeDate}`} className="mt-section-margin">
       <header className="mb-stack-gap flex items-baseline justify-between gap-2">
         <h3 className="text-label uppercase text-text-secondary" suppressHydrationWarning>
-          {format(parseISO(activeDate), "EEEE, MMM d, yyyy")}
+          {dateLabel}
         </h3>
-        <span className="text-title tabular currency-sensitive text-text-primary">
-          {totalCents === 0 ? (
-            "—"
-          ) : (
-            <>{totalSign}<Money cents={Math.abs(totalCents)} currency={currencyCode} precision="exact" /></>
+        <div className="flex items-center gap-1">
+          <span className="text-title tabular currency-sensitive text-text-primary">
+            {totalCents === 0 ? (
+              "—"
+            ) : (
+              <>{totalSign}<Money cents={Math.abs(totalCents)} currency={currencyCode} precision="exact" /></>
+            )}
+          </span>
+          {transactions.length > 0 && (
+            <button
+              type="button"
+              data-testid="timeline-copy-day"
+              aria-label="Copy day summary"
+              title="Copy day summary"
+              onClick={handleCopyDay}
+              className="flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-lg text-text-secondary transition-colors hover:bg-hairline"
+            >
+              <Copy size={16} strokeWidth={1.5} aria-hidden="true" />
+            </button>
           )}
-        </span>
+        </div>
       </header>
 
       {transactions.length === 0 ? (
@@ -102,12 +185,12 @@ export function DayTimeline() {
               const Icon = categoryIcon(category?.icon);
               const isExpense = tx.type === "expense";
               return (
-                <li key={tx.id} className={index > 0 ? "border-t border-hairline" : undefined}>
+                <li key={tx.id} className={(index > 0 ? "border-t border-hairline " : "") + "flex items-center"}>
                   <button
                     type="button"
-                    onClick={() => openTransactionEditor(tx.id)}
+                    onClick={() => openTransactionEditor(tx.id, "day")}
                     data-testid="timeline-row"
-                    className="flex w-full items-center gap-3 px-card-padding py-3 text-left transition-colors hover:bg-hairline"
+                    className="flex min-w-0 flex-1 items-center gap-3 px-card-padding py-3 text-left transition-colors hover:bg-hairline"
                   >
                     <span
                       aria-hidden="true"
@@ -140,6 +223,19 @@ export function DayTimeline() {
                       {isExpense ? "−" : "+"}
                       <Money cents={tx.amountCents} currency={currencyCode} precision="exact" />
                     </span>
+                  </button>
+                  <button
+                    type="button"
+                    data-testid="timeline-copy"
+                    tabIndex={-1}
+                    aria-hidden="true"
+                    title="Copy transaction"
+                    onClick={() =>
+                      handleCopyTransaction(tx, category?.name ?? null)
+                    }
+                    className="mr-1 flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-lg text-text-secondary transition-colors hover:bg-hairline"
+                  >
+                    <Copy size={16} strokeWidth={1.5} aria-hidden="true" />
                   </button>
                 </li>
               );

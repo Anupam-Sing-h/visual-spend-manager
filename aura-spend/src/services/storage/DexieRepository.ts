@@ -53,7 +53,7 @@ const SETTINGS_ID = "app-settings" as const;
 /**
  * Documented first-boot defaults (PRD FR-SET-07): frost-light theme,
  * emerald accent, INR currency; haptics + auto-snapshot ON;
- * reduce-transparency and privacy-shield OFF. Fresh installs and
+ * reduce-transparency, privacy-shield and the Tier-3 audio tick OFF. Fresh installs and
  * legacy-fill only — stored user preferences are never migrated.
  */
 const DEFAULT_APP_SETTINGS: AppSettings = {
@@ -63,6 +63,7 @@ const DEFAULT_APP_SETTINGS: AppSettings = {
   autoSnapshotEnabled: true,
   reduceTransparency: false,
   hapticFeedbackEnabled: true,
+  audioTickEnabled: false,
   privacyShieldEnabled: false,
 };
 

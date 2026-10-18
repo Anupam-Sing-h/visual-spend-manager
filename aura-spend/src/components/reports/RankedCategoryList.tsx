@@ -52,7 +52,7 @@ export function RankedCategoryList({
       data-testid={testId}
       className="flex flex-col"
     >
-      {rows.map((row) => {
+      {rows.map((row, index) => {
         const isActive = activeId === row.id;
         const barWidth = maxCents > 0 ? (row.cents / maxCents) * 100 : 0;
         return (
@@ -84,11 +84,13 @@ export function RankedCategoryList({
               className="h-1 overflow-hidden rounded-full bg-hairline"
               data-testid={`ranked-bar-${row.id}`}
             >
+              {/* P2-05: mounts from 0 (scaleX); 30 ms stagger capped at 8. */}
               <div
-                className="h-full rounded-full"
+                className="chart-fill-x h-full rounded-full"
                 style={{
                   width: `${barWidth}%`,
                   backgroundColor: row.colorHex,
+                  animationDelay: `${Math.min(index, 7) * 30}ms`,
                 }}
               />
             </div>

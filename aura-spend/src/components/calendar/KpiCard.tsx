@@ -9,6 +9,8 @@ import {
 } from "@/services/storage/live";
 import { Money } from "@/components/common/Money";
 import { useRollingNumber } from "@/hooks/useRollingNumber";
+import { useHapticFeedback } from "@/hooks/useHapticFeedback";
+import { useAppStore } from "@/stores/useAppStore";
 import {
   daysElapsedFor,
   daysInYearMonth,
@@ -73,6 +75,11 @@ export function KpiCard({ yearMonth, todayIso }: KpiCardProps) {
   const settings = useLiveSettings();
 
   const currency = settings?.currencyCode ?? "USD";
+  // P2-09: the over-budget chip opens the quick-adjust sheet. Store only
+  // (month key travels with the open action; entities stay in the repo).
+  const openOverspend = useAppStore((s) => s.openOverspend);
+  // P2-10: the chip tap ticks like every other Tier-1 trigger.
+  const haptics = useHapticFeedback();
 
   const spentCents = useMemo(() => {
     if (!dailySpend) return null;
@@ -111,6 +118,12 @@ export function KpiCard({ yearMonth, todayIso }: KpiCardProps) {
   const usedPercent =
     spentCents !== null && capCents !== null && capCents > 0 && spentCents > 0
       ? Math.min(100, Math.round((spentCents / capCents) * 100))
+      : null;
+  // P2-05: the TRUE percent (unclamped) drives the overflow mark + truthful
+  // aria; the track itself still fills to at most 100%.
+  const usedTruePercent =
+    spentCents !== null && capCents !== null && capCents > 0 && spentCents > 0
+      ? Math.round((spentCents / capCents) * 100)
       : null;
 
   // P0-05: concrete money beats a clamped percent. "₹518 over" / "₹12,400 left".
@@ -152,19 +165,33 @@ export function KpiCard({ yearMonth, todayIso }: KpiCardProps) {
             </span>
           )}
           {usedPercent !== null && leftCents !== null && (
-            <span
-              data-testid="kpi-chip"
-              className={cn(
-                "rounded-full px-2 py-0.5 text-[11px] font-semibold tabular currency-sensitive",
-                isOver ? "bg-[var(--tint-coral-bg)] text-coral" : "bg-hairline text-text-secondary"
-              )}
-            >
-              {overMoney !== null ? (
-                <>{overMoney} over</>
-              ) : (
+            isOver ? (
+              <button
+                type="button"
+                data-testid="kpi-chip"
+                onClick={() => {
+                  haptics.tap();
+                  openOverspend(yearMonth);
+                }}
+                className={cn(
+                  "rounded-full px-3 py-0.5 -my-3 min-h-11 text-[11px] font-semibold tabular currency-sensitive",
+                  "bg-[var(--tint-coral-bg)] text-coral transition-transform active:scale-95",
+                  "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+                )}
+              >
+                {overMoney} over
+              </button>
+            ) : (
+              <span
+                data-testid="kpi-chip"
+                className={cn(
+                  "rounded-full px-2 py-0.5 text-[11px] font-semibold tabular currency-sensitive",
+                  "bg-hairline text-text-secondary"
+                )}
+              >
                 <><Money cents={rolledLeft} currency={currency} precision="auto" srCents={leftCents!} /> left</>
-              )}
-            </span>
+              </span>
+            )
           )}
         </div>
         <button
@@ -196,26 +223,38 @@ export function KpiCard({ yearMonth, todayIso }: KpiCardProps) {
         </span>
       </div>
 
-      {/* Usage bar — flat tint fill; budget-health scale only (§3.1). */}
-      <div className="mt-stack-gap h-2 overflow-hidden rounded-full bg-hairline">
-        {usedPercent !== null && (
-          <div
-            role="progressbar"
-            aria-label="Monthly budget used"
-            aria-valuenow={usedPercent}
-            aria-valuemin={0}
-            aria-valuemax={100}
-            data-testid="kpi-progress"
-            className={cn(
-              "h-full rounded-full transition-[width]",
-              spentStatus === "over"
-                ? "bg-coral/70"
-                : spentStatus === "warn"
-                  ? "bg-amber/80"
-                  : "bg-mint/90"
+      {/* Usage bar — flat tint fill; budget-health scale only (§3.1).
+          P2-05: mounts from 0 (scaleX); over-budget shows an overshoot nub
+          past the full track with truthful aria (track stays ≤100%). */}
+      <div className="relative mt-stack-gap h-2 rounded-full bg-hairline">
+        {usedPercent !== null && usedTruePercent !== null && (
+          <>
+            <div
+              role="progressbar"
+              aria-label="Monthly budget used"
+              aria-valuenow={usedTruePercent}
+              aria-valuemin={0}
+              aria-valuemax={Math.max(100, usedTruePercent)}
+              data-testid="kpi-progress"
+              data-overflow={usedTruePercent > 100 ? "true" : "false"}
+              className={cn(
+                "chart-fill-x h-full overflow-hidden rounded-full transition-[width]",
+                spentStatus === "over"
+                  ? "bg-coral/70"
+                  : spentStatus === "warn"
+                    ? "bg-amber/80"
+                    : "bg-mint/90"
+              )}
+              style={{ width: `${Math.max(2, usedPercent)}%` }}
+            />
+            {usedTruePercent > 100 && (
+              <span
+                aria-hidden="true"
+                data-testid="kpi-progress-overflow"
+                className="absolute top-1/2 -right-0.5 h-3 w-1.5 -translate-y-1/2 rounded-full bg-coral/70"
+              />
             )}
-            style={{ width: `${Math.max(2, usedPercent)}%` }}
-          />
+          </>
         )}
       </div>
 

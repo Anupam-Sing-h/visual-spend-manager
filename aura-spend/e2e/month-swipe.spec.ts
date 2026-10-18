@@ -52,7 +52,7 @@ test.describe("P1-06 month transitions and one swipe model", () => {
     await page.goto("/");
     await expect(page.getByTestId("calendar-grid")).toBeVisible();
     await dismissOnboardingIfPresent(page);
-    const title = page.locator('[data-testid="month-header"] h2');
+    const title = page.locator('[data-testid="month-header"] h1');
     await expect(title).toContainText("2026");
 
     const grid = page.getByTestId("calendar-grid");

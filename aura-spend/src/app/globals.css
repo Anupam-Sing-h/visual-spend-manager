@@ -759,6 +759,65 @@ body {
   }
 }
 
+/* Charts and progress motion (P2-05 §8): bars and rings fill from 0 on
+   first view; donut sweep-in; 30 ms stagger capped at 8 items (delays are
+   set inline, capped at 210 ms). Mount-only CSS: live data updates reuse
+   the same nodes, so nothing replays mid-month; month changes remount
+   through the parent keys. Transform + opacity only; absent under reduced
+   motion. Stagger lists animate at most 8 items (§7.1: ≤240 ms added). */
+@keyframes chart-fill-x {
+  from {
+    transform: scaleX(0);
+  }
+}
+.chart-fill-x {
+  transform-origin: left;
+  animation: chart-fill-x var(--dur-slow) var(--ease-out) both;
+}
+@keyframes chart-fill-y {
+  from {
+    transform: scaleY(0);
+  }
+}
+.chart-fill-y {
+  transform-origin: bottom;
+  animation: chart-fill-y var(--dur-slow) var(--ease-out) both;
+}
+@keyframes chart-sweep {
+  from {
+    opacity: 0;
+    transform: rotate(-12deg) scale(0.96);
+  }
+}
+.chart-donut-in {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: chart-sweep var(--dur-slow) var(--ease-out) both;
+}
+@keyframes chart-fade {
+  from {
+    opacity: 0;
+  }
+}
+.chart-fade-in {
+  animation: chart-fade var(--dur-quick) var(--ease-out) both;
+}
+/* SVG bars scale around their own geometry (fill-box), not the viewport. */
+.chart-svg-bar {
+  transform-box: fill-box;
+  transform-origin: bottom;
+  animation: chart-fill-y var(--dur-slow) var(--ease-out) both;
+}
+@media (prefers-reduced-motion: reduce) {
+  .chart-fill-x,
+  .chart-fill-y,
+  .chart-donut-in,
+  .chart-fade-in,
+  .chart-svg-bar {
+    animation: none;
+  }
+}
+
 /* Quick-Log amount motion (P1-10 §7.2): digits slide 6 px over 120 ms on
    enter and exit; an invalid amount shakes 3 cycles ±4 px over 240 ms plus
    the error haptic (fired by the keypad). Transform + opacity only. */

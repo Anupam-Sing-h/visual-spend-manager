@@ -115,7 +115,10 @@ export function DonutChart({
         data-testid={`${testId}-track`}
       />
       {isEmpty ? null : (
-        <g>
+        /* P2-05: sweep-in on first view (rotate + fade, transform-only);
+           the empty-state ring is exempt. Segment geometry is untouched —
+           the golden dash tests still assert final values. */
+        <g className="chart-donut-in">
           {layout.map((entry, rank) => {
             const isActive = activeId === entry.seg.id;
             const translate = isActive

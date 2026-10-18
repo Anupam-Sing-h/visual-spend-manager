@@ -1,12 +1,18 @@
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act } from "react";
 
 const { pushMock } = vi.hoisted(() => ({ pushMock: vi.fn() }));
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ push: pushMock, replace: vi.fn(), back: vi.fn(), prefetch: vi.fn() }),
 }));
+const copyTextMock = vi.hoisted(() =>
+  vi.fn<(text: string) => Promise<boolean>>(async () => true)
+);
+vi.mock("@/lib/clipboard", () => ({ copyText: copyTextMock }));
+const toastMock = vi.hoisted(() => vi.fn());
+vi.mock("sonner", () => ({ toast: toastMock }));
 import { DayDetailDrawer } from "./DayDetailDrawer";
 import { resetDatabaseForTests } from "@/services/storage/DexieDatabase";
 import { DexieRepository } from "@/services/storage/DexieRepository";
@@ -176,5 +182,196 @@ describe("DayDetailDrawer (S03-T06)", () => {
     await waitFor(() =>
       expect(screen.queryByTestId("sheet-content")).not.toBeInTheDocument()
     );
+  });
+
+  describe("copy (P2-01 redirect)", () => {
+    beforeEach(() => {
+      copyTextMock.mockClear();
+      copyTextMock.mockResolvedValue(true);
+      toastMock.mockClear();
+    });
+
+    it("header copy writes the day summary (subtotals + total)", async () => {
+      const user = userEvent.setup();
+      await seedDay();
+      act(() => useAppStore.getState().openDayDetail(TODAY));
+      render(<DayDetailDrawer />);
+
+      await user.click(
+        await waitFor(() => screen.getByTestId("copy-day-summary"))
+      );
+
+      const copied = copyTextMock.mock.calls[0]![0] as string;
+      expect(copied).toContain("Shopping · $118.00");
+      expect(copied).toContain("Food & Dining · $24.50");
+      expect(copied).toContain("Total spent · $142.50");
+      await waitFor(() =>
+        expect(toastMock).toHaveBeenCalledWith("Copied day summary")
+      );
+    });
+
+    it("row copy writes note · category · amount", async () => {
+      const user = userEvent.setup();
+      await seedDay();
+      act(() => useAppStore.getState().openDayDetail(TODAY));
+      render(<DayDetailDrawer />);
+
+      // 3 expense rows + 1 income row, each with an icon-only copy button.
+      const buttons = await waitFor(() =>
+        screen.getAllByTestId("day-detail-copy")
+      );
+      expect(buttons).toHaveLength(4);
+
+      // Largest group first: the Shopping row carries its note.
+      await user.click(buttons[0]!);
+      expect(copyTextMock.mock.calls[0]![0]).toBe(
+        "Merino knit · Shopping · $118.00"
+      );
+      await waitFor(() =>
+        expect(toastMock).toHaveBeenCalledWith("Copied transaction")
+      );
+    });
+
+    it("empty day shows no copy affordances", async () => {
+      act(() => useAppStore.getState().openDayDetail(TODAY));
+      render(<DayDetailDrawer />);
+
+      await waitFor(() =>
+        expect(screen.getByTestId("sheet-content")).toBeInTheDocument()
+      );
+      expect(
+        screen.getByText("Nothing logged on this day yet.")
+      ).toBeInTheDocument();
+      expect(screen.queryByTestId("copy-day-summary")).not.toBeInTheDocument();
+      expect(screen.queryAllByTestId("day-detail-copy")).toHaveLength(0);
+    });
+
+    it("income-only day keeps the header copy route", async () => {
+      const salary = await repo.addCategoryNode({
+        name: "Salary",
+        icon: "briefcase",
+        colorHex: "#34C759",
+        parentId: null,
+        orderIndex: 0,
+      });
+      await repo.addTransaction({
+        amountCents: 500000,
+        type: "income",
+        date: TODAY,
+        categoryId: salary.id,
+        isRecurring: false,
+      });
+      const user = userEvent.setup();
+      act(() => useAppStore.getState().openDayDetail(TODAY));
+      render(<DayDetailDrawer />);
+
+      await user.click(
+        await waitFor(() => screen.getByTestId("copy-day-summary"))
+      );
+      const copied = copyTextMock.mock.calls[0]![0] as string;
+      expect(copied).toContain("Income · Salary · +$5,000.00");
+      expect(copied).toContain("Total spent · $0.00");
+    });
+
+    it("failed copy reports blocked clipboard access", async () => {
+      copyTextMock.mockResolvedValueOnce(false);
+      const user = userEvent.setup();
+      await seedDay();
+      act(() => useAppStore.getState().openDayDetail(TODAY));
+      render(<DayDetailDrawer />);
+
+      await user.click(
+        await waitFor(() => screen.getByTestId("copy-day-summary"))
+      );
+      await waitFor(() =>
+        expect(toastMock).toHaveBeenCalledWith(
+          "Copy failed — clipboard access was blocked"
+        )
+      );
+    });
+  });
+
+  describe("snap points (P2-03)", () => {
+    // Snap engagement is measured (scrollHeight vs half viewport); jsdom
+    // has no layout, so tests drive the tape measure directly. Default
+    // viewport is 1024x768 (half = 384).
+    let mockScrollHeight = 1000;
+    const scrollHeightDesc = Object.getOwnPropertyDescriptor(
+      HTMLElement.prototype,
+      "scrollHeight"
+    );
+    beforeEach(() => {
+      mockScrollHeight = 1000;
+      Object.defineProperty(HTMLElement.prototype, "scrollHeight", {
+        configurable: true,
+        get: () => mockScrollHeight,
+      });
+    });
+    afterEach(() => {
+      if (scrollHeightDesc !== undefined) {
+        Object.defineProperty(
+          HTMLElement.prototype,
+          "scrollHeight",
+          scrollHeightDesc
+        );
+      }
+    });
+
+    it("toggle defaults to expanded full and collapses to half on click", async () => {
+      const user = userEvent.setup();
+      await seedDay();
+      act(() => useAppStore.getState().openDayDetail(TODAY));
+      render(<DayDetailDrawer />);
+
+      const toggle = await waitFor(() => screen.getByTestId("day-snap-toggle"));
+      expect(toggle).toHaveAttribute("aria-expanded", "true");
+      expect(toggle).toHaveAttribute("aria-label", "Collapse day details");
+
+      await user.click(toggle);
+      expect(toggle).toHaveAttribute("aria-expanded", "false");
+      expect(toggle).toHaveAttribute("aria-label", "Expand day details");
+      // Content stays reachable at both snaps.
+      expect(screen.getByTestId("log-on-this-day")).toBeInTheDocument();
+    });
+
+    it("reopens land on full (predictable, flicker-free default)", async () => {
+      const user = userEvent.setup();
+      await seedDay();
+      act(() => useAppStore.getState().openDayDetail(TODAY));
+      render(<DayDetailDrawer />);
+
+      await user.click(
+        await waitFor(() => screen.getByTestId("day-snap-toggle"))
+      );
+      expect(screen.getByTestId("day-snap-toggle")).toHaveAttribute(
+        "aria-expanded",
+        "false"
+      );
+
+      // Close + reopen through the same mounted host (AppDrawers pattern).
+      act(() => useAppStore.getState().closeDrawer());
+      await waitFor(() =>
+        expect(screen.queryByTestId("sheet-content")).not.toBeInTheDocument()
+      );
+      act(() => useAppStore.getState().openDayDetail(TODAY));
+      expect(
+        await waitFor(() => screen.getByTestId("day-snap-toggle"))
+      ).toHaveAttribute("aria-expanded", "true");
+    });
+
+    it("short content stays uncontrolled: no toggle, today's behavior", async () => {
+      mockScrollHeight = 100;
+      await seedDay();
+      act(() => useAppStore.getState().openDayDetail(TODAY));
+      render(<DayDetailDrawer />);
+
+      await waitFor(() =>
+        expect(screen.getByTestId("sheet-content")).toBeInTheDocument()
+      );
+      // No snap points engaged: no toggle, rows + copy still all present.
+      expect(screen.queryByTestId("day-snap-toggle")).not.toBeInTheDocument();
+      expect(screen.getByTestId("copy-day-summary")).toBeInTheDocument();
+      expect(screen.getAllByTestId("day-detail-row")).toHaveLength(3);
+    });
   });
 });

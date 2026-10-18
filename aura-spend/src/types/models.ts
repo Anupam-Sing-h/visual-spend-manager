@@ -135,6 +135,12 @@ export interface AppSettings {
   lastSnapshotAt?: string;
   reduceTransparency: boolean;
   hapticFeedbackEnabled: boolean;
+  /**
+   * Tier-3 audio tick (P2-10). Absent = OFF — old rows validate untouched,
+   * same additive-optional pattern as the stamps below (no Dexie bump, I04).
+   * Plays even in silent mode: WebAudio cannot read the iOS silent switch.
+   */
+  audioTickEnabled?: boolean;
   privacyShieldEnabled: boolean;
   /**
    * First-run onboarding completion stamp (P1-08). Absent = never completed.

@@ -81,3 +81,52 @@ describe("PageHeader canonical order (RC6-01)", () => {
     expect(stepper).toBe(1);
   });
 });
+
+describe("PageHeader dense mode (P2-11)", () => {
+  it("docks the stepper pill into row 1 with chip + trailing beside it, tabs below", () => {
+    render(
+      <PageHeader
+        testId="page-header"
+        density="dense"
+        stepper={
+          <div data-testid="slot-stepper">
+            <h1>September 2026</h1>
+          </div>
+        }
+        eyebrow="2 parents · 3 subs"
+        eyebrowTestId="counts-badge"
+        trailing={<div data-testid="slot-trailing" />}
+        tabs={<div data-testid="slot-tabs" />}
+      />
+    );
+
+    // The month label inside the stepper IS the page title — there is
+    // no separate title row.
+    expect(
+      screen.getByRole("heading", { name: "September 2026" })
+    ).toBeInTheDocument();
+    const [stepper, chip, trailing, tabs] = orderOf(
+      "slot-stepper",
+      "counts-badge",
+      "slot-trailing",
+      "slot-tabs"
+    );
+    expect(stepper).toBeGreaterThan(-1);
+    expect(chip).toBeGreaterThan(stepper);
+    expect(trailing).toBeGreaterThan(chip);
+    expect(tabs).toBeGreaterThan(trailing);
+  });
+
+  it("dense mode renders no standalone title — the h1 comes from the stepper", () => {
+    render(
+      <PageHeader
+        testId="page-header"
+        density="dense"
+        stepper={<div data-testid="slot-stepper" />}
+      />
+    );
+
+    expect(screen.queryByRole("heading")).not.toBeInTheDocument();
+    expect(screen.getByTestId("slot-stepper")).toBeInTheDocument();
+  });
+});

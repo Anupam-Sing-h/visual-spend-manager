@@ -1,0 +1,130 @@
+import { expect, test, type Page } from "@playwright/test";
+import { dismissOnboardingIfPresent } from "./helpers";
+
+/** Cap Food & Dining at ₹1 through the real edit drawer. */
+async function capFoodAtOne(page: Page): Promise<void> {
+  await page.goto("/categories");
+  await expect(page.getByTestId("manager-root")).toBeVisible({ timeout: 15000 });
+  await page.getByTestId("edit-Food & Dining").click();
+  await expect(page.getByTestId("category-edit-drawer")).toBeVisible({ timeout: 10000 });
+  await page.getByTestId("drawer-cap").fill("1");
+  await page.getByTestId("drawer-save").click();
+  await expect(page.getByTestId("category-edit-drawer")).toBeHidden({ timeout: 8000 });
+}
+
+/** Log ₹42.50 into Groceries. FAB lives on / only — hop there and back. */
+async function logGroceriesExpense(page: Page): Promise<void> {
+  await page.goto("/");
+  await expect(page.getByTestId("calendar-grid")).toBeVisible();
+  await dismissOnboardingIfPresent(page);
+  await page.getByTestId("fab").click();
+  await expect(page.getByTestId("sheet-content")).toBeVisible({ timeout: 10000 });
+  for (const key of ["4", "2", ".", "5"]) {
+    await page.getByTestId(`key-${key}`).click();
+  }
+  const toggle = page.getByTestId("browse-toggle");
+  if ((await toggle.getAttribute("aria-pressed")) === "false") {
+    await toggle.click();
+  }
+  await page.getByTestId("browse-parent").first().click();
+  await page.getByTestId("browse-leaf").first().click();
+  // Leaf select auto-saves — never touch quick-log-save-button (detaches mid-click).
+  await expect(page.getByTestId("sheet-content")).toBeHidden({ timeout: 8000 });
+}
+
+/** Over-budget month: Food capped at ₹1 with ₹42.50 of Groceries spend. */
+async function seedOverspend(page: Page): Promise<void> {
+  await page.goto("/");
+  await expect(page.getByTestId("calendar-grid")).toBeVisible();
+  // Complete onboarding step 1 with a ₹40 month budget: Skip leaves the
+  // month uncapped and the KPI chip only renders once a cap exists. ₹40
+  // sits under the ₹42.50 seed spend, so the chip reads "over".
+  const flow = page.getByTestId("onboarding-flow");
+  await expect(flow).toBeVisible({ timeout: 8000 });
+  for (const key of ["4", "0"]) {
+    await page.getByTestId(`key-${key}`).click();
+  }
+  await page.getByTestId("onboarding-budget-save").click();
+  await page.getByTestId("onboarding-skip").click();
+  await expect(flow).toBeHidden({ timeout: 5000 });
+  await capFoodAtOne(page);
+  await logGroceriesExpense(page);
+  await page.goto("/");
+  await expect(page.getByTestId("calendar-grid")).toBeVisible({ timeout: 15000 });
+}
+
+test.describe("overspend quick-adjust", () => {
+  test("over chip opens the sheet with the driving category", async ({ page }) => {
+    await seedOverspend(page);
+    const chip = page.getByTestId("kpi-chip");
+    await expect(chip).toContainText("over", { timeout: 15000 });
+    await chip.click();
+    const sheet = page.getByTestId("overspend-sheet");
+    await expect(sheet).toBeVisible({ timeout: 10000 });
+    await expect(sheet).toContainText("Food & Dining");
+    await expect(page.getByTestId(/overspend-row-/).first()).toBeVisible();
+  });
+
+  test("raising the cap clears the sheet drivers live", async ({ page }) => {
+    await seedOverspend(page);
+    await expect(page.getByTestId("kpi-chip")).toContainText("over", { timeout: 15000 });
+    await page.getByTestId("kpi-chip").click();
+    await expect(page.getByTestId("overspend-sheet")).toBeVisible({ timeout: 10000 });
+    await page.getByTestId(/overspend-edit-/).first().click();
+    await page.getByTestId(/overspend-cap-/).first().fill("100");
+    await page.getByTestId(/overspend-save-/).first().click();
+    // The ₹1 Food cap rises to ₹100, so no parent is over-band anymore and
+    // the live forest repaints the sheet empty — while the ₹40 month budget
+    // still binds at KPI level (two-level semantics, by design).
+    await expect(page.getByTestId("overspend-sheet")).toContainText("No categories exceed their category caps", {
+      timeout: 15000,
+    });
+    await page.getByRole("button", { name: "Done" }).click();
+    await expect(page.getByTestId("overspend-sheet")).toBeHidden({ timeout: 10000 });
+    // Dexie live propagation repaints the banner behind the closed sheet.
+    await expect(page.getByTestId("kpi-chip")).toContainText("over", { timeout: 15000 });
+  });
+
+  test("uncapped spending is visible and editing the monthly budget clears its warning live", async ({ page }) => {
+    await seedOverspend(page);
+    await page.goto("/categories");
+    await expect(page.getByTestId("manager-root")).toBeVisible({ timeout: 15000 });
+    await page.getByTestId("edit-Food & Dining").click();
+    await page.getByTestId("drawer-cap").fill("");
+    await page.getByTestId("drawer-save").click();
+    await expect(page.getByTestId("category-edit-drawer")).toBeHidden({ timeout: 10000 });
+    await page.goto("/");
+    await expect(page.getByTestId("kpi-chip")).toContainText("over", { timeout: 15000 });
+    await page.getByTestId("kpi-chip").click();
+    await expect(page.getByTestId("uncapped-contributors")).toContainText("Food & Dining", { timeout: 15000 });
+    await expect(page.getByTestId("monthly-budget-balance")).toContainText("over monthly budget");
+    await page.getByTestId("monthly-budget-edit").click();
+    await expect(page.getByTestId("monthly-budget-input")).toHaveValue("40");
+    await page.getByTestId("monthly-budget-input").fill("100");
+    await page.getByTestId("monthly-budget-save").click();
+    await expect(page.getByTestId("monthly-budget-balance")).toContainText("left in monthly budget", { timeout: 15000 });
+    await expect(page.getByTestId("uncapped-contributors")).toHaveCount(0);
+    await expect(page.getByTestId("overspend-sheet")).toBeVisible();
+    await page.getByRole("button", { name: "Done" }).click();
+    await expect(page.getByTestId("kpi-chip")).toContainText("left", { timeout: 15000 });
+  });
+
+  test("chip is keyboard-operable", async ({ page }) => {
+    await seedOverspend(page);
+    await expect(page.getByTestId("kpi-chip")).toContainText("over", { timeout: 15000 });
+    await page.getByTestId("kpi-chip").focus();
+    await page.keyboard.press("Enter");
+    await expect(page.getByTestId("overspend-sheet")).toBeVisible({ timeout: 10000 });
+  });
+
+  test("sheet lists drivers under reduced motion", async ({ browser }) => {
+    const context = await browser.newContext({ reducedMotion: "reduce" });
+    const page = await context.newPage();
+    await seedOverspend(page);
+    await expect(page.getByTestId("kpi-chip")).toContainText("over", { timeout: 15000 });
+    await page.getByTestId("kpi-chip").click();
+    await expect(page.getByTestId("overspend-sheet")).toBeVisible({ timeout: 10000 });
+    await expect(page.getByTestId(/overspend-row-/).first()).toBeVisible();
+    await context.close();
+  });
+});

@@ -10,8 +10,9 @@ import { useAppStore } from "@/stores/useAppStore";
  * enters any route's initial JS graph. The host itself is trivially light.
  *
  * Mounted once in the shell layout (NOT per route): Quick-Log, day detail,
- * the transaction editor and bill detail must open from every tab —
- * reports, ledger and categories empty states all deep-link here. Mounting
+ * the transaction editor, bill detail and the overspend quick-adjust sheet
+ * must open from every tab — reports, ledger and categories empty states
+ * all deep-link here. Mounting
  * per route left those CTAs flipping store state that nothing rendered.
  *
  * Focus management (a11y): the element that triggered the drawer is
@@ -28,6 +29,9 @@ const TransactionEditSheet = dynamic(() =>
 );
 const BillDetailDrawer = dynamic(() =>
   import("./BillDetailDrawer").then((m) => m.BillDetailDrawer)
+);
+const OverspendSheet = dynamic(() =>
+  import("./OverspendSheet").then((m) => m.OverspendSheet)
 );
 
 export function AppDrawers() {
@@ -65,6 +69,7 @@ export function AppDrawers() {
       <QuickLogDrawer />
       <TransactionEditSheet />
       <BillDetailDrawer />
+      <OverspendSheet />
     </>
   );
 }

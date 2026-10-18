@@ -710,7 +710,7 @@ No `tailwind.config.ts`. Design tokens live in `globals.css` using the v4 `@them
 | :--- | :--- | :--- | :--- |
 | 1 | `navigator.vibrate(pattern)` — 8ms tick, 16ms commit, [10,30] error | Android Chromium only (feature-detect `typeof navigator.vibrate === 'function'`) | keypad keys, chip save, bill paid, destructive confirm |
 | 2 | Spring press states via `motion`: scale 0.97 / opacity 0.9 on pointerdown, spring release | All platforms | every interactive element |
-| 3 | Optional audio tick (WebAudio, ≤30ms, default OFF, respects silent-switch etiquette) | All | same as Tier 1 when enabled |
+| 3 | Optional audio tick (WebAudio, ≤30ms, default OFF — plays even in silent mode: WebAudio cannot read the iOS silent switch) | All | same as Tier 1 when enabled |
 
 Master switch: `hapticFeedbackEnabled` (default ON) gates all tiers simultaneously. Tier 1 silently no-ops where unsupported — code paths must never assume it fired.
 

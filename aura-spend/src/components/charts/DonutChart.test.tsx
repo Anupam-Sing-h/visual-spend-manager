@@ -54,6 +54,50 @@ describe("DonutChart proportions (S05-T04)", () => {
   });
 });
 
+describe("DonutChart sweep-in (P2-05)", () => {
+  it("segments mount inside a sweep group; geometry is untouched", () => {
+    const { container } = render(
+      <DonutChart
+        segments={SEGMENTS}
+        totalCents={TOTAL}
+        activeId={null}
+        onSelect={() => undefined}
+        centerLabel="$10.00"
+        ariaLabel="distribution"
+      />
+    );
+
+    const sweep = container.querySelector(".chart-donut-in");
+    expect(sweep).not.toBeNull();
+    // All segments ride the single sweep group (one hero per screen).
+    for (const s of SEGMENTS) {
+      expect(
+        screen.getByTestId(`donut-segment-wrap-${s.id}`).parentElement
+      ).toBe(sweep);
+    }
+    // Final dash values are unchanged by the entrance.
+    expect(
+      screen.getByTestId("donut-segment-housing").getAttribute("stroke-dasharray")
+    ).toBe(
+      `${(SEGMENTS[0]!.cents / TOTAL) * DONUT_CONSTANTS.CIRC} ${DONUT_CONSTANTS.CIRC}`
+    );
+  });
+
+  it("empty-state ring is exempt from the sweep", () => {
+    const { container } = render(
+      <DonutChart
+        segments={[]}
+        totalCents={0}
+        activeId={null}
+        onSelect={() => undefined}
+        centerLabel="—"
+        ariaLabel="empty"
+      />
+    );
+    expect(container.querySelector(".chart-donut-in")).toBeNull();
+  });
+});
+
 describe("DonutChart zero-spend empty state (S05-T04)", () => {
   it("renders the documented empty-state ring with no NaN paths", () => {
     render(

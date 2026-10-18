@@ -1,5 +1,7 @@
-import { render, screen } from "@testing-library/react";
-import { describe, expect, it, vi } from "vitest";
+import { render, screen, fireEvent } from "@testing-library/react";
+import { describe, expect, it, vi, beforeEach, afterEach } from "vitest";
+import { act } from "react";
+import { useAppStore } from "@/stores/useAppStore";
 
 let mockPathname = "/";
 
@@ -21,6 +23,11 @@ function mountAt(pathname: string) {
   mockPathname = pathname;
   return render(<FloatingActionButton />);
 }
+
+// Earlier tests press the FAB (opening Quick-Log); never leak drawer state.
+beforeEach(() => {
+  act(() => useAppStore.getState().closeDrawer());
+});
 
 describe("FloatingActionButton visibility (S01-T05)", () => {
   it("renders on calendar-context routes with an accessible name", () => {
@@ -98,5 +105,84 @@ describe("FloatingActionButton page-owned instances", () => {
     expect(onPress).toHaveBeenCalledTimes(1);
     unmount();
     mockPathname = "/";
+  });
+});
+
+describe("FloatingActionButton scroll tuck (P2-04)", () => {
+  const scrollYDesc = Object.getOwnPropertyDescriptor(window, "scrollY");
+
+  beforeEach(() => {
+    mockPathname = "/";
+    act(() => useAppStore.getState().closeDrawer());
+    Object.defineProperty(window, "scrollY", {
+      configurable: true,
+      writable: true,
+      value: 0,
+    });
+  });
+
+  afterEach(() => {
+    if (scrollYDesc !== undefined) {
+      Object.defineProperty(window, "scrollY", scrollYDesc);
+    }
+    act(() => useAppStore.getState().closeDrawer());
+    mockPathname = "/";
+  });
+
+  function setScrollY(y: number) {
+    Object.defineProperty(window, "scrollY", {
+      configurable: true,
+      writable: true,
+      value: y,
+    });
+    fireEvent.scroll(window);
+  }
+
+  it("tucks on scroll-down past the top zone, returns on scroll-up", () => {
+    const { unmount } = mountAt("/");
+    const wrap = screen.getByTestId("fab-wrap");
+    const fab = screen.getByTestId("fab");
+    expect(wrap).toHaveAttribute("aria-hidden", "false");
+
+    act(() => setScrollY(400));
+    expect(wrap).toHaveAttribute("aria-hidden", "true");
+    // Tucked chrome is aria-hidden: assert by testid, not role.
+    expect(fab).toHaveAttribute("tabindex", "-1");
+
+    act(() => setScrollY(100));
+    expect(wrap).toHaveAttribute("aria-hidden", "false");
+    unmount();
+  });
+
+  it("page-owned instances tuck too (consistent chrome everywhere)", () => {
+    mockPathname = "/settings";
+    const { unmount } = render(
+      <FloatingActionButton
+        label="Add category"
+        testId="categories-create-fab"
+        visible
+      />
+    );
+    act(() => setScrollY(900));
+    expect(screen.getByTestId("fab-wrap")).toHaveAttribute(
+      "aria-hidden",
+      "true"
+    );
+    act(() => setScrollY(0));
+    expect(screen.getByTestId("fab-wrap")).toHaveAttribute(
+      "aria-hidden",
+      "false"
+    );
+    unmount();
+  });
+
+  it("hides behind an open drawer and returns on close", () => {
+    const { unmount } = mountAt("/");
+    const wrap = screen.getByTestId("fab-wrap");
+    act(() => useAppStore.getState().openQuickLog());
+    expect(wrap).toHaveAttribute("aria-hidden", "true");
+    act(() => useAppStore.getState().closeDrawer());
+    expect(wrap).toHaveAttribute("aria-hidden", "false");
+    unmount();
   });
 });

@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { LedgerView } from "./LedgerView";
 import { resetDatabaseForTests } from "@/services/storage/DexieDatabase";
 import { DexieRepository } from "@/services/storage/DexieRepository";
+import { StorageProvider } from "@/components/providers/StorageProvider";
 import { useAppStore } from "@/stores/useAppStore";
 import { currentIsoDate } from "@/hooks/useCalendarMatrix";
 import { addIsoDays } from "@/utils/weekDates";
@@ -21,6 +22,10 @@ let catId: string;
 beforeEach(async () => {
   await resetDatabaseForTests();
   repo = new DexieRepository();
+  // Pin USD: the StorageProvider boot-seed would otherwise create the
+  // first-boot INR settings row (production always has it; bare renders
+  // used to fall back to USD).
+  await repo.updateSettings({ currencyCode: "USD" });
   localStorage.clear();
   useAppStore.setState({
     activeMonth: "2026-08",
@@ -46,7 +51,11 @@ describe("Ledger grouping, sticky headers & windowing (S05-T10)", () => {
 
     // Patch currentIsoDate for this test via manual mock of the header formatter
     // We test the sticky header DOM directly: headers must be sticky and contain Today/Yesterday.
-    render(<LedgerView />);
+    render(
+      <StorageProvider repository={repo}>
+        <LedgerView />
+      </StorageProvider>
+    );
     await screen.findByTestId("ledger-view", {}, { timeout: 8000 });
     await waitFor(() => expect(screen.getAllByTestId("ledger-day-header")).toHaveLength(3), { timeout: 3000 });
 
@@ -69,7 +78,11 @@ describe("Ledger grouping, sticky headers & windowing (S05-T10)", () => {
   it("income rows visually distinguished and amounts tabular", async () => {
     await repo.addTransaction({ amountCents: 5000, type: "expense", date: "2026-08-14", categoryId: catId, note: "Coffee", isRecurring: false });
     await repo.addTransaction({ amountCents: 10000, type: "income", date: "2026-08-14", categoryId: catId, note: "Salary", isRecurring: false });
-    render(<LedgerView />);
+    render(
+      <StorageProvider repository={repo}>
+        <LedgerView />
+      </StorageProvider>
+    );
     await screen.findByTestId("ledger-view", {}, { timeout: 8000 });
     await waitFor(() => expect(screen.getAllByTestId("ledger-day-header")).toHaveLength(1));
 
@@ -77,7 +90,10 @@ describe("Ledger grouping, sticky headers & windowing (S05-T10)", () => {
     const incomeRow = screen.getByTestId("ledger-row-income");
     expect(expenseRow).toBeInTheDocument();
     expect(incomeRow).toBeInTheDocument();
-    expect(incomeRow.className).toMatch(/mint/);
+    // P2-02: the income tint moved off the <li> onto the swipe content face
+    // (opaque, so it can slide over the revealed actions).
+    expect(incomeRow.innerHTML).toContain("--color-mint");
+    expect(expenseRow.innerHTML).not.toContain("--color-mint");
     const incomeAmount = incomeRow.querySelector('[data-testid="ledger-row-amount"]')!;
     expect(incomeAmount.textContent).toContain("+");
     const expenseAmount = expenseRow.querySelector('[data-testid="ledger-row-amount"]')!;
@@ -89,7 +105,11 @@ describe("Ledger grouping, sticky headers & windowing (S05-T10)", () => {
   it("row tap opens the edit sheet (S03-T11 wiring)", async () => {
     const user = userEvent.setup();
     await repo.addTransaction({ amountCents: 1234, type: "expense", date: "2026-08-14", categoryId: catId, note: "Tap me", isRecurring: false });
-    render(<LedgerView />);
+    render(
+      <StorageProvider repository={repo}>
+        <LedgerView />
+      </StorageProvider>
+    );
     await screen.findByTestId("ledger-view", {}, { timeout: 8000 });
     await waitFor(() => expect(screen.getByTestId("ledger-row-button")).toBeInTheDocument());
 
@@ -103,7 +123,11 @@ describe("Ledger grouping, sticky headers & windowing (S05-T10)", () => {
     await repo.addTransaction({ amountCents: 100, type: "expense", date: "2026-08-14", categoryId: catId, isRecurring: false });
     await repo.addTransaction({ amountCents: 200, type: "expense", date: "2026-08-14", categoryId: catId, isRecurring: false });
     await repo.addTransaction({ amountCents: 300, type: "expense", date: "2026-08-13", categoryId: catId, isRecurring: false });
-    render(<LedgerView />);
+    render(
+      <StorageProvider repository={repo}>
+        <LedgerView />
+      </StorageProvider>
+    );
     await screen.findByTestId("ledger-view", {}, { timeout: 8000 });
     await waitFor(() => expect(screen.getAllByTestId("ledger-day-group")).toHaveLength(2));
 
@@ -143,7 +167,11 @@ describe("Ledger grouping, sticky headers & windowing (S05-T10)", () => {
     const seedMs = performance.now() - startSeed;
 
     const renderStart = performance.now();
-    render(<LedgerView />);
+    render(
+      <StorageProvider repository={repo}>
+        <LedgerView />
+      </StorageProvider>
+    );
     await screen.findByTestId("ledger-view", {}, { timeout: 8000 });
     await waitFor(() => expect(screen.getAllByTestId("ledger-day-group").length).toBeGreaterThan(0), { timeout: 8000 });
     const renderMs = performance.now() - renderStart;
