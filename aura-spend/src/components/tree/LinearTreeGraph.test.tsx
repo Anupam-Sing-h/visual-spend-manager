@@ -1,6 +1,6 @@
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { LinearTreeGraph, MIN_FIT_SCALE, cascadeDelaysFor } from "./LinearTreeGraph";
 import type { CategoryNode, CategoryTreeItem } from "@/types/models";
 import {
@@ -386,6 +386,100 @@ describe("LinearTreeGraph folded cards (P2-06)", () => {
 });
 
 describe("LinearTreeGraph pinch zoom (P2-06 · D11)", () => {
+  function camera() {
+    const layer = screen.getByTestId("tree-pan-layer");
+    const values = layer.style.transform.match(/translate3d\(([-\d.e]+)px, ([-\d.e]+)px, 0\) scale\(([-\d.e]+)\)/)!;
+    return { x: Number(values[1]), y: Number(values[2]), scale: Number(values[3]) };
+  }
+
+  async function offsetCanvas(narrow: boolean) {
+    if (narrow) {
+      vi.stubGlobal("ResizeObserver", class {
+        constructor(private cb: ResizeObserverCallback) {}
+        observe(): void {
+          this.cb([{ contentRect: { width: 50 } } as ResizeObserverEntry], this as unknown as ResizeObserver);
+        }
+        disconnect(): void {}
+        unobserve(): void {}
+      });
+    }
+    renderGraph();
+    const canvas = await screen.findByTestId("tree-canvas");
+    vi.spyOn(canvas, "getBoundingClientRect").mockReturnValue({
+      left: 40, top: 200, right: 440, bottom: 500, width: 400, height: 300,
+      x: 40, y: 200, toJSON: () => ({}),
+    });
+    expect(camera().scale).toBe(narrow ? 0.5 : 0.75);
+    return canvas;
+  }
+
+  it.each([false, true])("touch zoom preserves a local anchor and reaches both bounds (narrow=%s)", async (narrow) => {
+    try {
+      const canvas = await offsetCanvas(narrow);
+      const startScale = camera().scale;
+      fireEvent.pointerDown(canvas, { pointerId: 1, clientX: 140, clientY: 300 });
+      fireEvent.pointerDown(canvas, { pointerId: 2, clientX: 240, clientY: 300 });
+      // Midpoint stays at canvas-local (150, 100), even though events are viewport-relative.
+      fireEvent.pointerMove(canvas, { pointerId: 1, clientX: -10, clientY: 300 });
+      fireEvent.pointerMove(canvas, { pointerId: 2, clientX: 390, clientY: 300 });
+      expect(camera().scale).toBe(1.5);
+      expect(camera().x).toBeCloseTo(150 * (1 - 1.5 / startScale));
+      expect(camera().y).toBeCloseTo(100 * (1 - 1.5 / startScale));
+
+      fireEvent.pointerMove(canvas, { pointerId: 1, clientX: 185, clientY: 300 });
+      fireEvent.pointerMove(canvas, { pointerId: 2, clientX: 195, clientY: 300 });
+      expect(camera().scale).toBe(0.5);
+      expect(camera().x).toBeCloseTo(150 * (1 - 0.5 / startScale));
+      expect(camera().y).toBeCloseTo(100 * (1 - 0.5 / startScale));
+      fireEvent.pointerUp(canvas, { pointerId: 1 });
+      fireEvent.pointerUp(canvas, { pointerId: 2 });
+
+      // A new pinch starts from the clamped effective floor, not an unclamped factor.
+      fireEvent.pointerDown(canvas, { pointerId: 1, clientX: 140, clientY: 300 });
+      fireEvent.pointerDown(canvas, { pointerId: 2, clientX: 240, clientY: 300 });
+      fireEvent.pointerMove(canvas, { pointerId: 1, clientX: 90, clientY: 300 });
+      fireEvent.pointerMove(canvas, { pointerId: 2, clientX: 290, clientY: 300 });
+      expect(camera().scale).toBe(1);
+      expect(camera().x).toBeCloseTo(150 * (1 - 1 / startScale));
+      expect(camera().y).toBeCloseTo(100 * (1 - 1 / startScale));
+    } finally {
+      vi.restoreAllMocks();
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it.each([false, true])("wheel zoom uses effective scale and local anchor (narrow=%s)", async (narrow) => {
+    try {
+      const canvas = await offsetCanvas(narrow);
+      const startScale = camera().scale;
+      fireEvent.wheel(canvas, { ctrlKey: true, clientX: 190, clientY: 300, deltaY: -Math.log(10) * 100 });
+      expect(camera().scale).toBe(1.5);
+      expect(camera().x).toBeCloseTo(150 * (1 - 1.5 / startScale));
+      expect(camera().y).toBeCloseTo(100 * (1 - 1.5 / startScale));
+      fireEvent.wheel(canvas, { ctrlKey: true, clientX: 190, clientY: 300, deltaY: -Math.log(2 / 3) * 100 });
+      expect(camera().scale).toBe(1);
+      expect(camera().x).toBeCloseTo(150 * (1 - 1 / startScale));
+      expect(camera().y).toBeCloseTo(100 * (1 - 1 / startScale));
+      fireEvent.wheel(canvas, { metaKey: true, clientX: 190, clientY: 300, deltaY: Math.log(10) * 100 });
+      expect(camera().scale).toBe(0.5);
+      expect(camera().x).toBeCloseTo(150 * (1 - 0.5 / startScale));
+      expect(camera().y).toBeCloseTo(100 * (1 - 0.5 / startScale));
+    } finally {
+      vi.restoreAllMocks();
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it("two-finger midpoint travel pans without changing scale", async () => {
+    renderGraph();
+    const canvas = await screen.findByTestId("tree-canvas");
+    fireEvent.pointerDown(canvas, { pointerId: 1, clientX: 100, clientY: 100 });
+    fireEvent.pointerDown(canvas, { pointerId: 2, clientX: 200, clientY: 100 });
+    fireEvent.pointerMove(canvas, { pointerId: 1, clientX: 120, clientY: 130 });
+    fireEvent.pointerMove(canvas, { pointerId: 2, clientX: 220, clientY: 130 });
+    expect(camera()).toEqual({ x: 20, y: 30, scale: 0.75 });
+  });
+
   it("two-pointer drag scales the canvas focal-stably", async () => {
     renderGraph();
     const canvas = await screen.findByTestId("tree-canvas");

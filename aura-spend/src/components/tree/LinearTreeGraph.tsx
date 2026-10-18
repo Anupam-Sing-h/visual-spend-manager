@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useReducedMotion } from "motion/react";
 import { Crosshair, Expand, FoldVertical, Minus, Plus, Shrink } from "lucide-react";
 import type { SupportedCurrency } from "@/utils/money";
@@ -88,12 +88,12 @@ export function LinearTreeGraph({
   // focal-stable math (zoomAtPoint). No animation — direct manipulation is
   // inherently reduced-motion-safe.
   const [pinch, setPinch] = useState(1);
-  const pinchRef = useRef(1);
   const pointersRef = useRef(new Map<number, ZoomPoint>());
   const pinchBaseRef = useRef<{
     dist: number;
     scale: number;
     pan: ZoomPoint;
+    focal: ZoomPoint;
   } | null>(null);
   const panRef = useRef<HTMLDivElement>(null);
   const dragState = useRef<{
@@ -287,12 +287,23 @@ export function LinearTreeGraph({
     canvasWidth > 0 && layout.width > 0
       ? Math.max(MIN_FIT_SCALE, Math.min(1, (canvasWidth - 8) / layout.width))
       : 1;
-  // D11: pinch is clamped [0.5, 1.5] at the source AND the final product is
-  // clamped — fit(0.5) × step(0.5) × pinch(0.5) must never void the
-  // hit-zone floor. Rounded to 4dp so float dust can't break string asserts.
+  // D11 bounds apply to the effective scale, not the pinch multiplier.
+  // A narrow fitted canvas may need a multiplier >1.5 to reach 1.5×.
+  const baseScale = fitScale * ZOOM_STEPS[zoomIndex]!;
   const renderScale =
-    Math.round(clampRenderScale(fitScale * ZOOM_STEPS[zoomIndex]! * pinch) * 1e4) /
+    Math.round(clampRenderScale(baseScale * pinch) * 1e4) /
     1e4;
+  const scaleLiveRef = useRef(renderScale);
+  scaleLiveRef.current = renderScale;
+  const baseScaleLiveRef = useRef(baseScale);
+  baseScaleLiveRef.current = baseScale;
+
+  const applyGestureZoom = useCallback((scale: number, nextPan: ZoomPoint): void => {
+    scaleLiveRef.current = scale;
+    panLiveRef.current = nextPan;
+    setPinch(scale / baseScaleLiveRef.current);
+    setPan(nextPan);
+  }, []);
 
   // Spotlight camera: pan to the first offender once layout + scale settle.
   useEffect(() => {
@@ -306,7 +317,6 @@ export function LinearTreeGraph({
   }, [spotOn, spotTargetId, layout, renderScale, canvasHeight]);
 
   function resetPinch(): void {
-    pinchRef.current = 1;
     setPinch(1);
     pinchBaseRef.current = null;
     pointersRef.current.clear();
@@ -350,9 +360,10 @@ export function LinearTreeGraph({
 
   function pinchFocal(): ZoomPoint {
     const [a, b] = [...pointersRef.current.values()];
+    const rect = canvasRef.current!.getBoundingClientRect();
     return {
-      x: ((a?.x ?? 0) + (b?.x ?? 0)) / 2,
-      y: ((a?.y ?? 0) + (b?.y ?? 0)) / 2,
+      x: ((a?.x ?? 0) + (b?.x ?? 0)) / 2 - rect.left,
+      y: ((a?.y ?? 0) + (b?.y ?? 0)) / 2 - rect.top,
     };
   }
 
@@ -365,8 +376,9 @@ export function LinearTreeGraph({
       dragState.current = null;
       pinchBaseRef.current = {
         dist: pinchDist(),
-        scale: pinchRef.current,
+        scale: scaleLiveRef.current,
         pan: panLiveRef.current,
+        focal: pinchFocal(),
       };
       return;
     }
@@ -389,12 +401,14 @@ export function LinearTreeGraph({
       const next = zoomAtPoint({
         scale: base.scale,
         pan: base.pan,
-        focal,
+        focal: base.focal,
         factor: pinchDist() / base.dist,
       });
-      pinchRef.current = next.scale;
-      setPinch(next.scale);
-      setPan(next.pan);
+      // Follow midpoint travel as well as spreading, from one fixed baseline.
+      applyGestureZoom(next.scale, {
+        x: next.pan.x + focal.x - base.focal.x,
+        y: next.pan.y + focal.y - base.focal.y,
+      });
       return;
     }
     const d = dragState.current;
@@ -442,18 +456,16 @@ export function LinearTreeGraph({
       e.preventDefault();
       const rect = el.getBoundingClientRect();
       const next = zoomAtPoint({
-        scale: pinchRef.current,
+        scale: scaleLiveRef.current,
         pan: panLiveRef.current,
         focal: { x: e.clientX - rect.left, y: e.clientY - rect.top },
         factor: Math.exp(-e.deltaY * 0.01),
       });
-      pinchRef.current = next.scale;
-      setPinch(next.scale);
-      setPan(next.pan);
+      applyGestureZoom(next.scale, next.pan);
     };
     el.addEventListener("wheel", onWheel, { passive: false });
     return () => el.removeEventListener("wheel", onWheel);
-  }, []);
+  }, [applyGestureZoom]);
 
   function resetZoom(): void {
     resetPinch();
