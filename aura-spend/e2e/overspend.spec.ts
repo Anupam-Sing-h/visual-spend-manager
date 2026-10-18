@@ -76,13 +76,37 @@ test.describe("overspend quick-adjust", () => {
     // The ₹1 Food cap rises to ₹100, so no parent is over-band anymore and
     // the live forest repaints the sheet empty — while the ₹40 month budget
     // still binds at KPI level (two-level semantics, by design).
-    await expect(page.getByTestId("overspend-sheet")).toContainText("Back on track", {
+    await expect(page.getByTestId("overspend-sheet")).toContainText("No categories exceed their category caps", {
       timeout: 15000,
     });
     await page.getByRole("button", { name: "Done" }).click();
     await expect(page.getByTestId("overspend-sheet")).toBeHidden({ timeout: 10000 });
     // Dexie live propagation repaints the banner behind the closed sheet.
     await expect(page.getByTestId("kpi-chip")).toContainText("over", { timeout: 15000 });
+  });
+
+  test("uncapped spending is visible and editing the monthly budget clears its warning live", async ({ page }) => {
+    await seedOverspend(page);
+    await page.goto("/categories");
+    await expect(page.getByTestId("manager-root")).toBeVisible({ timeout: 15000 });
+    await page.getByTestId("edit-Food & Dining").click();
+    await page.getByTestId("drawer-cap").fill("");
+    await page.getByTestId("drawer-save").click();
+    await expect(page.getByTestId("category-edit-drawer")).toBeHidden({ timeout: 10000 });
+    await page.goto("/");
+    await expect(page.getByTestId("kpi-chip")).toContainText("over", { timeout: 15000 });
+    await page.getByTestId("kpi-chip").click();
+    await expect(page.getByTestId("uncapped-contributors")).toContainText("Food & Dining", { timeout: 15000 });
+    await expect(page.getByTestId("monthly-budget-balance")).toContainText("over monthly budget");
+    await page.getByTestId("monthly-budget-edit").click();
+    await expect(page.getByTestId("monthly-budget-input")).toHaveValue("40");
+    await page.getByTestId("monthly-budget-input").fill("100");
+    await page.getByTestId("monthly-budget-save").click();
+    await expect(page.getByTestId("monthly-budget-balance")).toContainText("left in monthly budget", { timeout: 15000 });
+    await expect(page.getByTestId("uncapped-contributors")).toHaveCount(0);
+    await expect(page.getByTestId("overspend-sheet")).toBeVisible();
+    await page.getByRole("button", { name: "Done" }).click();
+    await expect(page.getByTestId("kpi-chip")).toContainText("left", { timeout: 15000 });
   });
 
   test("chip is keyboard-operable", async ({ page }) => {

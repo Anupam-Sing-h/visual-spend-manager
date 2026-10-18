@@ -8,7 +8,11 @@ import { useCategoryForest } from "@/hooks/useCategoryTree";
 import { overBudgetParents } from "@/components/categories/categoryList";
 import { displayCents } from "@/components/categories/displayCents";
 import { useRepository } from "@/components/providers/StorageProvider";
-import { useLiveSettings } from "@/services/storage/live";
+import {
+  useLiveBudgetForMonth,
+  useLiveDailySpend,
+  useLiveSettings,
+} from "@/services/storage/live";
 import { useHapticFeedback } from "@/hooks/useHapticFeedback";
 import { parseAmountToCents, type SupportedCurrency } from "@/utils/money";
 import { useAppStore } from "@/stores/useAppStore";
@@ -38,21 +42,26 @@ function capToDisplay(cents: Cents): string {
  *
  * Raising the cap here repaints live: Dexie live queries push the new
  * rollup into every subscriber, so a fixed row drops out of the list on
- * its own and the KPI chip follows. The sheet stays open — no toast, no
+ * its own. Category caps do not change the overall monthly budget.
+ * The sheet stays open — no toast, no
  * navigation, nothing added to the log path (I15).
  */
 function OverspendRow({
   item,
   currency,
+  contributor = false,
 }: {
   item: CategoryTreeItem;
   currency: SupportedCurrency;
+  contributor?: boolean;
 }) {
   const getRepository = useRepository();
   const haptics = useHapticFeedback();
   const [editing, setEditing] = useState(false);
   const [capInput, setCapInput] = useState(() =>
-    capToDisplay(item.totalBudgetCapCents)
+    item.monthlyBudgetCapCents === undefined
+      ? ""
+      : capToDisplay(item.monthlyBudgetCapCents)
   );
   const [saving, setSaving] = useState(false);
 
@@ -97,36 +106,44 @@ function OverspendRow({
             {item.name}
           </p>
           <p className="text-label tabular text-text-secondary currency-sensitive">
-            <Money
-              cents={displayCents(item.totalMonthlySpentCents)}
-              currency={currency}
-              precision="auto"
-              srCents={item.totalMonthlySpentCents}
-            />{" "}
-            of{" "}
-            <Money
-              cents={displayCents(item.totalBudgetCapCents)}
-              currency={currency}
-              precision="auto"
-              srCents={item.totalBudgetCapCents}
-            />
+            {contributor ? "No category cap" : (
+              <>
+                <Money
+                  cents={displayCents(item.totalMonthlySpentCents)}
+                  currency={currency}
+                  precision="auto"
+                  srCents={item.totalMonthlySpentCents}
+                />{" "}
+                of{" "}
+                <Money
+                  cents={displayCents(item.totalBudgetCapCents)}
+                  currency={currency}
+                  precision="auto"
+                  srCents={item.totalBudgetCapCents}
+                />
+              </>
+            )}
           </p>
         </div>
         <div className="shrink-0 text-right">
           <p className="text-body font-bold tabular text-coral currency-sensitive">
             <Money
-              cents={displayCents(overCents)}
+              cents={displayCents(contributor ? item.totalMonthlySpentCents : overCents)}
               currency={currency}
               precision="auto"
-              srCents={overCents}
+              srCents={contributor ? item.totalMonthlySpentCents : overCents}
             />{" "}
-            over
+            {contributor ? "spent" : "over"}
           </p>
           <button
             type="button"
             data-testid={`overspend-edit-${item.id}`}
             onClick={() => {
-              setCapInput(capToDisplay(item.totalBudgetCapCents));
+              setCapInput(
+                item.monthlyBudgetCapCents === undefined
+                  ? ""
+                  : capToDisplay(item.monthlyBudgetCapCents)
+              );
               setEditing((v) => !v);
             }}
             aria-expanded={editing}
@@ -137,13 +154,19 @@ function OverspendRow({
         </div>
       </div>
 
+      {contributor && (
+        <p className="mt-2 text-label text-text-secondary">
+          Contributes to monthly overspend
+        </p>
+      )}
+
       {editing && (
         <div className="mt-2 flex items-center gap-2 border-t border-hairline pt-3">
           <label
             htmlFor={`overspend-cap-${item.id}`}
             className="flex-1 text-label font-medium text-text-secondary"
           >
-            Monthly cap — empty removes it
+            Own monthly cap — empty removes it; child caps stay
           </label>
           <div className="flex items-center gap-1 rounded-xl border border-hairline bg-canvas px-3 py-1.5 focus-within:border-accent">
             <span className="text-sm font-semibold text-text-secondary">
@@ -181,11 +204,129 @@ function OverspendRow({
   );
 }
 
+function MonthlyBudgetEditor({
+  month,
+  currency,
+}: {
+  month: string;
+  currency: SupportedCurrency;
+}) {
+  const getRepository = useRepository();
+  const haptics = useHapticFeedback();
+  const [editing, setEditing] = useState(false);
+  const [input, setInput] = useState("");
+  const [saving, setSaving] = useState(false);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const parsed = parseAmountToCents(input);
+  const invalid = parsed === null || parsed <= 0;
+
+  async function toggleEdit(): Promise<void> {
+    if (loading || saving) return;
+    setError(null);
+    if (editing) {
+      setEditing(false);
+      return;
+    }
+    setLoading(true);
+    try {
+      // The live summary hook uses undefined for both loading and absence.
+      // Await a repository read before prefilling so slow reads never look
+      // like a missing cap; this also picks up the latest persisted value.
+      const repository = await getRepository();
+      const latest = await repository.getBudgetForMonth(month);
+      setInput(latest ? capToDisplay(latest.totalBudgetCapCents) : "");
+      setEditing(true);
+    } catch {
+      setError("Could not load the monthly budget. Please try again.");
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  async function save(): Promise<void> {
+    if (parsed === null || parsed <= 0 || saving) return;
+    setSaving(true);
+    setError(null);
+    try {
+      const repository = await getRepository();
+      // Partial upsert preserves daily override/payday and other months.
+      await repository.setMonthlyBudget({
+        monthYear: month,
+        totalBudgetCapCents: parsed,
+      });
+      haptics.commit();
+      setEditing(false);
+    } catch {
+      setError("Could not save the monthly budget. Please try again.");
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  return (
+    <div className="mt-3">
+      <button
+        type="button"
+        data-testid="monthly-budget-edit"
+        aria-expanded={editing}
+        disabled={saving || loading}
+        aria-busy={loading}
+        onClick={() => void toggleEdit()}
+        className="min-h-11 text-label font-semibold text-accent"
+      >
+        {loading ? "Loading monthly budget…" : editing ? "Cancel monthly budget edit" : "Edit monthly budget"}
+      </button>
+      {editing && (
+        <form
+          onSubmit={(event) => {
+            event.preventDefault();
+            void save();
+          }}
+          className="flex flex-col gap-2"
+        >
+          <label htmlFor="overspend-monthly-budget" className="text-label text-text-secondary">
+            Overall monthly budget ({currency})
+          </label>
+          <div className="flex flex-wrap items-center gap-2">
+            <input
+              id="overspend-monthly-budget"
+              data-testid="monthly-budget-input"
+              inputMode="decimal"
+              value={input}
+              disabled={saving}
+              onChange={(event) => {
+                setInput(event.target.value);
+                setError(null);
+              }}
+              aria-invalid={invalid || undefined}
+              aria-describedby="monthly-budget-help"
+              className="min-h-11 min-w-0 flex-1 rounded-xl border border-hairline bg-canvas px-3 text-body tabular text-text-primary"
+            />
+            <button
+              type="submit"
+              data-testid="monthly-budget-save"
+              disabled={invalid || saving}
+              className="min-h-11 rounded-xl bg-accent px-4 text-label font-semibold text-on-accent disabled:opacity-40"
+            >
+              {saving ? "Saving…" : "Save monthly budget"}
+            </button>
+          </div>
+          <p id="monthly-budget-help" className="text-label text-text-secondary">
+            Enter an amount greater than zero. Category caps stay separate.
+          </p>
+        </form>
+      )}
+      {error && <p role="alert" className="text-label text-coral">{error}</p>}
+    </div>
+  );
+}
+
 /**
  * Budget quick-adjust sheet (P2-09 · PRD FR-CAL-05 follow-up).
  *
  * Opens from the collapsed KPI banner's over-budget chip and lists the
- * parent categories driving the month's overspend, biggest overage first,
+ * overall monthly budget plus capped and uncapped category contributors,
  * each with inline cap editing. Hosted as a dynamic entry in AppDrawers
  * so none of this — forest query, badges, cap form — enters any route's
  * initial JS.
@@ -196,11 +337,35 @@ export function OverspendSheet() {
   const open = activeDrawer?.name === "overspend";
   const month = activeDrawer?.name === "overspend" ? activeDrawer.month : undefined;
 
-  // Hooks stay alive while closed (rules-of-hooks); undefined month builds
-  // a zero-spend tree, so the closed sheet costs one cheap categories read.
+  return (
+    <SheetShell
+      open={open}
+      onOpenChange={(next) => {
+        if (!next) closeDrawer();
+      }}
+      title="Over budget — quick adjust"
+      description={month === undefined
+        ? undefined
+        : `Adjust the ${formatSheetMonth(month)} monthly budget and review category spending.`}
+    >
+      {month !== undefined && <OverspendContent key={month} month={month} />}
+    </SheetShell>
+  );
+}
+
+// Mount per drawer month: subscriptions and unsaved edits cannot leak across months.
+function OverspendContent({ month }: { month: string }) {
+  const closeDrawer = useAppStore((s) => s.closeDrawer);
   const forest = useCategoryForest(month);
+  const budget = useLiveBudgetForMonth(month);
+  const dailySpend = useLiveDailySpend(month);
   const settings = useLiveSettings();
   const currency: SupportedCurrency = settings?.currencyCode ?? "USD";
+  const spentCents = dailySpend === undefined
+    ? null
+    : Object.values(dailySpend).reduce((sum, cents) => sum + cents, 0);
+  const capCents = budget?.totalBudgetCapCents ?? 0;
+  const monthOver = capCents > 0 && spentCents !== null && spentCents > capCents;
 
   const drivers = useMemo<CategoryTreeItem[] | undefined>(() => {
     if (!forest) return undefined;
@@ -213,57 +378,34 @@ export function OverspendSheet() {
     );
   }, [forest]);
 
-  const totalOver = useMemo(
-    () =>
-      drivers === undefined
-        ? null
-        : drivers.reduce(
-            (sum, d) => sum + (d.totalMonthlySpentCents - d.totalBudgetCapCents),
-            0
-          ),
-    [drivers]
-  );
+  const contributors = useMemo(() => {
+    if (!monthOver || !forest) return [];
+    // Roots own the rolled-up spend; never count a child again here.
+    return forest.roots
+      .filter((item) => item.totalBudgetCapCents === 0 && item.totalMonthlySpentCents > 0)
+      .sort((a, b) => b.totalMonthlySpentCents - a.totalMonthlySpentCents || a.name.localeCompare(b.name));
+  }, [forest, monthOver]);
 
   return (
-    <SheetShell
-      open={open}
-      onOpenChange={(next) => {
-        if (!next) closeDrawer();
-      }}
-      title="Over budget — quick adjust"
-      description={
-        month === undefined
-          ? undefined
-          : `Categories driving the ${formatSheetMonth(month)} overspend, with inline cap editing.`
-      }
-    >
       <div
         data-testid="overspend-sheet"
         className="flex flex-col gap-stack-gap px-container-margin pb-10 pt-2"
       >
-        <div>
-          <h2 className="text-title text-text-primary">Over budget</h2>
-          <p className="mt-1 text-body tabular text-text-secondary currency-sensitive">
-            {month !== undefined && (
-              <>
-                {formatSheetMonth(month)}
-                {totalOver !== null && totalOver > 0 && (
-                  <>
-                    {" · "}
-                    <span className="font-semibold text-coral">
-                      <Money
-                        cents={displayCents(totalOver)}
-                        currency={currency}
-                        precision="auto"
-                        srCents={totalOver}
-                      />{" "}
-                      over
-                    </span>
-                  </>
-                )}
-              </>
+        <div className="rounded-card border border-hairline bg-card px-card-padding py-3">
+          <h2 className="text-title text-text-primary">{formatSheetMonth(month)}</h2>
+          <div data-testid="monthly-budget-summary" className="mt-1 text-body tabular text-text-secondary currency-sensitive" aria-live="polite">
+            <p>
+              {spentCents === null ? "Loading spending…" : <><Money cents={spentCents} currency={currency} precision="auto" /> spent</>}
+              {capCents > 0 && <> of <Money cents={capCents} currency={currency} precision="auto" /></>}
+            </p>
+            {spentCents !== null && capCents > 0 && (
+              <p className={monthOver ? "font-semibold text-coral" : "text-text-primary"} data-testid="monthly-budget-balance">
+                <Money cents={Math.abs(spentCents - capCents)} currency={currency} precision="auto" />{" "}
+                {monthOver ? "over monthly budget" : "left in monthly budget"}
+              </p>
             )}
-          </p>
+          </div>
+          <MonthlyBudgetEditor month={month} currency={currency} />
         </div>
 
         {drivers === undefined ? (
@@ -282,35 +424,31 @@ export function OverspendSheet() {
             ))}
           </div>
         ) : drivers.length === 0 ? (
-          <div className="flex flex-col items-center gap-3 py-6 text-center">
+          <div className="py-3">
             <p className="text-body text-text-primary">
-              Back on track — nothing is over budget.
+              No categories exceed their category caps.
             </p>
-            <button
-              type="button"
-              onClick={closeDrawer}
-              className="min-h-11 rounded-xl bg-accent px-6 text-body font-semibold text-on-accent"
-            >
-              Done
-            </button>
           </div>
         ) : (
           <>
+            <h3 className="text-body font-semibold text-text-primary">Over category caps</h3>
             <ul className="flex flex-col gap-2">
               {drivers.map((item) => (
                 <OverspendRow key={item.id} item={item} currency={currency} />
               ))}
             </ul>
-            <button
-              type="button"
-              onClick={closeDrawer}
-              className="min-h-11 rounded-xl border border-hairline bg-card px-4 py-2 text-body font-medium text-text-primary"
-            >
-              Done
-            </button>
           </>
         )}
+        {contributors.length > 0 && (
+          <section aria-labelledby="uncapped-spending-heading" data-testid="uncapped-contributors">
+            <h3 id="uncapped-spending-heading" className="text-body font-semibold text-text-primary">Uncapped spending</h3>
+            <p className="mb-2 text-label text-text-secondary">These amounts contribute to monthly overspend; they are not category-cap overages.</p>
+            <ul className="flex flex-col gap-2">
+              {contributors.map((item) => <OverspendRow key={item.id} item={item} currency={currency} contributor />)}
+            </ul>
+          </section>
+        )}
+        <button type="button" onClick={closeDrawer} className="min-h-11 rounded-xl border border-hairline bg-card px-4 py-2 text-body font-medium text-text-primary">Done</button>
       </div>
-    </SheetShell>
   );
 }
