@@ -7,6 +7,8 @@ import { cn } from "@/lib/cn";
 interface SheetShellProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
+  /** Let a nested confirmation consume Escape before modal dismissal. */
+  onEscapeKeyDown?: (event: KeyboardEvent) => void;
   /** Accessible name of the sheet (sr-only Drawer.Title). */
   title: string;
   description?: string;
@@ -34,6 +36,7 @@ interface SheetShellProps {
 export function SheetShell({
   open,
   onOpenChange,
+  onEscapeKeyDown,
   title,
   description,
   children,
@@ -53,6 +56,7 @@ export function SheetShell({
         style={{ backgroundColor: "var(--scrim)" }}
       />
       <Drawer.Content
+        onEscapeKeyDown={onEscapeKeyDown}
         data-testid="sheet-content"
         className={cn(
           "glass-material specular-top safe-bottom fixed inset-x-0 bottom-0 z-50 mx-auto flex max-h-[88dvh] max-w-md flex-col overflow-hidden rounded-t-[28px] outline-none",

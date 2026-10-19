@@ -1,14 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import { dismissOnboardingIfPresent } from "./helpers";
 
-/**
- * Day-Detail copy (P2-01 redirect).
- *
- * Tap already covers Log-here / View-day, so the only long-press capability
- * worth keeping — Copy total — ships as Day-Detail affordances instead: a
- * right-aligned header icon copies the day summary, and every row carries
- * an icon-only copy button. Clipboard access needs explicit grants.
- */
+/** Header copy and confirmed row deletion (#9). */
 test.use({
   contextOptions: {
     permissions: ["clipboard-read", "clipboard-write"],
@@ -76,14 +69,20 @@ test.describe("day-detail copy", () => {
     expect(pasted).toMatch(/Total spent · .*42\.50/);
   });
 
-  test("row icon copies the single transaction", async ({ page }) => {
+  test("row deletion requires confirmation and Undo restores the row", async ({ page }) => {
     await seedDayWithOneLog(page);
-
-    await page.getByTestId("day-detail-copy").first().click();
-    const pasted = await page.evaluate(() =>
-      navigator.clipboard.readText()
-    );
-    // 2-tap logs carry no note: category · amount.
-    expect(pasted).toMatch(/^Groceries · .*42\.50$/);
+    const rows = page.getByTestId("day-detail-row");
+    await expect(rows).toHaveCount(1);
+    await page.getByTestId("day-detail-delete").click();
+    await expect(rows).toHaveCount(1);
+    await page.getByRole("button", { name: "Keep it", exact: true }).click();
+    await expect(rows).toHaveCount(1);
+    await page.getByTestId("day-detail-delete").click();
+    await page.getByRole("button", { name: "Confirm delete", exact: true }).click();
+    await expect(rows).toHaveCount(0);
+    await page.getByTestId("sheet-content").getByRole("button", { name: "Undo", exact: true }).click();
+    await expect(rows).toHaveCount(1);
+    await expect(rows.first()).toContainText("42.50");
+    await expect(page.getByTestId("copy-day-summary")).toBeVisible();
   });
 });

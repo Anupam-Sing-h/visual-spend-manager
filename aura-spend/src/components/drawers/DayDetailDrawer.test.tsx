@@ -21,6 +21,9 @@ import { useAppStore } from "@/stores/useAppStore";
 const TODAY = "2026-08-14";
 
 let repo: DexieRepository;
+vi.mock("@/components/providers/StorageProvider", () => ({
+  useRepository: () => async () => repo,
+}));
 
 beforeEach(async () => {
   await resetDatabaseForTests();
@@ -210,26 +213,99 @@ describe("DayDetailDrawer (S03-T06)", () => {
       );
     });
 
-    it("row copy writes note · category · amount", async () => {
+    it("row deletion requires confirmation, updates totals and supports exact Undo", async () => {
+      const user = userEvent.setup();
+      await seedDay();
+      act(() => useAppStore.getState().openDayDetail(TODAY));
+      const snapshot = await repo.getTransactionsByDate(TODAY);
+      render(<DayDetailDrawer />);
+      const buttons = await waitFor(() => screen.getAllByTestId("day-detail-delete"));
+      expect(buttons).toHaveLength(4);
+      expect(screen.queryByTestId("day-detail-copy")).not.toBeInTheDocument();
+      await user.click(buttons[0]!);
+      expect(await repo.getTransactionsByDate(TODAY)).toEqual(snapshot);
+      await user.click(screen.getByRole("button", { name: "Keep it" }));
+      expect(await repo.getTransactionsByDate(TODAY)).toEqual(snapshot);
+      expect(buttons[0]).toHaveFocus();
+      await user.click(buttons[0]!);
+      await user.click(screen.getByRole("button", { name: "Confirm delete" }));
+      await waitFor(async () => expect(await repo.getTransactionsByDate(TODAY)).toHaveLength(3), { timeout: 10000 });
+      await waitFor(() => expect(screen.getAllByTestId("day-detail-delete")).toHaveLength(3), { timeout: 10000 });
+      expect(screen.getByText("Spent").closest("span")!.textContent).toContain("$24.50");
+      const call = toastMock.mock.calls.find(([message]) => message === "Expense deleted")!;
+      expect(call[1].duration).toBe(5000);
+      await user.click(screen.getByRole("button", { name: "Undo" }));
+      expect(screen.queryByRole("button", { name: "Undo" })).not.toBeInTheDocument();
+      await waitFor(async () => {
+        const restored = await repo.getTransactionsByDate(TODAY);
+        expect(restored.map(({ version, updatedAt, ...row }) => { void version; void updatedAt; return row; }))
+          .toEqual(snapshot.map(({ version, updatedAt, ...row }) => { void version; void updatedAt; return row; }));
+      }, { timeout: 10000 });
+      await waitFor(() => expect(screen.getAllByTestId("day-detail-delete")).toHaveLength(4), { timeout: 10000 });
+      expect(copyTextMock).not.toHaveBeenCalled();
+    });
+
+    it("only one row confirms at a time and editing remains available", async () => {
+      const user = userEvent.setup();
+      await seedDay();
+      act(() => useAppStore.getState().openDayDetail(TODAY));
+      const transactions = await repo.getTransactionsByDate(TODAY);
+      render(<DayDetailDrawer />);
+      const buttons = await waitFor(() => screen.getAllByTestId("day-detail-delete"));
+      await user.click(buttons[0]!);
+      await user.click(buttons[1]!);
+      expect(screen.getAllByRole("button", { name: "Confirm delete" })).toHaveLength(1);
+      expect(buttons[0]).toHaveAttribute("aria-expanded", "false");
+      expect(buttons[1]).toHaveAttribute("aria-expanded", "true");
+      await user.keyboard("{Escape}");
+      expect(screen.queryByRole("button", { name: "Confirm delete" })).not.toBeInTheDocument();
+      expect(await repo.getTransactionsByDate(TODAY)).toEqual(transactions);
+      await user.click(screen.getAllByTestId("day-detail-row")[0]!);
+      expect(useAppStore.getState().activeDrawer?.name).toBe("edit-transaction");
+    });
+
+    it("changing the selected day clears pending confirmation", async () => {
       const user = userEvent.setup();
       await seedDay();
       act(() => useAppStore.getState().openDayDetail(TODAY));
       render(<DayDetailDrawer />);
+      await user.click((await waitFor(() => screen.getAllByTestId("day-detail-delete")))[0]!);
+      act(() => useAppStore.getState().openDayDetail("2026-08-15"));
+      await waitFor(() => expect(screen.queryByRole("button", { name: "Confirm delete" })).not.toBeInTheDocument());
+      act(() => useAppStore.getState().openDayDetail(TODAY));
+      await waitFor(() => expect(screen.getAllByTestId("day-detail-delete").length).toBeGreaterThan(0));
+      expect(screen.queryByRole("button", { name: "Confirm delete" })).not.toBeInTheDocument();
+    });
 
-      // 3 expense rows + 1 income row, each with an icon-only copy button.
-      const buttons = await waitFor(() =>
-        screen.getAllByTestId("day-detail-copy")
-      );
-      expect(buttons).toHaveLength(4);
+    it("income deletion has an Undo button inside the open modal", async () => {
+      const user = userEvent.setup();
+      await seedDay();
+      act(() => useAppStore.getState().openDayDetail(TODAY));
+      render(<DayDetailDrawer />);
+      const buttons = await waitFor(() => screen.getAllByTestId("day-detail-delete"));
+      await user.click(buttons[buttons.length - 1]!);
+      await user.click(screen.getByRole("button", { name: "Confirm delete" }));
+      const undo = await screen.findByRole("button", { name: "Undo" });
+      expect(screen.getByTestId("sheet-content")).toContainElement(undo);
+      await waitFor(() => expect(screen.queryByTestId("day-detail-row-income")).not.toBeInTheDocument(), { timeout: 10000 });
+      undo.focus();
+      expect(undo).toHaveFocus();
+      await user.keyboard("{Enter}");
+      await waitFor(() => expect(screen.getByTestId("day-detail-row-income")).toBeInTheDocument(), { timeout: 10000 });
+    });
 
-      // Largest group first: the Shopping row carries its note.
-      await user.click(buttons[0]!);
-      expect(copyTextMock.mock.calls[0]![0]).toBe(
-        "Merino knit · Shopping · $118.00"
-      );
-      await waitFor(() =>
-        expect(toastMock).toHaveBeenCalledWith("Copied transaction")
-      );
+    it("expired inline Undo cannot restore a deleted row", async () => {
+      const user = userEvent.setup();
+      await seedDay();
+      act(() => useAppStore.getState().openDayDetail(TODAY));
+      render(<DayDetailDrawer />);
+      await user.click((await waitFor(() => screen.getAllByTestId("day-detail-delete")))[0]!);
+      await user.click(screen.getByRole("button", { name: "Confirm delete" }));
+      const undo = await screen.findByRole("button", { name: "Undo" });
+      const clock = vi.spyOn(Date, "now").mockReturnValue(Date.now() + 6000);
+      try { await user.click(undo); } finally { clock.mockRestore(); }
+      await waitFor(async () => expect(await repo.getTransactionsByDate(TODAY)).toHaveLength(3), { timeout: 10000 });
+      expect(screen.queryByRole("button", { name: "Undo" })).not.toBeInTheDocument();
     });
 
     it("empty day shows no copy affordances", async () => {
@@ -243,7 +319,7 @@ describe("DayDetailDrawer (S03-T06)", () => {
         screen.getByText("Nothing logged on this day yet.")
       ).toBeInTheDocument();
       expect(screen.queryByTestId("copy-day-summary")).not.toBeInTheDocument();
-      expect(screen.queryAllByTestId("day-detail-copy")).toHaveLength(0);
+      expect(screen.queryAllByTestId("day-detail-delete")).toHaveLength(0);
     });
 
     it("income-only day keeps the header copy route", async () => {

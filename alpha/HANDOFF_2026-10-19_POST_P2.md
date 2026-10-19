@@ -1,6 +1,10 @@
 # AuraSpend — next-session handoff after P2 merge
 
+**Superseded as session entry point:** read `alpha/HANDOFF_2026-10-19_POST_ISSUE_9.md` and root `AGENTS.md`. #9 is locally implemented and closed at owner request; its ticket commit includes the new handoff. The approval/checkout/next-step checkpoints below are historical.
+
 **Updated:** 2026-10-19 · **Start here next session.** Recheck live state before acting. This file and the current section in root `AGENTS.md` supersede older pre-merge/pending snapshots.
+
+**#9 implementation checkpoint (owner 2026-10-19):** docs committed as `4156694` on `codex/docs-p2-closeout`, then fast-forwarded into `codex/issue-9` with owner approval. Main remains `6a0ac09`, with no work allowed there. Owner approved the researched #9 plan: Month/Week row trash reveals explicit confirmation and uses shared 5s Undo; header copy stays. Local implementation includes modal-local Undo and confirmation-first Escape handling; scoped review PASS, full serial units 121 files / 1117 tests PASS, then final-focus follow-up typecheck/lint and shared-action tests 7/7 PASS; fresh build/size/e2e execution remains deferred. Initial unit collection hit sandbox EPERM; elevated rerun succeeded. Verification used explicitly selected GPT-6-luna (available model). No #9 commit/push/merge/issue closure authorized. This checkpoint supersedes earlier branch/approval notes below; preserved local tooling and feature branches remain untouched.
 
 **Latest owner direction — 2026-10-19 (supersedes checkpoint/next-step notes below):** no work on `main` until explicitly authorized. GitHub main and local main/origin/main were verified at `6a0ac09`; `codex/docs-p2-closeout` was created from that base. Review and one commit of the five docs are authorized; push/merge are not. Then start **#9** on a separate branch from main with read-only research and a written implementation plan for owner approval. #28 is deferred. The auto-stager had staged all five docs plus `opencode.json`; the latter was unstaged unchanged and must remain excluded. No local build.
 

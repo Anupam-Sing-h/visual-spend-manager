@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { format, parseISO } from "date-fns";
 import { useRouter } from "next/navigation";
 import { ArrowRight, CalendarDays, Copy, Plus } from "lucide-react";
@@ -14,9 +14,9 @@ import { copyText } from "@/lib/clipboard";
 import { useAppStore } from "@/stores/useAppStore";
 import { Money } from "@/components/common/Money";
 import { GlassButton } from "@/components/common/GlassButton";
-import { buildDayCopyText, buildTransactionCopyText } from "@/utils/dayCopy";
+import { buildDayCopyText } from "@/utils/dayCopy";
 import { groupTransactionsByCategory } from "@/utils/transactionGroups";
-import type { Transaction } from "@/types/models";
+import { DayTransactionDeleteAction } from "@/components/common/DayTransactionDeleteAction";
 
 /**
  * Chronological timeline for the selected day (PRD FR-WEEK-02/03 ·
@@ -25,11 +25,8 @@ import type { Transaction } from "@/types/models";
  * ledger link mirrors the day drawer's "View full ledger" (RC6-03 parity:
  * week users get the same ledger reachability as month users).
  *
- * Copy parity with DayDetailDrawer (P2-01 redirect): the header icon copies
- * the whole day and every row carries an icon-only copy button — all
- * right-aligned. Row buttons are pointer-only by owner call (icon only, no
- * accessible name, off the tab order); keyboard and screen-reader users
- * copy through the header action instead.
+ * Header copy retains the whole-day summary. Row deletion (#9) requires
+ * explicit confirmation and offers five-second Undo; no row swipe handlers.
  */
 export function DayTimeline() {
   const router = useRouter();
@@ -39,6 +36,9 @@ export function DayTimeline() {
   const settings = useLiveSettings();
   const openQuickLog = useAppStore((s) => s.openQuickLog);
   const openTransactionEditor = useAppStore((s) => s.openTransactionEditor);
+  const [confirmingId, setConfirmingId] = useState<string | null>(null);
+  const headingRef = useRef<HTMLHeadingElement>(null);
+  useEffect(() => { setConfirmingId(null); }, [activeDate]);
 
   // Grouped day summary for the header copy (memoized per dataset change,
   // same discipline as CalendarGrid's band resolution). This useMemo MUST
@@ -94,29 +94,11 @@ export function DayTimeline() {
     })();
   };
 
-  const handleCopyTransaction = (
-    tx: Transaction,
-    categoryName: string | null
-  ) => {
-    void (async () => {
-      try {
-        const ok = await copyText(
-          buildTransactionCopyText(tx, categoryName, currencyCode)
-        );
-        const { toast } = await import("sonner");
-        toast(
-          ok ? "Copied transaction" : "Copy failed — clipboard access was blocked"
-        );
-      } catch {
-        // No toast surface available; stay silent.
-      }
-    })();
-  };
 
   return (
     <section aria-label={`Transactions on ${activeDate}`} className="mt-section-margin">
       <header className="mb-stack-gap flex items-baseline justify-between gap-2">
-        <h3 className="text-label uppercase text-text-secondary" suppressHydrationWarning>
+        <h3 ref={headingRef} tabIndex={-1} className="text-label uppercase text-text-secondary" suppressHydrationWarning>
           {dateLabel}
         </h3>
         <div className="flex items-center gap-1">
@@ -185,7 +167,7 @@ export function DayTimeline() {
               const Icon = categoryIcon(category?.icon);
               const isExpense = tx.type === "expense";
               return (
-                <li key={tx.id} className={(index > 0 ? "border-t border-hairline " : "") + "flex items-center"}>
+                <li key={tx.id} className={(index > 0 ? "border-t border-hairline " : "") + "flex flex-wrap items-center"}>
                   <button
                     type="button"
                     onClick={() => openTransactionEditor(tx.id, "day")}
@@ -224,19 +206,15 @@ export function DayTimeline() {
                       <Money cents={tx.amountCents} currency={currencyCode} precision="exact" />
                     </span>
                   </button>
-                  <button
-                    type="button"
-                    data-testid="timeline-copy"
-                    tabIndex={-1}
-                    aria-hidden="true"
-                    title="Copy transaction"
-                    onClick={() =>
-                      handleCopyTransaction(tx, category?.name ?? null)
-                    }
-                    className="mr-1 flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-lg text-text-secondary transition-colors hover:bg-hairline"
-                  >
-                    <Copy size={16} strokeWidth={1.5} aria-hidden="true" />
-                  </button>
+                  <DayTransactionDeleteAction
+                    key={`${activeDate}-${tx.id}`}
+                    transaction={tx}
+                    label={tx.note || category?.name || "transaction"}
+                    testId="timeline-delete"
+                    confirming={confirmingId === tx.id}
+                    onConfirmChange={(next) => setConfirmingId(next ? tx.id : null)}
+                    onDeleted={() => headingRef.current?.focus()}
+                  />
                 </li>
               );
             })}
