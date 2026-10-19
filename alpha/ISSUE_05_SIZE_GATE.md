@@ -1,14 +1,14 @@
 # Issue #5 — Reports size gate red at ~49.46KB (budget 40KB)
 
-Status: **diagnosed, pipeline fixed (PR #6), product fix PENDING — do not implement until the owner picks an option below.**
+Status (2026-10-19): **historical attribution fault diagnosed; pipeline fixed (PR #6); issue remains open.** Final PR #8 CI reports a green reports gate at **5.82/40 kB** on `fa3d715`; PR #8 is now merged as `6a0ac09`. Separate main run `39171010894` also PASS: reports **5.82/40 kB**, 14 manifest page entries, all four size gates green. Do not describe current merged `main` as red from the old measurements below. These green PR/main builds do not prove the nondeterministic attribution problem structurally resolved. Product work still requires an owner-approved option.
 
 GitHub: `Anupam-Sing-h/visual-spend-manager#5` (diagnosis evidence) · PR #6 (pipeline fix only, no product code).
 
-## Problem
+## Historical problem
 
 The `reports` size-limit gate (PRD §8.1, ≤40KB gzip) fails, while P0-day records claimed 6.78KB and CI on PR #4 reported green — all for effectively the same code.
 
-## Measurements (KB gzip, calendar / reports / ledger / print)
+## Historical measurements (KB gzip, calendar / reports / ledger / print)
 
 | Source | Calendar ≤180 | Reports ≤40 | Ledger ≤55 | Print ≤20 |
 | --- | --- | --- | --- | --- |
@@ -18,6 +18,8 @@ The `reports` size-limit gate (PRD §8.1, ≤40KB gzip) fails, while P0-day reco
 | Local clean rebuild, P1 branch | 165 | 50.05 | 50.43 | 5.52 |
 
 P1's own contribution to reports is ~0.6KB. The ~43KB is a ~94KB-raw Dexie chunk billed to the reports route graph.
+
+Latest verified PR evidence: [CI 39169414456](https://github.com/Anupam-Sing-h/visual-spend-manager/actions/runs/39169414456) on `fa3d715`: calendar 209.85/215, reports 5.82/40, ledger 14.89/55, print 6.29/20 gzip kB; 14 manifest page entries. Calendar limit 215 reflects the later A19 amendment; the old 180 limit and suggested ~15KB headroom below are historical. Separate [main CI 39171010894](https://github.com/Anupam-Sing-h/visual-spend-manager/actions/runs/39171010894) on `6a0ac09` confirms the same four measurements and 14 manifest page entries. No new local rebuild performed for this docs refresh.
 
 ## Root cause (three independent faults)
 
@@ -42,7 +44,7 @@ Mechanism detail: `.size-limit.mjs` `incrementalFiles()` bills route chunks minu
 
 ## Resume pointers (next session)
 
-- Branch for pipeline fix: `fix/size-gate-pipeline` (PR #6). Product work not started; `main` still fails the gate honestly.
+- Branch for pipeline fix: `fix/size-gate-pipeline` (PR #6, merged). Product attribution work remains unscoped; the earlier honestly-red `main` result is historical. Verify the current merged-main CI rather than assuming either red or structurally fixed.
 - Key files: `aura-spend/.size-limit.mjs`, `.github/workflows/ci.yml`, `aura-spend/src/components/calendar/CalendarHome.tsx:15`, `aura-spend/src/services/storage/live.ts`, `aura-spend/src/app/(shell)/layout.tsx`.
 - Ground-truth commands: `node -e "require('fs').rmSync('.next',{recursive:true,force:true})"` (in `aura-spend/`), then `npm run build`, then `npm run size`. A healthy manifest has 14 page entries.
 - Do NOT "fix" by raising the budget quietly; do NOT treat local-only green runs as proof without a clean rebuild.
