@@ -20,7 +20,7 @@ import {
   type RecurrenceChoice,
 } from "./TransactionDetailsFields";
 import { GlassButton } from "@/components/common/GlassButton";
-import { useRepository } from "@/components/providers/StorageProvider";
+import { useCurrencyDraftRepository } from "@/hooks/useCurrencyDraftRepository";
 import {
   useLiveCategories,
   useLiveCategoryTree,
@@ -84,8 +84,8 @@ export function TransactionEditSheet() {
   const categoryTree = useLiveCategoryTree();
   const chips = useLiveLeafShortcuts(6);
   const settings = useLiveSettings();
-  const getRepository = useRepository();
   const closeDrawer = useAppStore((s) => s.closeDrawer);
+  const getRepository = useCurrencyDraftRepository(open, settings, closeDrawer);
   // P0-12: two-tap destructive confirm warns (Tier 1 no-op off-Android).
   const haptics = useHapticFeedback();
 
@@ -107,6 +107,7 @@ export function TransactionEditSheet() {
   const [browseOpen, setBrowseOpen] = useState(false);
   const [openParentId, setOpenParentId] = useState<string | null>(null);
   const [hydratedId, setHydratedId] = useState<string | null>(null);
+  const [hydratedVersion, setHydratedVersion] = useState<number | undefined>();
 
   const categoryId = selectedCategoryId ?? transaction?.categoryId ?? null;
   const category = categoryId
@@ -182,6 +183,7 @@ export function TransactionEditSheet() {
       setAmountEditing(false);
     }
     setHydratedId(transaction.id);
+    setHydratedVersion(transaction.version);
   }, [open, transaction, hydratedId]);
 
   /** Boundary guard mirroring FR-LOG-04. */
@@ -207,26 +209,29 @@ export function TransactionEditSheet() {
     if (cents === null || cents <= 0) return;
 
     closeDrawer();
-    const repository = await getRepository();
-    await repository.updateTransaction(transactionId, {
-      amountCents: cents,
-      date: details.date,
-      ...(selectedCategoryId !== null &&
-      selectedCategoryId !== transaction.categoryId
-        ? { categoryId: selectedCategoryId }
-        : {}),
-      note: details.note.length > 0 ? details.note : undefined,
-      tags: details.tags.length > 0 ? details.tags : undefined,
-      isRecurring: details.recurrence !== "none",
-      recurringFrequency:
-        details.recurrence === "none"
-          ? undefined
-          : (details.recurrence as Exclude<RecurrenceChoice, "none">),
-    });
-    // P2-10 follow-up: ledger saves commit like Quick-Log (day-surface
-    // saves stay silent per the origin gate above; delete warns everywhere).
-    if (editorOrigin === "ledger") haptics.commit();
-    toast.success("Changes saved");
+    try {
+      const repository = await getRepository();
+      await repository.updateTransaction(transactionId, {
+        amountCents: cents,
+        date: details.date,
+        ...(selectedCategoryId !== null &&
+        selectedCategoryId !== transaction.categoryId
+          ? { categoryId: selectedCategoryId }
+          : {}),
+        note: details.note.length > 0 ? details.note : undefined,
+        tags: details.tags.length > 0 ? details.tags : undefined,
+        isRecurring: details.recurrence !== "none",
+        recurringFrequency:
+          details.recurrence === "none"
+            ? undefined
+            : (details.recurrence as Exclude<RecurrenceChoice, "none">),
+      }, hydratedVersion);
+      // Ledger saves commit like Quick-Log; day-surface saves stay silent.
+      if (editorOrigin === "ledger") haptics.commit();
+      toast.success("Changes saved");
+    } catch (cause) {
+      toast.error(cause instanceof Error ? cause.message : "Could not save changes.");
+    }
   }
 
   async function handleDelete(): Promise<void> {

@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { toast } from "sonner";
 import { Plus } from "lucide-react";
 import { NumpadKeypad } from "@/components/drawers/NumpadKeypad";
 import { SheetShell } from "@/components/drawers/SheetShell";
@@ -10,6 +11,7 @@ import { ACCENTS, THEMES, THEME_LABELS } from "@/lib/theme-config";
 import { THEME_SWATCHES } from "@/lib/theme-swatches";
 import { useThemeStore } from "@/stores/useThemeStore";
 import { useRepository } from "@/components/providers/StorageProvider";
+import { useCurrencyDraftRepository } from "@/hooks/useCurrencyDraftRepository";
 import { useAppStore } from "@/stores/useAppStore";
 import { CategoryIconBadge } from "@/components/categories/CategoryIconBadge";
 import {
@@ -46,10 +48,10 @@ const CREATE_ICONS = [
 /* ------------------------------------------------------------------ */
 
 function BudgetStep({ onNext }: { onNext: () => void }) {
-  const getRepository = useRepository();
   const settings = useLiveSettings();
   const currency = settings?.currencyCode ?? "INR";
   const [display, setDisplay] = useState("0");
+  const getRepository = useCurrencyDraftRepository(true, settings, () => setDisplay("0"));
   const [saving, setSaving] = useState(false);
   const cents = parseAmountToCents(display);
   const valid = cents !== null && cents > 0;
@@ -64,6 +66,8 @@ function BudgetStep({ onNext }: { onNext: () => void }) {
         totalBudgetCapCents: cents as number,
       });
       onNext();
+    } catch (cause) {
+      toast.error(cause instanceof Error ? cause.message : "Could not save the monthly budget.");
     } finally {
       setSaving(false);
     }

@@ -19,8 +19,13 @@ export type Cents = number;
 
 export type SyncStatus = "local_only" | "pending_upload" | "synced" | "conflict";
 
+/** Currencies the Phase-1 vault can be denominated in (PRD FR-SET-03). */
+export type CurrencyCode = "USD" | "EUR" | "GBP" | "INR";
+
 /** Base contract guaranteeing 1:1 Supabase replication in Phase 2. */
 export interface BaseEntity {
+  /** Denomination of a converted row; absent on rows predating conversion. */
+  currencyRevision?: UUID;
   id: UUID; // crypto.randomUUID() (I02)
   createdAt: string; // ISO 8601 UTC
   updatedAt: string; // ISO 8601 UTC
@@ -130,7 +135,9 @@ export type AccentColor = "emerald" | "violet" | "cyan" | "amber";
 export interface AppSettings {
   theme: ThemeMode;
   accentColor: AccentColor;
-  currencyCode: "USD" | "EUR" | "GBP" | "INR";
+  currencyCode: CurrencyCode;
+  /** Changes on every denomination switch, even a switch back to the same code. */
+  currencyRevision?: UUID;
   autoSnapshotEnabled: boolean;
   lastSnapshotAt?: string;
   reduceTransparency: boolean;
@@ -154,6 +161,32 @@ export interface AppSettings {
    * the marker (not table emptiness) guards reseeding.
    */
   taxonomySeededAt?: string;
+  /**
+   * Last owner-confirmed one-shot re-denomination (issue #28, model a).
+   * The vault every OTHER stamp leaves alone; like the stamps above this is
+   * an additive-optional record field, so no Dexie version bump is needed
+   * (I04 governs store definitions, not record fields).
+   */
+  lastCurrencyConversion?: CurrencyConversionRecord;
+}
+
+/**
+ * Audit trail for the one explicit vault re-denomination allowed in Phase 1.
+ * Amounts are rewritten once at `rate`; there is no live FX anywhere.
+ */
+export interface CurrencyConversionRecord {
+  from: CurrencyCode;
+  to: CurrencyCode;
+  /** Normalized decimal text the owner entered, e.g. "83.25". */
+  rate: string;
+  convertedAt: string;
+  /** Counts include soft-deleted rows, which are converted too (sync fidelity). */
+  transactionCount: number;
+  categoryCapCount: number;
+  budgetCount: number;
+  billCount: number;
+  totalBeforeCents: Cents;
+  totalAfterCents: Cents;
 }
 
 /** Singleton row persisted under fixed id (ADR-15). */

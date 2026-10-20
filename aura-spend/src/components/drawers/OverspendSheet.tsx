@@ -1,13 +1,14 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
+import { toast } from "sonner";
 import { SheetShell } from "./SheetShell";
 import { Money } from "@/components/common/Money";
 import { CategoryIconBadge } from "@/components/categories/CategoryIconBadge";
 import { useCategoryForest } from "@/hooks/useCategoryTree";
 import { overBudgetParents } from "@/components/categories/categoryList";
 import { displayCents } from "@/components/categories/displayCents";
-import { useRepository } from "@/components/providers/StorageProvider";
+import { useCurrencyDraftRepository } from "@/hooks/useCurrencyDraftRepository";
 import {
   useLiveBudgetForMonth,
   useLiveDailySpend,
@@ -16,7 +17,7 @@ import {
 import { useHapticFeedback } from "@/hooks/useHapticFeedback";
 import { parseAmountToCents, type SupportedCurrency } from "@/utils/money";
 import { useAppStore } from "@/stores/useAppStore";
-import type { CategoryTreeItem, Cents } from "@/types/models";
+import type { AppSettingsRecord, CategoryTreeItem, Cents } from "@/types/models";
 
 /** "2026-08" -> "August 2026". Local copy of the reports formatter so the
  *  drawer chunk never imports the reports route (size discipline). */
@@ -49,15 +50,17 @@ function capToDisplay(cents: Cents): string {
 function OverspendRow({
   item,
   currency,
+  settings,
   contributor = false,
 }: {
   item: CategoryTreeItem;
   currency: SupportedCurrency;
+  settings: AppSettingsRecord | undefined;
   contributor?: boolean;
 }) {
-  const getRepository = useRepository();
   const haptics = useHapticFeedback();
   const [editing, setEditing] = useState(false);
+  const getRepository = useCurrencyDraftRepository(editing, settings, () => setEditing(false));
   const [capInput, setCapInput] = useState(() =>
     item.monthlyBudgetCapCents === undefined
       ? ""
@@ -85,6 +88,8 @@ function OverspendRow({
       // P2-10 follow-up: cap saves commit like the ledger editor.
       haptics.commit();
       setEditing(false);
+    } catch (cause) {
+      toast.error(cause instanceof Error ? cause.message : "Could not save the category cap.");
     } finally {
       setSaving(false);
     }
@@ -207,16 +212,23 @@ function OverspendRow({
 function MonthlyBudgetEditor({
   month,
   currency,
+  settings,
 }: {
   month: string;
   currency: SupportedCurrency;
+  settings: AppSettingsRecord | undefined;
 }) {
-  const getRepository = useRepository();
   const haptics = useHapticFeedback();
   const [editing, setEditing] = useState(false);
+  const loadGeneration = useRef(0);
+  const [loading, setLoading] = useState(false);
+  const getRepository = useCurrencyDraftRepository(true, settings, () => {
+    loadGeneration.current += 1;
+    setEditing(false);
+    setLoading(false);
+  });
   const [input, setInput] = useState("");
   const [saving, setSaving] = useState(false);
-  const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const parsed = parseAmountToCents(input);
   const invalid = parsed === null || parsed <= 0;
@@ -229,18 +241,22 @@ function MonthlyBudgetEditor({
       return;
     }
     setLoading(true);
+    const generation = ++loadGeneration.current;
     try {
       // The live summary hook uses undefined for both loading and absence.
       // Await a repository read before prefilling so slow reads never look
       // like a missing cap; this also picks up the latest persisted value.
       const repository = await getRepository();
       const latest = await repository.getBudgetForMonth(month);
+      if (generation !== loadGeneration.current) return;
       setInput(latest ? capToDisplay(latest.totalBudgetCapCents) : "");
       setEditing(true);
     } catch {
-      setError("Could not load the monthly budget. Please try again.");
+      if (generation === loadGeneration.current) {
+        setError("Could not load the monthly budget. Please try again.");
+      }
     } finally {
-      setLoading(false);
+      if (generation === loadGeneration.current) setLoading(false);
     }
   }
 
@@ -257,8 +273,8 @@ function MonthlyBudgetEditor({
       });
       haptics.commit();
       setEditing(false);
-    } catch {
-      setError("Could not save the monthly budget. Please try again.");
+    } catch (cause) {
+      setError(cause instanceof Error ? `Could not save the monthly budget. ${cause.message}` : "Could not save the monthly budget. Please try again.");
     } finally {
       setSaving(false);
     }
@@ -405,7 +421,7 @@ function OverspendContent({ month }: { month: string }) {
               </p>
             )}
           </div>
-          <MonthlyBudgetEditor month={month} currency={currency} />
+          <MonthlyBudgetEditor month={month} currency={currency} settings={settings} />
         </div>
 
         {drivers === undefined ? (
@@ -434,7 +450,7 @@ function OverspendContent({ month }: { month: string }) {
             <h3 className="text-body font-semibold text-text-primary">Over category caps</h3>
             <ul className="flex flex-col gap-2">
               {drivers.map((item) => (
-                <OverspendRow key={item.id} item={item} currency={currency} />
+                <OverspendRow key={item.id} item={item} currency={currency} settings={settings} />
               ))}
             </ul>
           </>
@@ -444,7 +460,7 @@ function OverspendContent({ month }: { month: string }) {
             <h3 id="uncapped-spending-heading" className="text-body font-semibold text-text-primary">Uncapped spending</h3>
             <p className="mb-2 text-label text-text-secondary">These amounts contribute to monthly overspend; they are not category-cap overages.</p>
             <ul className="flex flex-col gap-2">
-              {contributors.map((item) => <OverspendRow key={item.id} item={item} currency={currency} contributor />)}
+              {contributors.map((item) => <OverspendRow key={item.id} item={item} currency={currency} settings={settings} contributor />)}
             </ul>
           </section>
         )}

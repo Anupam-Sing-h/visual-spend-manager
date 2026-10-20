@@ -69,6 +69,7 @@ describe("settings singleton (ADR-15 / FR-SET)", () => {
 
 describe("vault serialization layer (TECH §5 envelope / §16 flow)", () => {
   it("createBackupSnapshot emits a parseable v4 envelope incl. base64 receipts", async () => {
+    await repo.updateSettings({ currencyCode: "EUR" });
     const cat = await repo.addCategoryNode({
       name: "Food",
       icon: "utensils",
@@ -93,7 +94,6 @@ describe("vault serialization layer (TECH §5 envelope / §16 flow)", () => {
       monthYear: "2026-08",
       totalBudgetCapCents: 300000,
     });
-    await repo.updateSettings({ currencyCode: "EUR" });
 
     const snapshot = await repo.createBackupSnapshot();
 

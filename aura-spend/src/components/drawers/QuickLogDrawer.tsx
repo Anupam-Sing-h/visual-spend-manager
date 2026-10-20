@@ -17,7 +17,7 @@ import {
   useLiveLeafShortcuts,
   useLiveSettings,
 } from "@/services/storage/live";
-import { useRepository } from "@/components/providers/StorageProvider";
+import { useCurrencyDraftRepository } from "@/hooks/useCurrencyDraftRepository";
 import { useAppStore } from "@/stores/useAppStore";
 import { useHapticFeedback } from "@/hooks/useHapticFeedback";
 import { formatCents, parseAmountToCents, type SupportedCurrency } from "@/utils/money";
@@ -92,9 +92,9 @@ export function QuickLogDrawer() {
   const chips = useLiveLeafShortcuts(6);
   const categoryTree = useLiveCategoryTree();
   const settings = useLiveSettings();
-  const getRepository = useRepository();
   const haptics = useHapticFeedback();
   const closeDrawer = useAppStore((s) => s.closeDrawer);
+  const getRepository = useCurrencyDraftRepository(open, settings, closeDrawer);
 
   // P0-03: the FAB / manifest shortcut open on TODAY. Only day contexts
   // (day sheet, timeline) pass an explicit date — the last viewed day is
@@ -173,40 +173,43 @@ export function QuickLogDrawer() {
     // Optimistic close + feedback NOW; write continues in the background.
     closeDrawer();
     haptics.commit();
-    const repository = await getRepository();
-    const saved = await repository.addTransaction({
-      amountCents: cents,
-      type: "expense",
-      date: writeDate,
-      time: currentClock(),
-      categoryId,
-      note: details.note.length > 0 ? details.note : undefined,
-      tags: details.tags.length > 0 ? details.tags : undefined,
-      isRecurring: details.recurrence !== "none",
-      recurringFrequency:
-        details.recurrence === "none"
-          ? undefined
-          : (details.recurrence as Exclude<RecurrenceChoice, "none">),
-    });
-    // P1-05 log→land: stamp the landing date for the target cell's pulse.
-    useAppStore.getState().markLogged(writeDate);
-    // Receipt attaches AFTER the owning row exists; intake guards already
-    // ran client-side on selection (FR-LOG-04).
-    if (receiptFile !== null) {
-      await repository.attachReceipt(saved.id, receiptFile, receiptFile.type);
+    try {
+      const repository = await getRepository();
+      const saved = await repository.addTransaction({
+        amountCents: cents,
+        type: "expense",
+        date: writeDate,
+        time: currentClock(),
+        categoryId,
+        note: details.note.length > 0 ? details.note : undefined,
+        tags: details.tags.length > 0 ? details.tags : undefined,
+        isRecurring: details.recurrence !== "none",
+        recurringFrequency:
+          details.recurrence === "none"
+            ? undefined
+            : (details.recurrence as Exclude<RecurrenceChoice, "none">),
+      });
+      // P1-05 log→land: stamp the landing date for the target cell's pulse.
+      useAppStore.getState().markLogged(writeDate);
+      // Receipt attaches after the owning row exists; intake guards already ran.
+      if (receiptFile !== null) {
+        await repository.attachReceipt(saved.id, receiptFile, receiptFile.type);
+      }
+      // P0-03: say what landed where, with a 5 s Undo (no extra taps).
+      announceSavedWithUndo(
+        repository,
+        saved,
+        savedToastMessage(
+          formatCents(cents, (settings?.currencyCode ?? "USD") as SupportedCurrency),
+          categoryNameFor(categoryId),
+          writeDate,
+          currentIsoDate()
+        ),
+        { toast }
+      );
+    } catch (cause) {
+      toast.error(cause instanceof Error ? cause.message : "Could not save expense.");
     }
-    // P0-03: say what landed where, with a 5 s Undo (no extra taps).
-    announceSavedWithUndo(
-      repository,
-      saved,
-      savedToastMessage(
-        formatCents(cents, (settings?.currencyCode ?? "USD") as SupportedCurrency),
-        categoryNameFor(categoryId),
-        writeDate,
-        currentIsoDate()
-      ),
-      { toast }
-    );
   }
 
   const handleCategorySelection = (categoryId: string) => {

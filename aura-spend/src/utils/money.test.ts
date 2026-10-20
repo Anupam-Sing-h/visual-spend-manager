@@ -1,7 +1,17 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it, vi } from "vitest";
-import { DAY_TOTAL_MAX_CHARS, formatCents, formatDayTotal, getCurrencyFormatter, parseAmountToCents } from "@/utils/money";
+import {
+  DAY_TOTAL_MAX_CHARS,
+  convertCents,
+  formatCents,
+  formatDayTotal,
+  getCurrencyFormatter,
+  parseAmountToCents,
+  parseCurrencyRate,
+  prepareCurrencyConverter,
+  type CurrencyRate,
+} from "@/utils/money";
 
 // deterministic PRNG for the fuzz corpus
 function mulberry32(seed: number): () => number {
@@ -222,6 +232,122 @@ describe("round-trip property (1k fuzz)", () => {
 
       expect(normalizedDisplay).toBe(`${major}.${fracText}`);
     }
+  });
+});
+
+describe("parseCurrencyRate & convertCents (issue #28, model a)", () => {
+  it.each([
+    ["1", "1"],
+    ["83.25", "83.25"],
+    ["83,25", "83.25"],
+    ["0.5", "0.5"],
+    ["0,5", "0.5"],
+    ["01.50", "1.50"],
+    ["000.10", "0.10"],
+    ["999999999.999999", "999999999.999999"],
+    ["1.0", "1.0"],
+  ])("parses %j into normalized text %j", (input, text) => {
+    const rate = parseCurrencyRate(input);
+    expect(rate).not.toBeNull();
+    expect(rate!.text).toBe(text);
+    expect(rate!.scale).toBe(text.includes(".") ? text.split(".")[1].length : 0);
+  });
+
+  it.each([
+    "",
+    "   ",
+    "0",
+    "0.0",
+    "0,000",
+    "000",
+    "-1",
+    "+1",
+    ".5",
+    "1.",
+    "1.2345678",
+    "1234567890",
+    "1e3",
+    "abc",
+    "1 2",
+    "1,2,3",
+    "1..2",
+  ])("rejects rate %j -> null", (input) => {
+    expect(parseCurrencyRate(input)).toBeNull();
+  });
+
+  it("returns null for non-string rate input (hostile boundary)", () => {
+    expect(parseCurrencyRate(undefined as unknown as string)).toBeNull();
+    expect(parseCurrencyRate(null as unknown as string)).toBeNull();
+    expect(parseCurrencyRate(83.25 as unknown as string)).toBeNull();
+  });
+
+  it("keeps the exact scaled BigInt pair for every grammar-legal rate", () => {
+    const rate = parseCurrencyRate("999999999.999999")!;
+    expect(rate.scaled).toBe(BigInt("999999999999999"));
+    expect(rate.scale).toBe(6);
+  });
+
+  it.each([
+    [1000, "1", 1000],
+    [1000, "2", 2000],
+    [1000, "1.5", 1500],
+    [2500, "0.5", 1250],
+    [1, "0.5", 1],
+    [3, "0.5", 2],
+    [1, "0.4", 0],
+    [100, "1.005", 101],
+    [0, "83.25", 0],
+    [99999999999, "1", 99999999999],
+  ])("converts %i cents at rate %j -> %i (half-up)", (cents, rateText, expected) => {
+    const rate = parseCurrencyRate(rateText)!;
+    expect(convertCents(cents, rate)).toBe(expected);
+  });
+
+  it("returns null for invalid cents or invalid rate objects", () => {
+    const valid = parseCurrencyRate("2")!;
+    expect(convertCents(-1, valid)).toBeNull();
+    expect(convertCents(10.5, valid)).toBeNull();
+    expect(convertCents(Number.MAX_SAFE_INTEGER + 1, valid)).toBeNull();
+    expect(convertCents(1, { scaled: BigInt(0), scale: 0, text: "0" })).toBeNull();
+    expect(
+      convertCents(1, { scaled: BigInt(1), scale: -1, text: "1" })
+    ).toBeNull();
+    expect(
+      convertCents(1, { scaled: BigInt(1), scale: 1.5, text: "1" })
+    ).toBeNull();
+    expect(
+      convertCents(1, { scaled: BigInt(1), scale: 7, text: "0.0000001" })
+    ).toBeNull();
+  });
+
+  it("returns null instead of an unsafe integer when the result overflows", () => {
+    const rate = parseCurrencyRate("2")!;
+    expect(convertCents(Number.MAX_SAFE_INTEGER, rate)).toBeNull();
+    expect(convertCents(Number.MAX_SAFE_INTEGER, parseCurrencyRate("1")!)).toBe(
+      Number.MAX_SAFE_INTEGER
+    );
+  });
+
+  it("reuses prepared half-up arithmetic across a batch without retaining a mutable rate", () => {
+    const rate = { ...parseCurrencyRate("0.5")! };
+    const convert = prepareCurrencyConverter(rate)!;
+    rate.scaled = BigInt(999);
+    rate.scale = 0;
+    expect([0, 1, 2, 3, 100].map(convert)).toEqual([0, 1, 1, 2, 50]);
+    expect(convert(-1)).toBeNull();
+    expect(convert(1.5)).toBeNull();
+    expect(convert(Number.MAX_SAFE_INTEGER + 1)).toBeNull();
+    expect(prepareCurrencyConverter(parseCurrencyRate("2")!)!(Number.MAX_SAFE_INTEGER)).toBeNull();
+    expect(prepareCurrencyConverter({ scaled: BigInt(0), scale: 0, text: "0" })).toBeNull();
+    expect(prepareCurrencyConverter({ scaled: BigInt(1), scale: 7, text: "0.0000001" })).toBeNull();
+  });
+
+  it("never applies float parsing to a rate (source-level gate)", () => {
+    const sourcePath = path.resolve(process.cwd(), "src", "utils", "money.ts");
+    const source = readFileSync(sourcePath, "utf8");
+    expect(source).toMatch(/parseCurrencyRate/);
+    expect(source).not.toMatch(/\bparseFloat\s*\(/);
+    expect(source).not.toMatch(/\bNumber\s*\(/);
   });
 });
 

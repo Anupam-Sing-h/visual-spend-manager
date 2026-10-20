@@ -59,19 +59,22 @@ describe("Settings Main Screen & Toggle Wiring (S06-T01)", () => {
     });
   });
 
-  it("changes currency via CurrencySelectSheet without conversion", async () => {
+  it("switches currency directly when the vault holds no amounts", async () => {
     renderWithProviders(<SettingsPage />);
 
-    expect(screen.getByTestId("settings-current-currency")).toHaveTextContent("USD ($)");
+    await waitFor(() => {
+      expect(screen.getByTestId("settings-current-currency")).toHaveTextContent(
+        "INR"
+      );
+    });
 
-    const currencyButton = screen.getByTestId("settings-currency-button");
-    fireEvent.click(currencyButton);
-
-    const inrOption = screen.getByTestId("currency-option-INR");
-    fireEvent.click(inrOption);
+    fireEvent.click(screen.getByTestId("settings-currency-button"));
+    fireEvent.click(screen.getByTestId("currency-option-USD"));
 
     await waitFor(() => {
-      expect(screen.getByTestId("settings-current-currency")).toHaveTextContent("INR (₹)");
+      expect(screen.getByTestId("settings-current-currency")).toHaveTextContent(
+        "USD ($)"
+      );
     });
   });
 

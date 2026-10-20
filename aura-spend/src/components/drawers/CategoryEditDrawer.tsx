@@ -18,7 +18,7 @@ import type {
 import { parentOptionsFor } from "@/utils/parentOptions";
 import { parseAmountToCents, type SupportedCurrency } from "@/utils/money";
 import { useLiveSettings } from "@/services/storage/live";
-import { useRepository } from "@/components/providers/StorageProvider";
+import { useCurrencyDraftRepository } from "@/hooks/useCurrencyDraftRepository";
 import { CategoryIconBadge } from "@/components/categories/CategoryIconBadge";
 import { AllocationPanel } from "@/components/categories/AllocationPanel";
 
@@ -61,8 +61,8 @@ export function CategoryEditDrawer({
   onRequestDelete,
   onRequestMove,
 }: CategoryEditDrawerProps) {
-  const getRepository = useRepository();
   const settings = useLiveSettings();
+  const getRepository = useCurrencyDraftRepository(open, settings, onClose);
   const currency: SupportedCurrency = settings?.currencyCode ?? "USD";
 
   const isEdit = target.editingId !== null;
@@ -73,6 +73,7 @@ export function CategoryEditDrawer({
 
   // ---- form state -------------------------------------------------------
   const [name, setName] = useState(() => editing?.name ?? "");
+  const [editingVersion] = useState(() => editing?.version);
   const [parentId, setParentId] = useState<UUID | null>(
     () =>
       editing?.parentId ??
@@ -133,7 +134,6 @@ export function CategoryEditDrawer({
     if (!canSave) return;
     setSaving(true);
     setError(null);
-    const repo = await getRepository();
     const trimmed = name.trim();
     const capPatch =
       parsedCap === null
@@ -141,13 +141,14 @@ export function CategoryEditDrawer({
         : { monthlyBudgetCapCents: parsedCap };
 
     try {
+      const repo = await getRepository();
       if (isEdit && editing) {
         await repo.updateCategoryNode(editing.id, {
           name: trimmed,
           colorHex,
           icon,
           ...capPatch,
-        });
+        }, editingVersion);
       } else {
         const siblingsUnderScope = flatNodes.filter(
           (n) => n.parentId === parentId

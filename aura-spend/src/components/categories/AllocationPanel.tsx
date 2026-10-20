@@ -65,6 +65,8 @@ export function AllocationPanel({
     try {
       await onApply(allocations);
       setAppliedNote("Caps applied to all sub-categories.");
+    } catch (cause) {
+      setAppliedNote(cause instanceof Error ? cause.message : "Could not apply caps. Please retry.");
     } finally {
       setApplying(false);
     }

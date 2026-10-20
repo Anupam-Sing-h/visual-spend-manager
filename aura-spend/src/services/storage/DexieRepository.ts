@@ -7,6 +7,8 @@ import type {
   CategoryNode,
   CategoryTreeItem,
   Cents,
+  CurrencyCode,
+  CurrencyConversionRecord,
   MonthlyBudgetConfig,
   ReceiptAttachment,
   Transaction,
@@ -29,12 +31,27 @@ import {
   summarizeIssues,
   validateWith,
 } from "@/utils/validation";
-import type { IExpenseRepository } from "./IExpenseRepository";
+import type {
+  CurrencyAmountBucket,
+  CurrencyAmountSummary,
+  CurrencyConversionInput,
+  CurrencyConversionCommit,
+  CurrencyConversionPreview,
+  CurrencyConversionResult,
+  CurrencyWriteContext,
+  IExpenseRepository,
+} from "./IExpenseRepository";
 import type { AuraSpendDatabase } from "./DexieDatabase";
 import { getDatabase } from "./DexieDatabase";
 import { hydrateCategoryTree } from "@/utils/categoryTree";
 import { computeLeafShortcuts } from "@/utils/leafShortcuts";
 import { advanceOccurrence } from "@/utils/billProjection";
+import {
+  parseCurrencyRate,
+  prepareCurrencyConverter,
+  type CurrencyConverter,
+  type CurrencyRate,
+} from "@/utils/money";
 
 type EntityBase =
   | "id"
@@ -150,6 +167,11 @@ export class UnsupportedReceiptMediaError extends RepositoryError {
   }
 }
 
+/** A re-denomination was refused before writing (stale currency, unsafe total). */
+export class CurrencyConversionError extends RepositoryError {
+  override name: string = "CurrencyConversionError";
+}
+
 export function nowIso(): string {
   return new Date().toISOString();
 }
@@ -160,6 +182,279 @@ function byChronological(a: Transaction, b: Transaction): number {
     (a.time ?? "").localeCompare(b.time ?? "") ||
     a.createdAt.localeCompare(b.createdAt)
   );
+}
+
+/** Every amount-bearing row family a re-denomination must move together. */
+interface CurrencySourceRows {
+  transactions: Transaction[];
+  categories: CategoryNode[];
+  budgets: MonthlyBudgetConfig[];
+  bills: BillDefinition[];
+}
+
+function emptyBucket(): CurrencyAmountBucket {
+  return { count: 0, beforeCents: 0, afterCents: 0 };
+}
+
+function assertSafeRate(rate: CurrencyRate): void {
+  const parsed = parseCurrencyRate(rate.text);
+  if (
+    !parsed ||
+    parsed.text !== rate.text ||
+    parsed.scale !== rate.scale ||
+    parsed.scaled !== rate.scaled
+  ) {
+    throw new CurrencyConversionError(
+      "the conversion rate is invalid; re-enter a positive decimal with up to 6 fraction digits"
+    );
+  }
+}
+
+function assertCurrencyContext(
+  current: AppSettingsRecord,
+  expected: CurrencyWriteContext
+): void {
+  if (
+    current.currencyCode !== expected.currencyCode ||
+    current.currencyRevision !== expected.currencyRevision
+  ) {
+    throw new CurrencyConversionError(
+      "The vault currency changed. Reopen this form before saving amounts."
+    );
+  }
+}
+
+/** Exact tokens avoid hash collisions; sorting makes table iteration irrelevant. */
+function currencySnapshot(rows: CurrencySourceRows, revision?: UUID): string {
+  const ordered = (values: Array<[string, ...unknown[]]>) =>
+    values.sort((a, b) => a[0].localeCompare(b[0]));
+  return JSON.stringify([
+    revision ?? null,
+    ordered(rows.transactions.map((r) => [r.id, r.version, r.amountCents, r.isDeleted])),
+    ordered(rows.categories.filter((r) => r.monthlyBudgetCapCents !== undefined)
+      .map((r) => [r.id, r.version, r.monthlyBudgetCapCents, r.isDeleted])),
+    ordered(rows.budgets.map((r) => [r.id, r.version, r.totalBudgetCapCents, r.dailyBurnCapCents, r.isDeleted])),
+    ordered(rows.bills.map((r) => [r.id, r.version, r.amountCents, r.isDeleted])),
+  ]);
+}
+
+/** Safe-integer addition so aggregate previews cannot silently lose cents. */
+function addCents(left: Cents, right: Cents, context: string): Cents {
+  const next = left + right;
+  if (!Number.isSafeInteger(next)) {
+    throw new CurrencyConversionError(
+      `${context} exceeds safe integer cents; convert a smaller vault or split it first`
+    );
+  }
+  return next;
+}
+
+function convertedOrThrow(
+  cents: Cents,
+  convert: CurrencyConverter,
+  context: string
+): Cents {
+  const converted = convert(cents);
+  if (converted === null) {
+    throw new CurrencyConversionError(
+      `${context} cannot be converted at this rate (unsafe cents value)`
+    );
+  }
+  return converted;
+}
+
+/**
+ * Compute each target amount once. Preview-only calls avoid row copies;
+ * commits reuse the same computed amounts for totals and persisted rows.
+ */
+function buildCurrencyConversionPlan(
+  from: CurrencyCode,
+  to: CurrencyCode,
+  rate: CurrencyRate,
+  rows: CurrencySourceRows,
+  snapshot: string,
+  stamp?: { updatedAt: string; currencyRevision: UUID }
+): { preview: CurrencyConversionPreview; convertedRows: CurrencySourceRows } {
+  const convert = prepareCurrencyConverter(rate);
+  if (!convert) throw new CurrencyConversionError("The conversion rate is invalid.");
+  const convertedRows: CurrencySourceRows = { transactions: [], categories: [], budgets: [], bills: [] };
+  const allTransactions = emptyBucket();
+  const liveTransactions = emptyBucket();
+  let zeroedCount = 0;
+
+  for (const tx of rows.transactions) {
+    const after = convertedOrThrow(
+      tx.amountCents,
+      convert,
+      `transaction ${tx.id}`
+    );
+    if (stamp) {
+      convertedRows.transactions.push({
+        ...tx, ...stamp, amountCents: after, version: tx.version + 1,
+      });
+    }
+    allTransactions.count += 1;
+    allTransactions.beforeCents = addCents(
+      allTransactions.beforeCents,
+      tx.amountCents,
+      "transaction total"
+    );
+    allTransactions.afterCents = addCents(
+      allTransactions.afterCents,
+      after,
+      "converted transaction total"
+    );
+    if (tx.amountCents > 0 && after === 0) zeroedCount += 1;
+
+    if (!tx.isDeleted) {
+      liveTransactions.count += 1;
+      liveTransactions.beforeCents = addCents(
+        liveTransactions.beforeCents,
+        tx.amountCents,
+        "live transaction total"
+      );
+      liveTransactions.afterCents = addCents(
+        liveTransactions.afterCents,
+        after,
+        "converted live transaction total"
+      );
+    }
+  }
+
+  const categoryCaps = emptyBucket();
+  for (const node of rows.categories) {
+    if (node.monthlyBudgetCapCents === undefined) continue;
+    const after = convertedOrThrow(
+      node.monthlyBudgetCapCents,
+      convert,
+      `category cap ${node.id}`
+    );
+    if (stamp) {
+      convertedRows.categories.push({
+        ...node, ...stamp, monthlyBudgetCapCents: after, version: node.version + 1,
+      });
+    }
+    categoryCaps.count += 1;
+    categoryCaps.beforeCents = addCents(
+      categoryCaps.beforeCents,
+      node.monthlyBudgetCapCents,
+      "category cap total"
+    );
+    categoryCaps.afterCents = addCents(
+      categoryCaps.afterCents,
+      after,
+      "converted category cap total"
+    );
+    if (node.monthlyBudgetCapCents > 0 && after === 0) zeroedCount += 1;
+  }
+
+  const budgets = emptyBucket();
+  for (const budget of rows.budgets) {
+    const afterTotal = convertedOrThrow(
+      budget.totalBudgetCapCents,
+      convert,
+      `monthly budget ${budget.id}`
+    );
+    budgets.count += 1;
+    budgets.beforeCents = addCents(
+      budgets.beforeCents,
+      budget.totalBudgetCapCents,
+      "monthly budget total"
+    );
+    budgets.afterCents = addCents(
+      budgets.afterCents,
+      afterTotal,
+      "converted monthly budget total"
+    );
+    if (budget.totalBudgetCapCents > 0 && afterTotal === 0) zeroedCount += 1;
+
+    let afterDaily: Cents | undefined;
+    if (budget.dailyBurnCapCents !== undefined) {
+      afterDaily = convertedOrThrow(
+        budget.dailyBurnCapCents,
+        convert,
+        `daily budget ${budget.id}`
+      );
+      budgets.beforeCents = addCents(
+        budgets.beforeCents,
+        budget.dailyBurnCapCents,
+        "daily budget total"
+      );
+      budgets.afterCents = addCents(
+        budgets.afterCents,
+        afterDaily,
+        "converted daily budget total"
+      );
+      if (budget.dailyBurnCapCents > 0 && afterDaily === 0) zeroedCount += 1;
+    }
+    if (stamp) {
+      convertedRows.budgets.push({
+        ...budget, ...stamp, totalBudgetCapCents: afterTotal,
+        dailyBurnCapCents: afterDaily, version: budget.version + 1,
+      });
+    }
+  }
+
+  const bills = emptyBucket();
+  for (const bill of rows.bills) {
+    const after = convertedOrThrow(
+      bill.amountCents,
+      convert,
+      `bill ${bill.id}`
+    );
+    if (stamp) {
+      convertedRows.bills.push({
+        ...bill, ...stamp, amountCents: after, version: bill.version + 1,
+      });
+    }
+    bills.count += 1;
+    bills.beforeCents = addCents(
+      bills.beforeCents,
+      bill.amountCents,
+      "bill total"
+    );
+    bills.afterCents = addCents(
+      bills.afterCents,
+      after,
+      "converted bill total"
+    );
+    if (bill.amountCents > 0 && after === 0) zeroedCount += 1;
+  }
+
+  const totalBeforeCents = addCents(
+    addCents(
+      addCents(allTransactions.beforeCents, categoryCaps.beforeCents, "vault total"),
+      budgets.beforeCents,
+      "vault total"
+    ),
+    bills.beforeCents,
+    "vault total"
+  );
+  const totalAfterCents = addCents(
+    addCents(
+      addCents(allTransactions.afterCents, categoryCaps.afterCents, "converted vault total"),
+      budgets.afterCents,
+      "converted vault total"
+    ),
+    bills.afterCents,
+    "converted vault total"
+  );
+
+  const preview: CurrencyConversionPreview = {
+    snapshot,
+    from,
+    to,
+    rate: rate.text,
+    allTransactions,
+    liveTransactions,
+    categoryCaps,
+    budgets,
+    bills,
+    totalBeforeCents,
+    totalAfterCents,
+    zeroedCount,
+  };
+  return { preview, convertedRows };
 }
 
 // ---------------------------------------------------------------------------
@@ -259,8 +554,20 @@ export async function readSettingsRow(
 export class DexieRepository implements IExpenseRepository {
   private readonly db: AuraSpendDatabase;
 
-  constructor(db?: AuraSpendDatabase) {
+  constructor(db?: AuraSpendDatabase, private readonly currencyGuard?: CurrencyWriteContext) {
     this.db = db ?? getDatabase();
+  }
+
+  withCurrencyGuard(expected: CurrencyWriteContext): IExpenseRepository {
+    return new DexieRepository(this.db, { ...expected });
+  }
+
+  /** Called inside the same transaction as each draft-originated money write. */
+  private async assertDraftCurrency(): Promise<void> {
+    if (!this.currencyGuard) return;
+    const current = await this.db.appSettings.get(SETTINGS_ID);
+    if (!current) throw new CurrencyConversionError("Settings are loading. Reopen this form.");
+    assertCurrencyContext(current, this.currencyGuard);
   }
 
   // --- Transactions -------------------------------------------------------
@@ -276,17 +583,29 @@ export class DexieRepository implements IExpenseRepository {
       syncStatus: "local_only",
       version: 1,
     };
-    await this.db.transactions.add(record);
+    await this.db.transaction("rw", [this.db.transactions, this.db.appSettings], async () => {
+      await this.assertDraftCurrency();
+      await this.db.transactions.add(record);
+    });
     return { ...record };
   }
 
   async updateTransaction(
     id: UUID,
-    updates: Partial<Transaction>
+    updates: Partial<Transaction>,
+    expectedVersion?: number
   ): Promise<Transaction> {
-    return await this.db.transaction("rw", this.db.transactions, async () => {
+    return await this.db.transaction("rw", [this.db.transactions, this.db.appSettings], async () => {
+      await this.assertDraftCurrency();
       const current = await this.db.transactions.get(id);
       if (!current) throw new RecordNotFoundError("transaction", id);
+      // Undo supplies a full snapshot. Never restore its old-denomination amount.
+      if (updates.createdAt !== undefined && updates.currencyRevision !== current.currencyRevision) {
+        throw new CurrencyConversionError("The vault currency changed. The old amount cannot be restored.");
+      }
+      if (expectedVersion !== undefined && current.version !== expectedVersion) {
+        throw new RepositoryError("This transaction changed. Reopen it before saving.");
+      }
 
       const merged: Transaction = { ...current, ...updates, id };
 
@@ -393,7 +712,8 @@ export class DexieRepository implements IExpenseRepository {
     node: Omit<CategoryNode, EntityBase>
   ): Promise<CategoryNode> {
     const input = validateWith("category", CategoryNodeSchema, node);
-    return await this.db.transaction("rw", this.db.categories, async () => {
+    return await this.db.transaction("rw", [this.db.categories, this.db.appSettings], async () => {
+      await this.assertDraftCurrency();
       if (input.parentId) await this.requireCategory(input.parentId);
       await this.assertUniqueSiblingName(input.parentId, input.name);
       const record: CategoryNode = {
@@ -418,10 +738,15 @@ export class DexieRepository implements IExpenseRepository {
    */
   async updateCategoryNode(
     id: UUID,
-    updates: Partial<CategoryNode>
+    updates: Partial<CategoryNode>,
+    expectedVersion?: number
   ): Promise<CategoryNode> {
-    return await this.db.transaction("rw", this.db.categories, async () => {
+    return await this.db.transaction("rw", [this.db.categories, this.db.appSettings], async () => {
+      await this.assertDraftCurrency();
       const current = await this.requireCategory(id);
+      if (expectedVersion !== undefined && current.version !== expectedVersion) {
+        throw new RepositoryError("This category changed. Reopen it before saving.");
+      }
       if (
         updates.parentId !== undefined &&
         updates.parentId !== current.parentId
@@ -646,7 +971,8 @@ export class DexieRepository implements IExpenseRepository {
     budget: Omit<MonthlyBudgetConfig, EntityBase>
   ): Promise<MonthlyBudgetConfig> {
     const input = validateWith("monthly budget", MonthlyBudgetInputSchema, budget);
-    return await this.db.transaction("rw", this.db.budgets, async () => {
+    return await this.db.transaction("rw", [this.db.budgets, this.db.appSettings], async () => {
+      await this.assertDraftCurrency();
       const rows = await this.db.budgets
         .where("monthYear")
         .equals(input.monthYear)
@@ -714,7 +1040,10 @@ export class DexieRepository implements IExpenseRepository {
       syncStatus: "local_only",
       version: 1,
     };
-    await this.db.bills.add(record);
+    await this.db.transaction("rw", [this.db.bills, this.db.appSettings], async () => {
+      await this.assertDraftCurrency();
+      await this.db.bills.add(record);
+    });
     return { ...record };
   }
 
@@ -722,7 +1051,8 @@ export class DexieRepository implements IExpenseRepository {
     id: UUID,
     updates: Partial<BillDefinition>
   ): Promise<BillDefinition> {
-    return await this.db.transaction("rw", this.db.bills, async () => {
+    return await this.db.transaction("rw", [this.db.bills, this.db.appSettings], async () => {
+      await this.assertDraftCurrency();
       const current = await this.db.bills.get(id);
       if (!current || current.isDeleted) {
         throw new RecordNotFoundError("bill", id);
@@ -945,6 +1275,191 @@ export class DexieRepository implements IExpenseRepository {
     );
   }
 
+  // --- Currency re-denomination (issue #28, model a) ------------------------
+
+  private currencyTables() {
+    return [this.db.transactions, this.db.categories, this.db.budgets,
+      this.db.bills, this.db.appSettings];
+  }
+
+  /** Cursor scans stop at the first nonzero amount and retain no row arrays. */
+  private async hasCurrencyAmounts(): Promise<boolean> {
+    if (await this.db.transactions.filter((row) => row.amountCents !== 0).first()) return true;
+    if (await this.db.categories.filter((row) => (row.monthlyBudgetCapCents ?? 0) !== 0).first()) return true;
+    if (await this.db.budgets.filter((row) =>
+      row.totalBudgetCapCents !== 0 || (row.dailyBurnCapCents ?? 0) !== 0
+    ).first()) return true;
+    return (await this.db.bills.filter((row) => row.amountCents !== 0).first()) !== undefined;
+  }
+
+  async switchEmptyVaultCurrency(
+    expected: CurrencyWriteContext,
+    to: CurrencyCode
+  ): Promise<AppSettingsRecord | null> {
+    return this.db.transaction("rw", this.currencyTables(), async () => {
+      const current = await this.db.appSettings.get(SETTINGS_ID);
+      if (!current) throw new CurrencyConversionError("Settings are loading. Reopen the picker.");
+      assertCurrencyContext(current, expected);
+      if (current.currencyCode === to) return current;
+      if (await this.hasCurrencyAmounts()) return null;
+      const next = { ...current, currencyCode: to, currencyRevision: crypto.randomUUID() };
+      validateWith("currency settings", AppSettingsSchema, next);
+      await this.db.appSettings.put(next);
+      return next;
+    });
+  }
+
+  /** Informational row counts, including tombstones, without retaining rows. */
+  async getCurrencyAmountSummary(): Promise<CurrencyAmountSummary> {
+    return this.db.transaction("r", this.currencyTables(), async () => {
+      const [transactionCount, liveTransactionCount, categoryCapCount, budgetCount, billCount] = await Promise.all([
+        this.db.transactions.count(),
+        this.db.transactions.filter((row) => !row.isDeleted).count(),
+        this.db.categories.filter((row) => row.monthlyBudgetCapCents !== undefined).count(),
+        this.db.budgets.count(),
+        this.db.bills.count(),
+      ]);
+      return { transactionCount, liveTransactionCount, categoryCapCount, budgetCount, billCount };
+    });
+  }
+
+  /**
+   * Read-only preview. Refuses a stale `from` so a tab that missed another
+   * conversion cannot preview or confirm against the wrong denomination.
+   */
+  async previewCurrencyConversion(
+    input: CurrencyConversionInput
+  ): Promise<CurrencyConversionPreview> {
+    assertSafeRate(input.rate);
+    return this.db.transaction("r", this.currencyTables(), async () => {
+      const current = await readSettingsRow(this.db);
+      if (!current) {
+        throw new CurrencyConversionError(
+          "settings are not ready yet; reopen the picker and retry"
+        );
+      }
+      if (current.currencyCode !== input.from) {
+        throw new CurrencyConversionError(
+          `the vault is on ${current.currencyCode}, not ${input.from}; refresh and retry`
+        );
+      }
+      const rows = await this.readCurrencyRows();
+      return buildCurrencyConversionPlan(
+        input.from,
+        input.to,
+        input.rate,
+        rows,
+        currencySnapshot(rows, current.currencyRevision)
+      ).preview;
+    });
+  }
+
+  /**
+   * One atomic re-denomination. Every amount-bearing row (tombstones and
+   * archived/inactive rows included) is rewritten at `rate`, the settings
+   * singleton flips currency in the same IndexedDB transaction, and the audit
+   * records the confirmed preview. A throw anywhere aborts the whole batch.
+   */
+  async convertVaultCurrency(
+    input: CurrencyConversionCommit
+  ): Promise<CurrencyConversionResult> {
+    assertSafeRate(input.rate);
+    if (input.from === input.to) {
+      throw new CurrencyConversionError(
+        "choose a target currency different from the current one"
+      );
+    }
+
+    return await this.db.transaction(
+      "rw",
+      [
+        this.db.transactions,
+        this.db.categories,
+        this.db.budgets,
+        this.db.bills,
+        this.db.appSettings,
+      ],
+      async (): Promise<CurrencyConversionResult> => {
+        let current = await this.db.appSettings.get(SETTINGS_ID);
+        if (!current) {
+          current = { ...DEFAULT_APP_SETTINGS, id: SETTINGS_ID };
+          await this.db.appSettings.add(current);
+        }
+        if (current.currencyCode !== input.from) {
+          throw new CurrencyConversionError(
+            `the vault is on ${current.currencyCode}, not ${input.from}; refresh and retry`
+          );
+        }
+
+        const rows = await this.readCurrencyRows();
+        const snapshot = currencySnapshot(rows, current.currencyRevision);
+        if (snapshot !== input.expectedSnapshot) {
+          throw new CurrencyConversionError(
+            "The vault changed since this preview. Refresh the preview and confirm again."
+          );
+        }
+        const stamp = nowIso();
+        const currencyRevision = crypto.randomUUID();
+        const { preview, convertedRows } = buildCurrencyConversionPlan(
+          input.from, input.to, input.rate, rows, snapshot,
+          { updatedAt: stamp, currencyRevision }
+        );
+        if (convertedRows.transactions.length > 0) {
+          await this.db.transactions.bulkPut(convertedRows.transactions);
+        }
+        if (convertedRows.categories.length > 0) {
+          await this.db.categories.bulkPut(convertedRows.categories);
+        }
+        if (convertedRows.budgets.length > 0) {
+          await this.db.budgets.bulkPut(convertedRows.budgets);
+        }
+        if (convertedRows.bills.length > 0) {
+          await this.db.bills.bulkPut(convertedRows.bills);
+        }
+
+        const audit: CurrencyConversionRecord = {
+          from: input.from,
+          to: input.to,
+          rate: input.rate.text,
+          convertedAt: stamp,
+          transactionCount: preview.allTransactions.count,
+          categoryCapCount: preview.categoryCaps.count,
+          budgetCount: preview.budgets.count,
+          billCount: preview.bills.count,
+          totalBeforeCents: preview.totalBeforeCents,
+          totalAfterCents: preview.totalAfterCents,
+        };
+        const nextSettings: AppSettingsRecord = {
+          ...current,
+          currencyCode: input.to,
+          currencyRevision,
+          lastCurrencyConversion: audit,
+        };
+        const check = v.safeParse(AppSettingsSchema, nextSettings);
+        if (!check.success) {
+          throw new SchemaValidationError(
+            "currency conversion settings",
+            summarizeIssues(check.issues)
+          );
+        }
+        await this.db.appSettings.put(nextSettings);
+
+        return { settings: nextSettings, preview };
+      }
+    );
+  }
+
+  /** Every amount-bearing table read in one consistency scope. */
+  private async readCurrencyRows(): Promise<CurrencySourceRows> {
+    const [transactions, categories, budgets, bills] = await Promise.all([
+      this.db.transactions.toArray(),
+      this.db.categories.toArray(),
+      this.db.budgets.toArray(),
+      this.db.bills.toArray(),
+    ]);
+    return { transactions, categories, budgets, bills };
+  }
+
   // --- Settings --------------------------------------------------------------
 
   /**
@@ -960,6 +1475,7 @@ export class DexieRepository implements IExpenseRepository {
       const seeded: AppSettingsRecord = {
         ...DEFAULT_APP_SETTINGS,
         id: SETTINGS_ID,
+        currencyRevision: crypto.randomUUID(),
       };
       await this.db.appSettings.add(seeded);
       return seeded;
@@ -968,7 +1484,9 @@ export class DexieRepository implements IExpenseRepository {
 
   /** Partial patch merge onto the singleton row; unknown values rejected. */
   async updateSettings(patch: Partial<AppSettings>): Promise<AppSettingsRecord> {
-    return await this.db.transaction("rw", this.db.appSettings, async () => {
+    const tables = patch.currencyCode === undefined
+      ? [this.db.appSettings] : this.currencyTables();
+    return await this.db.transaction("rw", tables, async () => {
       const current =
         (await this.db.appSettings.get(SETTINGS_ID)) ??
         (await this.getSettings());
@@ -983,6 +1501,16 @@ export class DexieRepository implements IExpenseRepository {
       }
 
       const next: AppSettingsRecord = { ...merged };
+      if (patch.currencyRevision !== undefined && patch.currencyRevision !== current.currencyRevision) {
+        throw new CurrencyConversionError("Currency revisions are managed by the repository.");
+      }
+      next.currencyRevision = current.currencyRevision;
+      if (next.currencyCode !== current.currencyCode) {
+        if (await this.hasCurrencyAmounts()) {
+          throw new CurrencyConversionError("Use the currency picker to convert stored amounts.");
+        }
+        next.currencyRevision = crypto.randomUUID();
+      }
       await this.db.appSettings.put(next);
       return next;
     });
@@ -1044,6 +1572,7 @@ export class DexieRepository implements IExpenseRepository {
       );
     }
     const snapshot = validated.output;
+    const currencyRevision = crypto.randomUUID();
 
     await this.db.transaction(
       "rw",
@@ -1065,12 +1594,13 @@ export class DexieRepository implements IExpenseRepository {
           this.db.bills.clear(),
         ]);
 
-        await this.db.categories.bulkPut(snapshot.categories);
-        await this.db.transactions.bulkPut(snapshot.transactions);
-        await this.db.budgets.bulkPut(snapshot.budgets);
+        await this.db.categories.bulkPut(snapshot.categories.map((row) => ({ ...row, currencyRevision })));
+        await this.db.transactions.bulkPut(snapshot.transactions.map((row) => ({ ...row, currencyRevision })));
+        await this.db.budgets.bulkPut(snapshot.budgets.map((row) => ({ ...row, currencyRevision })));
         await this.db.appSettings.put({
           ...snapshot.settings,
           id: SETTINGS_ID,
+          currencyRevision,
         });
 
         for (const entry of snapshot.receipts) {

@@ -17,10 +17,16 @@ import { CATEGORY_ICON_IDS } from "@/lib/categoryIcons";
 import { parseAmountToCents } from "@/utils/money";
 import type { IExpenseRepository } from "@/services/storage/IExpenseRepository";
 import { StorageProvider } from "@/components/providers/StorageProvider";
+import { DEFAULT_APP_SETTINGS } from "@/services/storage/DexieRepository";
 import {
   CategoryEditDrawer,
   type CategoryEditorTarget,
 } from "./CategoryEditDrawer";
+
+vi.mock("@/services/storage/live", async (importOriginal) => ({
+  ...await importOriginal<typeof import("@/services/storage/live")>(),
+  useLiveSettings: () => ({ ...DEFAULT_APP_SETTINGS, id: "app-settings" }),
+}));
 
 /**
  * S04-T03 form-boundary verification. Uses an interface-typed repository
@@ -51,7 +57,9 @@ function node(overrides: Partial<CategoryNode> = {}): CategoryNode {
 
 function makeRepoDouble(existing: CategoryNode[] = []): IExpenseRepository {
   const store = [...existing];
-  return {
+  const repo: IExpenseRepository = {
+    getSettings: vi.fn(async () => ({ ...DEFAULT_APP_SETTINGS, id: "app-settings" })),
+    withCurrencyGuard: vi.fn(() => repo),
     addCategoryNode: vi.fn(async (input) => {
       const record: CategoryNode = {
         ...input,
@@ -73,6 +81,7 @@ function makeRepoDouble(existing: CategoryNode[] = []): IExpenseRepository {
       return { ...current };
     }),
   } as unknown as IExpenseRepository;
+  return repo;
 }
 
 function treePieces(nodes: CategoryNode[]): {
@@ -178,7 +187,8 @@ describe("CategoryEditDrawer — name uniqueness (FR-CAT-01)", () => {
     await waitFor(() =>
       expect(repo.updateCategoryNode).toHaveBeenCalledWith(
         fixtures.cafes.id,
-        expect.objectContaining({ name: "Espresso Bars" })
+        expect.objectContaining({ name: "Espresso Bars" }),
+        fixtures.cafes.version
       )
     );
   });
@@ -256,7 +266,8 @@ describe("CategoryEditDrawer — cap intake through parseAmountToCents (I01)", (
     await waitFor(() =>
       expect(repo.updateCategoryNode).toHaveBeenCalledWith(
         fixtures.cafes.id,
-        expect.objectContaining({ monthlyBudgetCapCents: undefined })
+        expect.objectContaining({ monthlyBudgetCapCents: undefined }),
+        fixtures.cafes.version
       )
     );
   });

@@ -1,5 +1,6 @@
 import Papa from "papaparse";
 import type { Transaction, CategoryNode } from "@/types/models";
+import type { SupportedCurrency } from "@/utils/money";
 import { format } from "date-fns";
 
 /**
@@ -17,6 +18,8 @@ export interface CsvRow {
   Note: string;
   Tags: string;
   Amount: string;
+  /** Vault denomination at export time; amounts carry no other marker. */
+  Currency: string;
 }
 
 export function buildCategoryPathMap(
@@ -45,9 +48,8 @@ export function buildCategoryPathMap(
 export function generateCsvContent(
   transactions: Transaction[],
   categories: CategoryNode[],
-  _currencyCode = "USD"
+  currencyCode: SupportedCurrency = "USD"
 ): string {
-  void _currencyCode;
   const categoryPaths = buildCategoryPathMap(categories);
 
   const rows: CsvRow[] = transactions
@@ -64,6 +66,7 @@ export function generateCsvContent(
         Note: tx.note ?? "",
         Tags: tx.tags ? tx.tags.join("; ") : "",
         Amount: majorAmount,
+        Currency: currencyCode,
       };
     });
 
@@ -90,7 +93,7 @@ export function generateCsvFilename(date = new Date()): string {
 export function exportTransactionsToCsv(
   transactions: Transaction[],
   categories: CategoryNode[],
-  currencyCode = "USD",
+  currencyCode: SupportedCurrency = "USD",
   customFilename?: string
 ): string {
   const csvContent = generateCsvContent(transactions, categories, currencyCode);

@@ -407,7 +407,7 @@ describe("OverspendSheet (P2-09)", () => {
     const latest = await repo.getBudgetForMonth(MONTH);
     let release!: (value: typeof latest) => void;
     const pending = new Promise<typeof latest>((resolve) => { release = resolve; });
-    const read = vi.spyOn(repo, "getBudgetForMonth").mockReturnValueOnce(pending);
+    const read = vi.spyOn(DexieRepository.prototype, "getBudgetForMonth").mockReturnValueOnce(pending);
     try {
       useAppStore.getState().openOverspend(MONTH);
       renderCardAndSheet();
@@ -428,7 +428,7 @@ describe("OverspendSheet (P2-09)", () => {
   it("shows a failed budget read and allows retry without presenting an empty existing cap", async () => {
     const user = userEvent.setup();
     await seedMonthBudget(4000);
-    const read = vi.spyOn(repo, "getBudgetForMonth").mockRejectedValueOnce(new Error("read failed"));
+    const read = vi.spyOn(DexieRepository.prototype, "getBudgetForMonth").mockRejectedValueOnce(new Error("read failed"));
     try {
       useAppStore.getState().openOverspend(MONTH);
       renderCardAndSheet();
@@ -448,7 +448,7 @@ describe("OverspendSheet (P2-09)", () => {
     useAppStore.getState().openOverspend(MONTH);
     renderCardAndSheet();
     await waitFor(() => expect(screen.getByTestId("monthly-budget-summary")).toHaveTextContent("$40"));
-    const save = vi.spyOn(repo, "setMonthlyBudget").mockRejectedValueOnce(new Error("write failed"));
+    const save = vi.spyOn(DexieRepository.prototype, "setMonthlyBudget").mockRejectedValueOnce(new Error("write failed"));
     try {
       await openMonthlyEditor(user);
       await user.clear(screen.getByTestId("monthly-budget-input"));
