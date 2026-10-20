@@ -290,7 +290,7 @@ export interface CategoryNode extends BaseEntity {
   colorHex: string;
   parentId: UUID | null;    // null = root
   orderIndex: number;
-  monthlyBudgetCapCents?: Cents;
+  monthlyBudgetCapCents?: Cents; // 0/missing = uncapped; own cap is subtree envelope (ADR-001)
   isArchived?: boolean;
 }
 
@@ -300,7 +300,7 @@ export interface CategoryTreeItem extends CategoryNode {
   path: string;             // "Food & Dining > Cafes & Coffee"
   children: CategoryTreeItem[];
   totalMonthlySpentCents: Cents; // bottom-up aggregated
-  totalBudgetCapCents: Cents;
+  totalBudgetCapCents: Cents; // ADR-001 envelope rollup
 }
 
 export type TransactionType = 'expense' | 'income' | 'transfer';
@@ -331,9 +331,9 @@ export interface ReceiptAttachment {
 
 export interface MonthlyBudgetConfig extends BaseEntity {
   monthYear: string;        // YYYY-MM
-  totalBudgetCapCents: Cents;
-  dailyBurnCapCents?: Cents;   // heatmap calibration; fallback = monthTotal / daysInMonth
-  paydayStartDay?: number;     // 1..31, default 1
+  totalBudgetCapCents: Cents;  // 0/missing = no month budget (ADR-001)
+  dailyBurnCapCents?: Cents;   // heatmap calibration only; fallback = monthTotal / daysInMonth
+  paydayStartDay?: number;     // 1..31, default 1; no production consumer (dormant)
 }
 
 export type ThemeMode = 'aurora-sage' | 'twilight-slate' | 'frost-light' | 'oled-black';
@@ -512,7 +512,7 @@ Given parent cents `P` and child weights `w[i]` (derived from user percentages):
 6. **Guarantee:** `Σ alloc ≡ P` — zero-penny drift. Property tests assert this invariant across randomized inputs (I23).
 
 ### 8.3 Bottom-Up Tree Rollup
-Post-order traversal: `Spent[node] = directSpend[node] + Σ Spent[child]`; identical rule for budget caps. Powers Category Manager bars, Tree Graph rollup badges, and Report drill-downs from one shared computation in `useCategoryTree`.
+Post-order traversal: `Spent[node] = directSpend[node] + Σ Spent[child]`. Budget caps use ADR-001 envelope semantics: a node's own positive cap is its subtree cap; child caps are slices inside that cap; without an own cap, the parent total is the sum of child caps; over-allocation is flagged, never silently added. Powers Category Manager bars, Tree Graph rollup badges, and Report drill-downs from one shared computation in `useCategoryTree`.
 
 ### 8.4 Leaf Shortcut Indexer (`utils/leafShortcuts.ts`)
 Score each leaf category from the trailing 50 logs:
@@ -905,6 +905,7 @@ npm run dev
 | Document | Role |
 | :--- | :--- |
 | [`alpha/PRD.md`](./PRD.md) | Product scope, functional/non-functional requirements, QA matrix |
+| [`alpha/adr/ADR-001-budget-model.md`](./adr/ADR-001-budget-model.md) | Unified budget model decision (issue #19) |
 | [`../design/UI_DESIGN_SPEC.md`](../design/UI_DESIGN_SPEC.md) | Screen layouts, component anatomy, material physics (visual truth — ACTIVE) |
 | [`../design/UI_VERIFICATION_CHECKLIST.md`](../design/UI_VERIFICATION_CHECKLIST.md) | QA audit methodology (ACTIVE) |
 | [`alpha/roadmap/00_MASTER_ROADMAP.md`](./roadmap/00_MASTER_ROADMAP.md) + sprint files | Delivery sequencing (Sprints 01–08) |
@@ -937,3 +938,4 @@ npm run dev
 - **2026-10-08 (Premium-UX P1 signature moments, tickets P1-01–P1-10, branch `feat/premium-ux-p1-v2`, unpushed; decisions D2/D4/D5/D7 resolved, D3 deferred — PRD A18):** `lib/motion.ts` + `--dur-*/--ease-*` tokens (guard test bans spring literals elsewhere); `<Money>` display component (`formatToParts` split, `auto` hides `.00`, `exact` in ledger/drawers, U+2212, exact-amount sr-only + `srCents` override so screen readers get final values during rolls); data-viz palette (`--viz-1…8` at equal OKLCH lightness in v2 themes only, donut rank-mapping + dimming, velocity fills) with `@media (color-gamut: p3)` oklch boost block; `--accent-ink` roles per theme × accent (contrast-tested ≥4.5:1); segmented control (neutral track + raised card thumb in v2, frozen pill in legacy), today disc + selected-day ring (v2); `useRollingNumber` (rAF integer-cent 320 ms ease-out, mount-exact) driving KPI figures; log→land receive pulse (`lastLoggedAt` store stamp, `data-just-logged`, transform-only bloom); `usePeriodNav` one-swipe model (View Transitions with CSS slide-in fallback, sync commit, month-only chevrons); heatmap bloom (`(row+col)×12 ms` mount-only stagger); 3-step onboarding (budget keypad → theme live preview → category choice) with `onboardingCompletedAt` flag, seed-once starter taxonomy (`taxonomySeededAt` marker, never reseeds deletions) and Quick-Log `prefillCategoryId`; calm `EmptyState` family (ledger true-empty, trends <3 lock with never-locked pace navigator, categories zero-spend banner, no-budget ghost card reopening onboarding, timeline icon); drawer host moved from calendar-only to the shell layout as `AppDrawers` (fixes dead "Log expense" CTAs on every route); Quick-Log polish (sentence-case two-line chips, medium keys, 120 ms digit enter/exit, invalid shake). No new dependencies. No Dexie version bump: `onboardingCompletedAt`/`taxonomySeededAt` are additive optional record fields (old rows validate untouched); `IExpenseRepository` gained `countTransactions`/`countBudgets` (Supabase seam intact). Size gate: reports ~49.5/40KB (Dexie chunk attribution, pre-existing on `main`) deferred as issue #5 with an honest CI gate (`fix(ci)` PR #6: pipefail, hermetic builds, fail-closed manifest validation); currency picker deferred to a later owner plan.
 - **2026-10-09 (P1-11 close-out + calendar budget A19, branch `feat/premium-ux-p1-v2`, unpushed):** §18 calendar initial-JS budget raised 180 KB → **215 KB** (measured 209.8 KB; PRD §8.1 + `.size-limit.mjs` + roadmap §9 updated together). Interim headroom per owner sign-off — **issue #5 stays OPEN** for the structural product fix (share Dexie into the shell baseline, option (a) in `alpha/ISSUE_05_SIZE_GATE.md`); the gate still fails loudly past the new cap. P1-11 also landed: `scripts/generate-splash.mjs` (8 iOS splashes + 2 manifest screenshots), transient `OfflinePill` (X + 10 s auto-hide), SW lie-fi guard (`networkTimeoutSeconds` 8 s navigate / 5 s static), neutral static launch chrome (`#F2F2F7`, runtime retint unchanged). D3 resolved system-only → P1-12 closed with no work. No new dependencies; no schema changes.
 - **2026-10-20 (issue #28 currency re-denomination, model a):** approved by the owner after a four-model decision memo. `AppSettings.currencyCode` remains the single vault denomination; a switch to a different code now requires an explicit owner-supplied rate, shows exact before/after counts and totals, and rewrites every amount-bearing row (transactions incl. tombstones, category caps, monthly budgets, bills) in one atomic IndexedDB transaction, recording `AppSettings.lastCurrencyConversion`. New money-doorway helpers `parseCurrencyRate`/`convertCents` use BigInt pairs and half-up rounding, never float parsing. Zero-amount vaults switch without a rate. No Dexie version bump (additive-optional audit field, I04); no new dependencies. PRD FR-SET-03 amended in place; UI in `CurrencySelectSheet`; CSV exports now carry a `Currency` column.
+- **2026-10-20 (issue #19, ADR-001 budget model):** owner accepted the month-primary ceiling model. The month budget is the only "over budget" truth; category caps are optional soft sub-envelopes, roll up as envelopes (own cap wins; child caps are slices), and zero/missing means uncapped. Over-allocation is a warning, not a block. No schema change or Dexie version bump. Docs-only here; #14 implements the semantic migration and copy/tests; #10/#12/#13/#18 are rescoped against the model.
