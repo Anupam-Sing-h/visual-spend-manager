@@ -1,6 +1,6 @@
 # AuraSpend — handoff after issue #9
 
-Updated 2026-10-19. Start here and read root `AGENTS.md`; this supersedes prior session-entry prompts. Recheck live state before acting.
+Updated 2026-10-20. Start here and read root `AGENTS.md`; this supersedes prior session-entry prompts. Recheck live state before acting.
 
 ## Branch and publication state
 
@@ -30,6 +30,8 @@ Next numbered issue is [#10 — Month over budget but quick-adjust shows 'Back o
 Use a read-only subagent to map each #10 acceptance criterion to the current `OverspendSheet`, KPI source, unit tests, e2e spec and P2 CI/handoff evidence. Distinguish merged P2 evidence from #9 local changes. Report gaps, remaining budget-model questions and whether closure appears justified; obtain separate owner approval before closing #10 or changing code. Never silently broaden to global category bands or budget ADR #19.
 
 If #10 needs no new implementation, present that conclusion. [#11 — Simplify Edit Expense: collapse details, reduce scroll](https://github.com/Anupam-Sing-h/visual-spend-manager/issues/11) is the next numbered implementation candidate: amount/category/save visible; optional note/tags/repeat/receipt disclosure; unchanged field merge/round-trip, 44pt targets and reduced motion. Research and plan it only with scoped owner approval. Currency decision #28 and budget ADR #19 remain pending before broader budget-model changes; no P3 scope is approved.
+
+Status update (2026-10-20): #10 was CLOSED with evidence; no code was needed. #11 was implemented locally on `codex/issue-9` per owner, then redesigned after visual approval: 48px amount hero with keypad on demand, full-width editable category with inline quick chips + CategoryBrowser, date below, optional details disclosure, and sticky 48pt Save/delete; QuickLog defaults unchanged. The ticket commit contains this record; resolve its SHA with `git log`. Scoped evidence: typecheck + scoped ESLint PASS, `TransactionEditSheet` 14/14, `SmartLeafChips` 3/3 + `NumpadKeypad` 10/10; manual preview confirmed a Groceries → Restaurants category change saved and repainted the ledger. Prior full-suite numbers are stale for this redesign. E2E was updated but not executed; build/size/e2e and #9 deferrals remain. No push/merge authorized.
 
 ## Working forward
 

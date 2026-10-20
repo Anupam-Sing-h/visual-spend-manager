@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act } from "react";
@@ -63,6 +63,9 @@ describe("TransactionEditSheet — edit / delete with undo (S03-T11)", () => {
     renderSheet();
 
     await waitFor(() => expect(screen.getByTestId("edit-save")).toBeInTheDocument());
+    expect(screen.getByTestId("edit-keypad")).toHaveAttribute("hidden");
+    await user.click(screen.getByTestId("edit-amount-display"));
+    expect(screen.getByTestId("edit-keypad")).not.toHaveAttribute("hidden");
 
     // Change amount 650 -> 700. Hydrated display reads "6.50": four
     // backspaces bottom it out at "0", then fresh digits build "700".
@@ -73,10 +76,9 @@ describe("TransactionEditSheet — edit / delete with undo (S03-T11)", () => {
     await user.click(screen.getByTestId("key-7"));
     await user.click(screen.getByTestId("key-0"));
     await user.click(screen.getByTestId("key-0"));
-    expect(screen.getByTestId("edit-amount-display")).toHaveTextContent(
-      "New total: 700"
-    );
+    expect(screen.getByTestId("edit-amount-display")).toHaveTextContent("700");
 
+    await user.click(screen.getByTestId("edit-details-toggle"));
     const note = screen.getByTestId("details-note") as HTMLTextAreaElement;
     await user.clear(note);
     await user.keyboard("Blue Bottle large");
@@ -95,6 +97,207 @@ describe("TransactionEditSheet — edit / delete with undo (S03-T11)", () => {
     expect(edited.time).toBe("08:15");
     expect(edited.type).toBe("expense");
     expect(edited.createdAt).toBeDefined();
+  }, 60000);
+
+  it("details are collapsed by default; amount, category, date and save stay visible", async () => {
+    const user = userEvent.setup();
+    openEditor(txId);
+    renderSheet();
+
+    await waitFor(() => expect(screen.getByTestId("edit-save")).toBeInTheDocument());
+    const toggle = screen.getByTestId("edit-details-toggle");
+    const panel = screen.getByTestId("edit-details-panel");
+    expect(toggle).toHaveAttribute("aria-expanded", "false");
+    expect(toggle).toHaveAttribute("aria-controls", "edit-details-panel");
+    expect(toggle.className).toContain("min-h-11");
+    expect(panel).toHaveAttribute("hidden");
+    expect(screen.getByTestId("edit-keypad")).toHaveAttribute("hidden");
+
+    await waitFor(() =>
+      expect(screen.getByTestId("edit-amount-display")).toHaveTextContent(
+        "6.50"
+      )
+    );
+    await waitFor(() =>
+      expect(screen.getByTestId("edit-category")).toHaveTextContent(
+        "Cafes & Coffee"
+      )
+    );
+    expect(screen.getByTestId("details-date")).toHaveValue(TODAY);
+    expect(screen.getByTestId("edit-save")).toBeInTheDocument();
+
+    // Committed detail values survive a collapse/reopen round-trip.
+    await user.click(toggle);
+    expect(toggle).toHaveAttribute("aria-expanded", "true");
+    expect(panel).not.toHaveAttribute("hidden");
+    const note = screen.getByTestId("details-note");
+    expect(note).toHaveValue("Blue Bottle pour-over");
+    await user.clear(note);
+    await user.type(note, "Draft note");
+    await user.click(toggle);
+    expect(panel).toHaveAttribute("hidden");
+    await user.click(toggle);
+    expect(screen.getByTestId("details-note")).toHaveValue("Draft note");
+  }, 60000);
+
+  it("amount-only save while collapsed preserves hidden detail fields", async () => {
+    const user = userEvent.setup();
+    await repo.updateTransaction(txId, {
+      isRecurring: true,
+      recurringFrequency: "monthly",
+    });
+    const before = await repo.getTransactionById(txId);
+    openEditor(txId);
+    renderSheet();
+
+    await waitFor(() => expect(screen.getByTestId("edit-save")).toBeInTheDocument());
+    expect(screen.getByTestId("edit-details-panel")).toHaveAttribute("hidden");
+    await waitFor(() =>
+      expect(screen.getByTestId("edit-amount-display")).toHaveTextContent(
+        "6.50"
+      )
+    );
+    await user.click(screen.getByTestId("edit-amount-display"));
+
+    // Change amount 650 -> 700 without opening the optional details.
+    for (let i = 0; i < 4; i++) {
+      await user.click(screen.getByTestId("key-backspace"));
+    }
+    await user.click(screen.getByTestId("key-7"));
+    await user.click(screen.getByTestId("key-0"));
+    await user.click(screen.getByTestId("key-0"));
+    await user.click(screen.getByTestId("edit-save"));
+
+    await waitFor(() =>
+      expect(useAppStore.getState().activeDrawer).toBeNull()
+    );
+    const edited = await repo.getTransactionById(txId);
+    expect(edited!.amountCents).toBe(70000);
+    expect(edited!.note).toBe("Blue Bottle pour-over");
+    expect(edited!.tags).toEqual(["morning"]);
+    expect(edited!.date).toBe(TODAY);
+    expect(edited!.categoryId).toBe(before!.categoryId);
+    expect(edited!.time).toBe("08:15");
+    expect(edited!.type).toBe("expense");
+    expect(edited!.isRecurring).toBe(true);
+    expect(edited!.recurringFrequency).toBe("monthly");
+  }, 60000);
+
+  it("hidden detail constraints still block save", async () => {
+    const user = userEvent.setup();
+    openEditor(txId);
+    renderSheet();
+
+    await waitFor(() => expect(screen.getByTestId("edit-save")).toBeInTheDocument());
+    await waitFor(() =>
+      expect(screen.getByTestId("edit-amount-display")).toHaveTextContent(
+        "6.50"
+      )
+    );
+    await user.click(screen.getByTestId("edit-details-toggle"));
+    fireEvent.change(screen.getByTestId("details-note"), {
+      target: { value: "x".repeat(501) },
+    });
+    await user.click(screen.getByTestId("edit-details-toggle"));
+    expect(screen.getByTestId("edit-details-panel")).toHaveAttribute("hidden");
+    expect(screen.getByTestId("edit-save")).toBeDisabled();
+    expect(screen.getByRole("alert")).toHaveTextContent(
+      /open the details panel to fix them/i
+    );
+  }, 60000);
+
+  it("falls back to Uncategorized when the category is missing", async () => {
+    await repo.updateTransaction(txId, {
+      categoryId: "00000000-0000-4000-8000-000000000000",
+    });
+    openEditor(txId);
+    renderSheet();
+
+    await waitFor(() =>
+      expect(screen.getByTestId("edit-category")).toHaveTextContent(
+        "Uncategorized"
+      )
+    );
+  }, 60000);
+
+  it("shows the current category as parent › leaf", async () => {
+    const parent = await repo.addCategoryNode({
+      name: "Food & Dining",
+      icon: "utensils",
+      colorHex: "#FF9500",
+      parentId: null,
+      orderIndex: 1,
+    });
+    const child = await repo.addCategoryNode({
+      name: "Coffee",
+      icon: "coffee",
+      colorHex: "#FF9500",
+      parentId: parent.id,
+      orderIndex: 0,
+    });
+    await repo.updateTransaction(txId, { categoryId: child.id });
+
+    openEditor(txId);
+    renderSheet();
+    await waitFor(() =>
+      expect(screen.getByTestId("edit-category")).toHaveTextContent(
+        "Food & Dining › Coffee"
+      )
+    );
+  }, 60000);
+
+  it("opens the category picker and saves a new category", async () => {
+    const user = userEvent.setup();
+    const groceries = await repo.addCategoryNode({
+      name: "Groceries",
+      icon: "tag",
+      colorHex: "#34C759",
+      parentId: null,
+      orderIndex: 1,
+    });
+
+    openEditor(txId);
+    renderSheet();
+    await waitFor(() =>
+      expect(screen.getByTestId("edit-category")).toHaveTextContent(
+        "Cafes & Coffee"
+      )
+    );
+    expect(screen.getByTestId("edit-keypad")).toHaveAttribute("hidden");
+    expect(screen.getByTestId("edit-details-panel")).toHaveAttribute("hidden");
+
+    await user.click(screen.getByTestId("edit-category"));
+    expect(screen.getByTestId("edit-category")).toHaveAttribute(
+      "aria-expanded",
+      "true"
+    );
+    const picker = screen.getByTestId("edit-category-picker");
+    expect(picker).toBeInTheDocument();
+
+    const option = await waitFor(() => {
+      const chips = screen.getAllByTestId("leaf-chip");
+      const match = chips.find(
+        (chip) => chip.getAttribute("data-category-id") === groceries.id
+      );
+      expect(match).toBeDefined();
+      return match!;
+    });
+    await user.click(option);
+
+    await waitFor(() =>
+      expect(screen.getByTestId("edit-category")).toHaveTextContent("Groceries")
+    );
+    expect(screen.queryByTestId("edit-category-picker")).not.toBeInTheDocument();
+
+    await user.click(screen.getByTestId("edit-save"));
+    await waitFor(() =>
+      expect(useAppStore.getState().activeDrawer).toBeNull()
+    );
+
+    const edited = await repo.getTransactionById(txId);
+    expect(edited!.categoryId).toBe(groceries.id);
+    expect(edited!.amountCents).toBe(650);
+    expect(edited!.note).toBe("Blue Bottle pour-over");
   }, 60000);
 
   it("delete → instant tombstone + undo toast; undo restores field-intact", async () => {

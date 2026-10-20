@@ -102,4 +102,57 @@ test.describe("ledger swipe rows", () => {
       timeout: 10000,
     });
   });
+
+  test("edit sheet keeps amount, category and save visible and collapses optional details", async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await seedOneExpense(page);
+    const row = await openLedgerFirstRow(page);
+
+    await dragBy(page, row, 120);
+    await page.getByTestId("swipe-action-edit").click();
+
+    // Single-mount regression: the shell host owns the only editor.
+    const save = page.getByTestId("edit-save");
+    await expect(save).toHaveCount(1, { timeout: 10000 });
+    await expect(save.first()).toBeVisible({ timeout: 10000 });
+    // Vaul's open spring is ~500 ms; measure geometry after it settles.
+    await page.waitForTimeout(600);
+    await expect(page.getByTestId("edit-amount-display")).toBeVisible();
+    await expect(page.getByTestId("edit-category")).toBeVisible();
+    await expect(page.getByTestId("details-date")).toBeVisible();
+
+    const toggle = page.getByTestId("edit-details-toggle").first();
+    await expect(toggle).toHaveAttribute("aria-expanded", "false");
+    await expect(page.getByTestId("edit-details-panel")).toBeHidden();
+    await expect(page.getByTestId("details-note")).toBeHidden();
+
+    // Collapsed quick path fits without scrolling at 390x844.
+    const viewportHeight = page.viewportSize()!.height;
+    for (const id of [
+      "edit-amount-display",
+      "edit-category",
+      "details-date",
+      "edit-save",
+      "delete-start",
+    ]) {
+      const box = await page.getByTestId(id).first().boundingBox();
+      expect(box).not.toBeNull();
+      expect(box!.y + box!.height).toBeLessThanOrEqual(viewportHeight);
+    }
+    const toggleBox = await toggle.boundingBox();
+    expect(toggleBox).not.toBeNull();
+    expect(toggleBox!.height).toBeGreaterThanOrEqual(44);
+
+    await toggle.click();
+    await expect(toggle).toHaveAttribute("aria-expanded", "true");
+    await expect(page.getByTestId("details-note")).toBeVisible();
+    await page.getByTestId("details-note").fill("Edited from e2e");
+    await save.first().click();
+    await expect(page.getByText("Changes saved")).toBeVisible({
+      timeout: 10000,
+    });
+    await expect(save).toHaveCount(0, { timeout: 10000 });
+  });
 });
