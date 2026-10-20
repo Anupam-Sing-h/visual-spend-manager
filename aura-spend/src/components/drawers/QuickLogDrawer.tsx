@@ -18,6 +18,7 @@ import {
   useLiveSettings,
 } from "@/services/storage/live";
 import { useCurrencyDraftRepository } from "@/hooks/useCurrencyDraftRepository";
+import { ensureSystemCategory } from "@/services/storage/systemCategory";
 import { useAppStore } from "@/stores/useAppStore";
 import { useHapticFeedback } from "@/hooks/useHapticFeedback";
 import { formatCents, parseAmountToCents, type SupportedCurrency } from "@/utils/money";
@@ -157,13 +158,13 @@ export function QuickLogDrawer() {
     return undefined;
   }
 
-  async function saveWithCategory(categoryId: string): Promise<void> {
+  async function saveWithCategory(categoryId?: string): Promise<void> {
     const cents = parseAmountToCents(display);
     if (cents === null || cents <= 0) {
       haptics.error();
       return;
     }
-    if (detailsInvalid) {
+    if (detailsInvalid || settings === undefined) {
       haptics.error();
       return;
     }
@@ -175,12 +176,15 @@ export function QuickLogDrawer() {
     haptics.commit();
     try {
       const repository = await getRepository();
+      const category = categoryId
+        ? { id: categoryId, name: categoryNameFor(categoryId) }
+        : await ensureSystemCategory(repository);
       const saved = await repository.addTransaction({
         amountCents: cents,
         type: "expense",
         date: writeDate,
         time: currentClock(),
-        categoryId,
+        categoryId: category.id,
         note: details.note.length > 0 ? details.note : undefined,
         tags: details.tags.length > 0 ? details.tags : undefined,
         isRecurring: details.recurrence !== "none",
@@ -201,7 +205,7 @@ export function QuickLogDrawer() {
         saved,
         savedToastMessage(
           formatCents(cents, (settings?.currencyCode ?? "USD") as SupportedCurrency),
-          categoryNameFor(categoryId),
+          category.name ?? categoryNameFor(category.id),
           writeDate,
           currentIsoDate()
         ),
@@ -217,6 +221,9 @@ export function QuickLogDrawer() {
     void saveWithCategory(categoryId);
   };
 
+  const displayCents = parseAmountToCents(display);
+  const saveCurrency = (settings?.currencyCode ?? "USD") as SupportedCurrency;
+
   return (
     <SheetShell
       open={open}
@@ -224,7 +231,7 @@ export function QuickLogDrawer() {
         if (!next) closeDrawer();
       }}
       title="Add expense"
-      description="Enter an amount, then tap a category to save"
+      description="Enter an amount, then tap a category or Save"
     >
       <div className="flex flex-col gap-stack-gap px-container-margin pb-4 pt-3">
         {/* Date pill + amount display */}
@@ -339,38 +346,25 @@ export function QuickLogDrawer() {
           </div>
         )}
 
-        {/* Explicit Save Button when details are open or a category is chosen */}
-        {(detailsOpen || selectedCategoryId !== null) && (() => {
-          const displayCents = parseAmountToCents(display);
-          const saveCurrency = (settings?.currencyCode ?? "USD") as SupportedCurrency;
-          return (
-            <div className="w-full">
-              <button
-                type="button"
-                data-testid="quick-log-save-button"
-                onClick={() => {
-                  const targetCat = selectedCategoryId || (chips && chips.length > 0 ? chips[0].id : null);
-                  if (targetCat) {
-                    void saveWithCategory(targetCat);
-                  } else {
-                    haptics.error();
-                  }
-                }}
-                disabled={
-                  displayCents === null ||
-                  displayCents <= 0 ||
-                  detailsInvalid
-                }
-                className="flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-accent px-4 text-body font-semibold text-on-accent shadow-md transition-all active:scale-(--press-scale) disabled:opacity-40"
-              >
-                Save Expense{" "}
-                {displayCents !== null && displayCents > 0 ? (
-                  <>(<Money cents={displayCents} currency={saveCurrency} precision="exact" />)</>
-                ) : null}
-              </button>
-            </div>
-          );
-        })()}
+        <div className="w-full">
+          <button
+            type="button"
+            data-testid="quick-log-save-button"
+            onClick={() => void saveWithCategory(selectedCategoryId ?? undefined)}
+            disabled={
+              settings === undefined ||
+              displayCents === null ||
+              displayCents <= 0 ||
+              detailsInvalid
+            }
+            className="flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-accent px-4 text-body font-semibold text-on-accent shadow-md transition-all active:scale-(--press-scale) disabled:opacity-40"
+          >
+            Save Expense{" "}
+            {displayCents !== null && displayCents > 0 ? (
+              <>(<Money cents={displayCents} currency={saveCurrency} precision="exact" />)</>
+            ) : null}
+          </button>
+        </div>
 
         <div className="pb-8">
           <NumpadKeypad

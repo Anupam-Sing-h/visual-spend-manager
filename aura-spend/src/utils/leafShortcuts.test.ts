@@ -69,6 +69,15 @@ describe("computeLeafShortcuts — §8.4 score math", () => {
     expect(ranked.map((c) => c.id)).toEqual(["L1", "L2", "L3"]);
   });
 
+  it("excludes system categories from the candidate pool", () => {
+    const system = category("SYS", { systemKey: "uncategorized" });
+    const leaf = category("LEAF");
+
+    expect(
+      computeLeafShortcuts([], [system, leaf], 6, NOW).map((c) => c.id)
+    ).toEqual(["LEAF"]);
+  });
+
   it("excludes parents and archived leaves from the candidate pool", () => {
     const child = { ...l1 };
     const archived = { ...category("A1"), isArchived: true };

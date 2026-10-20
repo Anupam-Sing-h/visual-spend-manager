@@ -220,7 +220,9 @@ function ExpenseStep({ onDone }: { onDone: () => void }) {
   const [icon, setIcon] = useState<string>("tag");
   const [saving, setSaving] = useState(false);
 
-  const roots = (categories ?? []).filter((c) => c.parentId === null);
+  const roots = (categories ?? []).filter(
+    (c) => c.parentId === null && c.systemKey === undefined
+  );
   const trimmed = name.trim();
   const canCreate = trimmed.length > 0 && !saving;
 

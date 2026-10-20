@@ -34,6 +34,9 @@ export interface BaseEntity {
   version: number; // monotonic revision counter (conflict resolution)
 }
 
+/** Stable marker for categories the app owns rather than the user. */
+export type SystemCategoryKey = "uncategorized";
+
 /** Category hierarchy node. UI enforces max depth 2 (Parent -> Sub). */
 export interface CategoryNode extends BaseEntity {
   name: string;
@@ -43,6 +46,7 @@ export interface CategoryNode extends BaseEntity {
   orderIndex: number;
   monthlyBudgetCapCents?: Cents;
   isArchived?: boolean;
+  systemKey?: SystemCategoryKey;
 }
 
 /** In-memory hydrated tree item (computed, never persisted). */

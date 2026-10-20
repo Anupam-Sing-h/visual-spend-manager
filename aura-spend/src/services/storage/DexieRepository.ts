@@ -73,7 +73,7 @@ const SETTINGS_ID = "app-settings" as const;
  * reduce-transparency, privacy-shield and the Tier-3 audio tick OFF. Fresh installs and
  * legacy-fill only — stored user preferences are never migrated.
  */
-const DEFAULT_APP_SETTINGS: AppSettings = {
+export const DEFAULT_APP_SETTINGS: AppSettings = {
   theme: "frost-light",
   accentColor: "emerald",
   currencyCode: "INR",
@@ -127,6 +127,12 @@ export class CategoryCycleError extends RepositoryError {
 /** Name collision within the same parent scope (PRD FR-CAT-01). */
 export class DuplicateCategoryError extends RepositoryError {
   override name: string = "DuplicateCategoryError";
+}
+
+function assertMutableCategory(node: CategoryNode): void {
+  if (node.systemKey !== undefined) {
+    throw new RepositoryError("system categories are read-only");
+  }
 }
 
 /**
@@ -714,7 +720,29 @@ export class DexieRepository implements IExpenseRepository {
     const input = validateWith("category", CategoryNodeSchema, node);
     return await this.db.transaction("rw", [this.db.categories, this.db.appSettings], async () => {
       await this.assertDraftCurrency();
-      if (input.parentId) await this.requireCategory(input.parentId);
+      if (
+        input.systemKey !== undefined &&
+        (input.parentId !== null || input.monthlyBudgetCapCents !== undefined)
+      ) {
+        throw new RepositoryError("system categories must be uncapped roots");
+      }
+      if (input.parentId) {
+        const parent = await this.requireCategory(input.parentId);
+        if (parent.systemKey !== undefined) {
+          throw new RepositoryError("system categories cannot have children");
+        }
+      }
+      if (input.systemKey !== undefined) {
+        const existingSystem = (await this.db.categories.toArray()).find(
+          (category) =>
+            !category.isDeleted && category.systemKey === input.systemKey
+        );
+        if (existingSystem) {
+          throw new DuplicateCategoryError(
+            `system category '${input.systemKey}' already exists (${existingSystem.id})`
+          );
+        }
+      }
       await this.assertUniqueSiblingName(input.parentId, input.name);
       const record: CategoryNode = {
         ...input,
@@ -744,6 +772,10 @@ export class DexieRepository implements IExpenseRepository {
     return await this.db.transaction("rw", [this.db.categories, this.db.appSettings], async () => {
       await this.assertDraftCurrency();
       const current = await this.requireCategory(id);
+      assertMutableCategory(current);
+      if (updates.systemKey !== current.systemKey) {
+        throw new RepositoryError("system category markers are immutable");
+      }
       if (expectedVersion !== undefined && current.version !== expectedVersion) {
         throw new RepositoryError("This category changed. Reopen it before saving.");
       }
@@ -787,6 +819,13 @@ export class DexieRepository implements IExpenseRepository {
   ): Promise<void> {
     await this.db.transaction("rw", this.db.categories, async () => {
       const node = await this.requireCategory(nodeId);
+      assertMutableCategory(node);
+      if (newParentId !== null) {
+        const parent = await this.requireCategory(newParentId);
+        if (parent.systemKey !== undefined) {
+          throw new RepositoryError("system categories cannot have children");
+        }
+      }
 
       let cursor: UUID | null = newParentId;
       while (cursor !== null) {
@@ -885,6 +924,7 @@ export class DexieRepository implements IExpenseRepository {
       [this.db.categories, this.db.transactions],
       async () => {
         const node = await this.requireCategory(id);
+        assertMutableCategory(node);
 
         const referencing =
           await this.db.transactions.where("categoryId").equals(id).count();

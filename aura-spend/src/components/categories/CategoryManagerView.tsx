@@ -397,10 +397,14 @@ export function CategoryManagerView() {
             roots={activeRoots}
             currency={currency}
             grandSpentCents={forest.grandSpentCents}
-            onEditRequest={(id) =>
-              setEditorTarget({ editingId: id, initialParentId: null })
-            }
-            onDeleteRequest={(id) => setDeleteFlowId(id)}
+            onEditRequest={(id) => {
+              if (forest.byId.get(id)?.systemKey !== undefined) return;
+              setEditorTarget({ editingId: id, initialParentId: null });
+            }}
+            onDeleteRequest={(id) => {
+              if (forest.byId.get(id)?.systemKey !== undefined) return;
+              setDeleteFlowId(id);
+            }}
           />
         ) : (
           <div aria-busy="true" className="h-[380px] animate-pulse rounded-card border border-hairline bg-card opacity-60" />
@@ -418,9 +422,10 @@ export function CategoryManagerView() {
             expandedIds={expandedIds}
             onToggle={toggleExpanded}
             money={money}
-            onEditNode={(id: UUID) =>
-              setEditorTarget({ editingId: id, initialParentId: null })
-            }
+            onEditNode={(id: UUID) => {
+              if (forest?.byId.get(id)?.systemKey !== undefined) return;
+              setEditorTarget({ editingId: id, initialParentId: null });
+            }}
             onLedgerNode={openLedgerFor}
             onAddCategory={() =>
               setEditorTarget({ editingId: null, initialParentId: null })
@@ -446,7 +451,7 @@ export function CategoryManagerView() {
           open
           onClose={() => setEditorTarget(null)}
           target={editorTarget}
-          nodes={forest.roots}
+          nodes={forest.roots.filter((root) => root.systemKey === undefined)}
           flatNodes={forest.flat}
           onRequestDelete={(n) => {
             setEditorTarget(null);
@@ -915,15 +920,17 @@ function ParentCard({
           >
             <ArrowRight size={16} strokeWidth={1.5} aria-hidden="true" />
           </button>
-          <button
-            type="button"
-            aria-label={`Edit ${node.name}`}
-            data-testid={`edit-${node.name}`}
-            onClick={() => onEditNode(node.id)}
-            className="flex h-11 w-11 items-center justify-center rounded-full text-text-secondary"
-          >
-            <Pencil size={16} strokeWidth={1.5} />
-          </button>
+          {node.systemKey === undefined && (
+            <button
+              type="button"
+              aria-label={`Edit ${node.name}`}
+              data-testid={`edit-${node.name}`}
+              onClick={() => onEditNode(node.id)}
+              className="flex h-11 w-11 items-center justify-center rounded-full text-text-secondary"
+            >
+              <Pencil size={16} strokeWidth={1.5} />
+            </button>
+          )}
         </div>
       </div>
       {/* Facts row (owner call, minimal symmetry): count pill left-aligned

@@ -164,6 +164,7 @@ export const CategoryNodeSchema = v.object({
   orderIndex: v.pipe(v.number(), v.integer(), v.minValue(0)),
   monthlyBudgetCapCents: v.optional(CentsSchema),
   isArchived: v.optional(v.boolean()),
+  systemKey: v.optional(v.literal("uncategorized")),
 });
 
 export type CategoryNodeInput = v.InferOutput<typeof CategoryNodeSchema>;
@@ -293,6 +294,7 @@ export const StoredCategoryNodeSchema = v.strictObject({
   orderIndex: v.pipe(v.number(), v.integer(), v.minValue(0)),
   monthlyBudgetCapCents: v.optional(CentsSchema),
   isArchived: v.optional(v.boolean()),
+  systemKey: v.optional(v.literal("uncategorized")),
 });
 
 /** Full persisted monthly budget as found inside a snapshot. */

@@ -300,6 +300,53 @@ describe("QuickLogDrawer — the 2-Tap core path (S03-T08)", () => {
     expect(pill).toHaveTextContent("(not today)");
   }, 30000);
 
+  it("#12: amount-only Save persists to the system Uncategorized category", async () => {
+    await seedTaxonomyWithUsage();
+    const user = userEvent.setup();
+    openQuickLog();
+    renderDrawer();
+
+    await waitFor(
+      () => expect(screen.getAllByTestId("leaf-chip").length).toBeGreaterThan(0),
+      { timeout: 10_000 }
+    );
+    await user.click(screen.getByTestId("key-1"));
+    await user.click(screen.getByTestId("key-2"));
+
+    const save = await waitFor(
+      () => {
+        const button = screen.getByTestId("quick-log-save-button");
+        expect(button).toBeEnabled();
+        return button;
+      },
+      { timeout: 10_000 }
+    );
+    await user.click(save);
+
+    await waitFor(() => expect(useAppStore.getState().activeDrawer).toBeNull(), {
+      timeout: 10_000,
+    });
+    await waitFor(
+      async () => {
+        const rows = await repo.getTransactionsByDate(TODAY);
+        const saved = rows.find((t) => t.amountCents === 1200);
+        expect(saved).toBeDefined();
+        const system = (await repo.getAllCategoryNodes()).find(
+          (node) => node.systemKey === "uncategorized"
+        );
+        expect(system).toBeDefined();
+        expect(saved!.categoryId).toBe(system!.id);
+        expect(system!.monthlyBudgetCapCents).toBeUndefined();
+        const tree = await repo.getCategoryTree("2026-08");
+        expect(
+          tree.find((node) => node.systemKey === "uncategorized")
+            ?.totalMonthlySpentCents
+        ).toBe(1200);
+      },
+      { timeout: 10_000 }
+    );
+  }, 30000);
+
   it("P1-08b: prefill category arrives selected with the save row ready", async () => {    const { coffee } = await seedTaxonomyWithUsage();
     const user = userEvent.setup();
     act(() =>

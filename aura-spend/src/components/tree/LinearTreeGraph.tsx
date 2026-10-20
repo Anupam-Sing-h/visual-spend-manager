@@ -747,6 +747,7 @@ export function LinearTreeGraph({
             onDeleteRequest?.(selected.id);
             setSelectedId(null);
           }}
+          readOnly={selected.systemKey !== undefined}
         />
       )}
     </div>

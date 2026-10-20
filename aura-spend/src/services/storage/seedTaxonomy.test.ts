@@ -64,6 +64,22 @@ describe("ensureSeedTaxonomy", () => {
     expect(await repo.getAllCategoryNodes()).toHaveLength(0);
   });
 
+  it("seeds the starter taxonomy when only the system category exists", async () => {
+    await repo.addCategoryNode({
+      name: "Uncategorized",
+      icon: "tag",
+      colorHex: "#8E8E93",
+      parentId: null,
+      orderIndex: 0,
+      systemKey: "uncategorized",
+    });
+
+    const result = await ensureSeedTaxonomy(repo);
+    expect(result.seeded).toBe(true);
+    const nodes = await repo.getAllCategoryNodes();
+    expect(nodes.filter((n) => n.systemKey === undefined)).toHaveLength(10);
+  });
+
   it("adopts vaults with history but no marker (no seed, marker stamped)", async () => {
     const cat = await repo.addCategoryNode({
       name: "Mine",

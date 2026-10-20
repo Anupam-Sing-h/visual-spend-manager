@@ -16,6 +16,7 @@ interface NodeInspectorSheetProps {
   onClose: () => void;
   onEdit: () => void;
   onDelete: () => void;
+  readOnly?: boolean;
 }
 
 /**
@@ -30,6 +31,7 @@ export function NodeInspectorSheet({
   onClose,
   onEdit,
   onDelete,
+  readOnly = false,
 }: NodeInspectorSheetProps) {
   const getRepository = useRepository();
   const progress = budgetProgress(
@@ -124,41 +126,47 @@ export function NodeInspectorSheet({
               </ul>
             )}
 
-            <div className="flex flex-col gap-2 pb-2">
-              <button
-                type="button"
-                onClick={onEdit}
-                data-testid="inspector-edit"
-                className="flex min-h-11 items-center justify-center gap-2 rounded-xl bg-accent px-4 py-2 text-body font-semibold text-on-accent"
-              >
-                <Pencil size={16} strokeWidth={1.5} /> Edit details
-              </button>
-              <button
-                type="button"
-                data-testid="inspector-archive"
-                onClick={() => {
-                  void (async () => {
-                    const repo = await getRepository();
-                    await repo.updateCategoryNode(item.id, {
-                      isArchived: !item.isArchived,
-                    });
-                    onClose();
-                  })();
-                }}
-                className="flex min-h-11 items-center justify-center gap-2 rounded-xl border border-hairline bg-card px-4 py-2 text-body font-medium text-text-primary"
-              >
-                <Archive size={16} strokeWidth={1.5} />
-                {item.isArchived ? "Restore from archive" : "Archive"}
-              </button>
-              <button
-                type="button"
-                onClick={onDelete}
-                data-testid="inspector-delete"
-                className="flex min-h-11 items-center justify-center gap-2 rounded-xl bg-[var(--tint-coral-bg)] px-4 py-2 text-body font-semibold text-[var(--tint-coral-fg)]"
-              >
-                <Trash2 size={16} strokeWidth={1.5} /> Delete…
-              </button>
-            </div>
+            {readOnly ? (
+              <p className="pb-2 text-center text-body text-text-secondary">
+                System category. It cannot be edited or deleted.
+              </p>
+            ) : (
+              <div className="flex flex-col gap-2 pb-2">
+                <button
+                  type="button"
+                  onClick={onEdit}
+                  data-testid="inspector-edit"
+                  className="flex min-h-11 items-center justify-center gap-2 rounded-xl bg-accent px-4 py-2 text-body font-semibold text-on-accent"
+                >
+                  <Pencil size={16} strokeWidth={1.5} /> Edit details
+                </button>
+                <button
+                  type="button"
+                  data-testid="inspector-archive"
+                  onClick={() => {
+                    void (async () => {
+                      const repo = await getRepository();
+                      await repo.updateCategoryNode(item.id, {
+                        isArchived: !item.isArchived,
+                      });
+                      onClose();
+                    })();
+                  }}
+                  className="flex min-h-11 items-center justify-center gap-2 rounded-xl border border-hairline bg-card px-4 py-2 text-body font-medium text-text-primary"
+                >
+                  <Archive size={16} strokeWidth={1.5} />
+                  {item.isArchived ? "Restore from archive" : "Archive"}
+                </button>
+                <button
+                  type="button"
+                  onClick={onDelete}
+                  data-testid="inspector-delete"
+                  className="flex min-h-11 items-center justify-center gap-2 rounded-xl bg-[var(--tint-coral-bg)] px-4 py-2 text-body font-semibold text-[var(--tint-coral-fg)]"
+                >
+                  <Trash2 size={16} strokeWidth={1.5} /> Delete…
+                </button>
+              </div>
+            )}
           </div>
         </Drawer.Content>
       </Drawer.Portal>

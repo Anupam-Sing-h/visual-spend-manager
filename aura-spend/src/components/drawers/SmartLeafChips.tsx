@@ -43,7 +43,7 @@ export const SmartLeafChips = memo(function SmartLeafChips({
       ) : chips.length === 0 ? (
         <div className="flex flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-hairline bg-card/40 p-4 text-center">
           <p className="text-body text-text-secondary">
-            No categories yet — create one to start logging.
+            No categories yet — Save logs as Uncategorized, or create one.
           </p>
           <Link
             href="/categories"

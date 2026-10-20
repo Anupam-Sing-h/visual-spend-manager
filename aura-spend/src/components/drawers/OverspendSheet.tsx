@@ -67,6 +67,7 @@ function OverspendRow({
       : capToDisplay(item.monthlyBudgetCapCents)
   );
   const [saving, setSaving] = useState(false);
+  const readOnly = item.systemKey !== undefined;
 
   const overCents = item.totalMonthlySpentCents - item.totalBudgetCapCents;
 
@@ -140,22 +141,24 @@ function OverspendRow({
             />{" "}
             {contributor ? "spent" : "over"}
           </p>
-          <button
-            type="button"
-            data-testid={`overspend-edit-${item.id}`}
-            onClick={() => {
-              setCapInput(
-                item.monthlyBudgetCapCents === undefined
-                  ? ""
-                  : capToDisplay(item.monthlyBudgetCapCents)
-              );
-              setEditing((v) => !v);
-            }}
-            aria-expanded={editing}
-            className="mt-0.5 min-h-11 px-2 text-label font-semibold text-accent"
-          >
-            {editing ? "Close" : "Edit cap"}
-          </button>
+          {!readOnly && (
+            <button
+              type="button"
+              data-testid={`overspend-edit-${item.id}`}
+              onClick={() => {
+                setCapInput(
+                  item.monthlyBudgetCapCents === undefined
+                    ? ""
+                    : capToDisplay(item.monthlyBudgetCapCents)
+                );
+                setEditing((v) => !v);
+              }}
+              aria-expanded={editing}
+              className="mt-0.5 min-h-11 px-2 text-label font-semibold text-accent"
+            >
+              {editing ? "Close" : "Edit cap"}
+            </button>
+          )}
         </div>
       </div>
 
@@ -165,7 +168,7 @@ function OverspendRow({
         </p>
       )}
 
-      {editing && (
+      {!readOnly && editing && (
         <div className="mt-2 flex items-center gap-2 border-t border-hairline pt-3">
           <label
             htmlFor={`overspend-cap-${item.id}`}
