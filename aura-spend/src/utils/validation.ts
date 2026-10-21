@@ -221,6 +221,25 @@ export const CurrencyConversionRecordSchema = v.object({
   totalAfterCents: CentsSchema,
 });
 
+/** One-time month-budget suggestion marker (issue #18). */
+export const BudgetSuggestionStateSchema = v.variant("status", [
+  v.object({
+    status: v.literal("observing"),
+    startedOn: IsoDateSchema,
+  }),
+  v.object({
+    status: v.literal("offered"),
+    offerId: UuidSchema,
+    offeredAt: v.pipe(v.string(), v.isoTimestamp()),
+    targetMonth: MonthYearSchema,
+  }),
+  v.object({
+    status: v.literal("resolved"),
+    outcome: v.picklist(["accepted", "skipped", "suppressed", "retired"]),
+    resolvedAt: v.pipe(v.string(), v.isoTimestamp()),
+  }),
+]);
+
 /** Settings payload (unknown currency codes are rejected here — PRD FR-SET-03). */
 export const AppSettingsSchema = v.object({
   theme: v.picklist([
@@ -246,6 +265,7 @@ export const AppSettingsSchema = v.object({
   onboardingCompletedAt: v.optional(v.pipe(v.string(), v.isoTimestamp())),
   taxonomySeededAt: v.optional(v.pipe(v.string(), v.isoTimestamp())),
   budgetModelNoticeDismissedAt: v.optional(v.pipe(v.string(), v.isoTimestamp())),
+  budgetSuggestion: v.optional(BudgetSuggestionStateSchema),
   lastCurrencyConversion: v.optional(CurrencyConversionRecordSchema),
 });
 

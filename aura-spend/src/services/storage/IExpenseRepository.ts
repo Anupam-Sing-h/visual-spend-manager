@@ -13,6 +13,7 @@ import type {
   UUID,
 } from "@/types/models";
 import type { CurrencyRate } from "@/utils/money";
+import type { BudgetSuggestionEvidence } from "@/utils/budgetSuggestion";
 
 type EntityBase = "id" | "createdAt" | "updatedAt" | "isDeleted" | "syncStatus" | "version";
 
@@ -74,6 +75,43 @@ export interface CurrencyConversionResult {
   preview: CurrencyConversionPreview;
 }
 
+/** In-memory presentation payload for the claimed one-time offer (issue #18). */
+export interface BudgetSuggestionClaim {
+  offerId: UUID;
+  offeredAt: string;
+  targetMonth: string;
+  evidence: BudgetSuggestionEvidence;
+  currencyCode: CurrencyCode;
+  currencyRevision?: UUID;
+}
+
+export interface BudgetSuggestionSaveInput {
+  offerId: UUID;
+  targetMonth: string;
+  todayIso: string;
+  amountCents: Cents;
+  expectedEvidenceToken: string;
+}
+
+export type BudgetSuggestionSaveStaleReason =
+  | "offer"
+  | "month"
+  | "budget"
+  | "expenses";
+
+export type BudgetSuggestionSaveResult =
+  | { status: "saved"; budget: MonthlyBudgetConfig }
+  | { status: "stale"; reason: BudgetSuggestionSaveStaleReason };
+
+export type BudgetSuggestionRefreshResult =
+  | { status: "refreshed"; claim: BudgetSuggestionClaim }
+  | { status: "gone"; outcome: "retired" | "suppressed" };
+
+export type BudgetSuggestionResolveOutcome =
+  | "skipped"
+  | "retired"
+  | "suppressed";
+
 /**
  * Storage repository contract (TECH_STACK.md §7, I10).
  * UI components consume this interface — never Dexie/IndexedDB directly.
@@ -134,6 +172,32 @@ export interface IExpenseRepository {
    */
   countTransactions(): Promise<number>;
   countBudgets(): Promise<number>;
+
+  // --- One-time month-budget suggestion (issue #18) ---
+  /** Starts observation once, on the first evaluation with qualifying spend. */
+  observeBudgetSuggestion(todayIso: string): Promise<boolean>;
+  /** Atomically observes/claims; only the successful claimant gets a payload. */
+  claimBudgetSuggestion(input: {
+    todayIso: string;
+    targetMonth: string;
+  }): Promise<BudgetSuggestionClaim | null>;
+  /** Re-reads evidence for an already claimed offer without replaying it. */
+  refreshBudgetSuggestion(input: {
+    offerId: UUID;
+    todayIso: string;
+  }): Promise<BudgetSuggestionRefreshResult>;
+  /** Resolves the claimed offer; a mismatched or consumed offer is a no-op. */
+  resolveBudgetSuggestion(
+    offerId: UUID,
+    outcome: BudgetSuggestionResolveOutcome
+  ): Promise<boolean>;
+  /**
+   * Conditional month-budget save: offer identity, current month, currency,
+   * competing positive budgets and expense evidence are rechecked atomically.
+   */
+  saveSuggestedMonthlyBudget(
+    input: BudgetSuggestionSaveInput
+  ): Promise<BudgetSuggestionSaveResult>;
 
   // --- Recurring bills (S03-T12, schema v2; lifecycle S03-T13) ---
   /** All live definitions sorted by nextDueDate (tombstones excluded). */

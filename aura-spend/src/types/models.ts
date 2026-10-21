@@ -120,6 +120,45 @@ export interface MonthlyBudgetConfig extends BaseEntity {
 }
 
 /**
+ * One-time month-budget suggestion lifecycle (issue #18).
+ *
+ * There is at most ONE suggestion per vault lifetime, so the state is a
+ * single discriminated marker instead of a table. Amounts and editable
+ * drafts are deliberately absent: evidence lives in memory only.
+ */
+export type BudgetSuggestionOutcome =
+  | "accepted"
+  | "skipped"
+  | "suppressed"
+  | "retired";
+
+/** First calendar evaluation found a saved expense dated today or earlier. */
+export interface BudgetSuggestionObservation {
+  status: "observing";
+  startedOn: string; // YYYY-MM-DD local calendar day
+}
+
+/** Atomically claimed by exactly one tab; only the claimant renders it. */
+export interface BudgetSuggestionOffer {
+  status: "offered";
+  offerId: UUID;
+  offeredAt: string; // ISO 8601 UTC
+  targetMonth: string; // YYYY-MM
+}
+
+/** Terminal state — no later offer may be made in this vault. */
+export interface BudgetSuggestionResolution {
+  status: "resolved";
+  outcome: BudgetSuggestionOutcome;
+  resolvedAt: string; // ISO 8601 UTC
+}
+
+export type BudgetSuggestionState =
+  | BudgetSuggestionObservation
+  | BudgetSuggestionOffer
+  | BudgetSuggestionResolution;
+
+/**
  * Theme primitives (S02-T01 consolidation): `models.ts` is the CANONICAL home
  * per TECH §5's single-file mandate; `types/theme.ts` re-exports for the
  * Sprint-01 theme engine consumers (decision recorded in the sprint report).
@@ -168,6 +207,11 @@ export interface AppSettings {
    */
   taxonomySeededAt?: string;
   budgetModelNoticeDismissedAt?: string;
+  /**
+   * Once-only month-budget suggestion marker (issue #18). Additive optional
+   * field on the singleton row — no new store and no Dexie version bump.
+   */
+  budgetSuggestion?: BudgetSuggestionState;
   /**
    * Last owner-confirmed one-shot re-denomination (issue #28, model a).
    * The vault every OTHER stamp leaves alone; like the stamps above this is

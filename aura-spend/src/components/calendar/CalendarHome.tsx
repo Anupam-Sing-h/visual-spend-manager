@@ -31,6 +31,15 @@ const KpiCard = dynamic(
   () => import("@/components/calendar/KpiCard").then((m) => m.KpiCard),
   { ssr: false, loading: () => <BlockSkeleton height="h-32" /> }
 );
+// Issue #18: its own chunk — the once-only suggestion never enters the route's
+// initial graph, and the component observes/claims only inside Month view.
+const BudgetSuggestionCard = dynamic(
+  () =>
+    import("@/components/calendar/BudgetSuggestionCard").then(
+      (m) => m.BudgetSuggestionCard
+    ),
+  { ssr: false }
+);
 const WeekStrip = dynamic(
   () => import("@/components/calendar/WeekStrip").then((m) => m.WeekStrip),
   { ssr: false, loading: () => <BlockSkeleton height="h-20" /> }
@@ -108,6 +117,45 @@ export default function CalendarHome() {
       .catch(() => undefined);
   }, [getRepository]);
 
+  // A resident PWA can cross midnight: keep "today" (and issue-#18 rollover)
+  // truthful without requiring a reload.
+  useEffect(() => {
+    let timer = 0;
+    let cancelled = false;
+    const refresh = () => {
+      const now = format(new Date(), "yyyy-MM-dd");
+      setToday((previous) => (previous === now ? previous : now));
+    };
+    const scheduleMidnight = () => {
+      if (cancelled) return;
+      const now = new Date();
+      const nextMidnight = new Date(
+        now.getFullYear(),
+        now.getMonth(),
+        now.getDate() + 1,
+        0,
+        0,
+        1
+      );
+      timer = window.setTimeout(() => {
+        refresh();
+        scheduleMidnight();
+      }, Math.max(1000, nextMidnight.getTime() - now.getTime()));
+    };
+    const onVisibility = () => {
+      if (document.visibilityState !== "hidden") refresh();
+    };
+    document.addEventListener("visibilitychange", onVisibility);
+    window.addEventListener("focus", onVisibility);
+    scheduleMidnight();
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
+      document.removeEventListener("visibilitychange", onVisibility);
+      window.removeEventListener("focus", onVisibility);
+    };
+  }, []);
+
   if (today === null || activeMonth === null || activeDate === null) {
     return (
       <div className="flex flex-col gap-stack-gap p-container-margin" aria-busy="true">
@@ -151,6 +199,7 @@ export default function CalendarHome() {
           {/* P0-04: KPIs are "as of today" — never the selected day, or the
               projection/days-left jump whenever a past day is tapped. */}
           <KpiCard yearMonth={activeMonth} todayIso={today} />
+          <BudgetSuggestionCard yearMonth={activeMonth} todayIso={today} />
           <div className="vt-grid">
             <CalendarGrid yearMonth={activeMonth} todayIso={undefined} />
           </div>

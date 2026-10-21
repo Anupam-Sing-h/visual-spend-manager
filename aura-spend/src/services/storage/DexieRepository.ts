@@ -32,6 +32,11 @@ import {
   validateWith,
 } from "@/utils/validation";
 import type {
+  BudgetSuggestionClaim,
+  BudgetSuggestionRefreshResult,
+  BudgetSuggestionResolveOutcome,
+  BudgetSuggestionSaveInput,
+  BudgetSuggestionSaveResult,
   CurrencyAmountBucket,
   CurrencyAmountSummary,
   CurrencyConversionInput,
@@ -52,6 +57,16 @@ import {
   type CurrencyConverter,
   type CurrencyRate,
 } from "@/utils/money";
+import {
+  BUDGET_SUGGESTION_SAMPLE_DAYS,
+  MAX_EDITABLE_AMOUNT_CENTS,
+  evaluateBudgetSuggestion,
+  isBudgetSuggestionConsumed,
+  shiftIsoDate,
+  type BudgetSuggestionEvaluation,
+  type BudgetSuggestionEvidence,
+  type BudgetSuggestionTransaction,
+} from "@/utils/budgetSuggestion";
 
 type EntityBase =
   | "id"
@@ -1016,43 +1031,86 @@ export class DexieRepository implements IExpenseRepository {
     return rows.find((b) => !b.isDeleted) ?? null;
   }
 
-  /** Upsert semantics: at most ONE budget row per `monthYear`, ever. */
+  /**
+   * Upsert semantics: at most ONE budget row per `monthYear`, ever.
+   * A positive manual save also permanently suppresses an unconsumed
+   * one-time suggestion (issue #18) in the same transaction.
+   */
   async setMonthlyBudget(
     budget: Omit<MonthlyBudgetConfig, EntityBase>
   ): Promise<MonthlyBudgetConfig> {
     const input = validateWith("monthly budget", MonthlyBudgetInputSchema, budget);
     return await this.db.transaction("rw", [this.db.budgets, this.db.appSettings], async () => {
       await this.assertDraftCurrency();
-      const rows = await this.db.budgets
-        .where("monthYear")
-        .equals(input.monthYear)
-        .toArray();
-      const existing = rows[0];
-      if (existing) {
-        // resurrect-and-merge keeps the single-row-per-month invariant even
-        // if the previous row was a soft-deleted tombstone
-        const next: MonthlyBudgetConfig = {
-          ...existing,
-          ...input,
-          isDeleted: false,
-          updatedAt: nowIso(),
-          version: existing.version + 1,
-        };
-        await this.db.budgets.put(next);
-        return { ...next };
+      const record = await this.upsertMonthlyBudget(input);
+      if (input.totalBudgetCapCents > 0) {
+        await this.suppressUnconsumedSuggestion();
       }
-      const record: MonthlyBudgetConfig = {
-        ...input,
-        id: crypto.randomUUID(),
-        createdAt: nowIso(),
-        updatedAt: nowIso(),
-        isDeleted: false,
-        syncStatus: "local_only",
-        version: 1,
-      };
-      await this.db.budgets.add(record);
-      return { ...record };
+      return record;
     });
+  }
+
+  /** Shared single-row-per-month upsert; callers own the transaction. */
+  private async upsertMonthlyBudget(
+    input: v.InferOutput<typeof MonthlyBudgetInputSchema>
+  ): Promise<MonthlyBudgetConfig> {
+    const rows = await this.db.budgets
+      .where("monthYear")
+      .equals(input.monthYear)
+      .toArray();
+    const existing = rows[0];
+    if (existing) {
+      // resurrect-and-merge keeps the single-row-per-month invariant even
+      // if the previous row was a soft-deleted tombstone
+      const next: MonthlyBudgetConfig = {
+        ...existing,
+        ...input,
+        isDeleted: false,
+        updatedAt: nowIso(),
+        version: existing.version + 1,
+      };
+      await this.db.budgets.put(next);
+      return { ...next };
+    }
+    const record: MonthlyBudgetConfig = {
+      ...input,
+      id: crypto.randomUUID(),
+      createdAt: nowIso(),
+      updatedAt: nowIso(),
+      isDeleted: false,
+      syncStatus: "local_only",
+      version: 1,
+    };
+    await this.db.budgets.add(record);
+    return { ...record };
+  }
+
+  /** A positive manual budget permanently suppresses observation or an offer. */
+  private async suppressUnconsumedSuggestion(): Promise<void> {
+    const settings = await this.db.appSettings.get(SETTINGS_ID);
+    if (!settings) return;
+    const state = settings.budgetSuggestion;
+    // Suppress even before observation starts: a budget saved first and
+    // cleared later must never unlock the once-only suggestion.
+    if (state?.status === "resolved") return;
+    await this.writeSuggestionResolution(settings, "suppressed");
+  }
+
+  private async writeSuggestionResolution(
+    settings: AppSettingsRecord,
+    outcome: "accepted" | "skipped" | "suppressed" | "retired"
+  ): Promise<AppSettingsRecord> {
+    const next: AppSettingsRecord = {
+      ...settings,
+      budgetSuggestion: {
+        status: "resolved",
+        outcome,
+        resolvedAt: nowIso(),
+      },
+    };
+    validateWith("budget suggestion settings", AppSettingsSchema, next);
+    await this.db.appSettings.put(next);
+    return next;
   }
 
   /**
@@ -1063,6 +1121,318 @@ export class DexieRepository implements IExpenseRepository {
   async getDailySpendSummary(yearMonth: string): Promise<Record<string, Cents>> {
     validateWith("monthYear", MonthYearSchema, yearMonth);
     return summarizeDailySpend(this.db, yearMonth);
+  }
+
+  // --- One-time month-budget suggestion (issue #18) ------------------------
+
+  /** Positive cap in ANY budget row, tombstones included. */
+  private async hasPositiveBudgetRow(): Promise<boolean> {
+    return (
+      (await this.db.budgets
+        .filter((row) => row.totalBudgetCapCents > 0)
+        .first()) !== undefined
+    );
+  }
+
+  /** Non-deleted expense rows that can affect the sample or month-to-date. */
+  private async readSuggestionTransactions(
+    todayIso: string,
+    targetMonth: string
+  ): Promise<BudgetSuggestionTransaction[]> {
+    const monthStart = `${targetMonth}-01`;
+    const sampleStart = shiftIsoDate(todayIso, -BUDGET_SUGGESTION_SAMPLE_DAYS);
+    const rangeStart =
+      sampleStart !== null && sampleStart < monthStart ? sampleStart : monthStart;
+    const rows = await this.db.transactions
+      .where("date")
+      .between(rangeStart, todayIso, true, true)
+      .toArray();
+    return rows.map((row) => ({
+      id: row.id,
+      amountCents: row.amountCents,
+      type: row.type,
+      date: row.date,
+      isDeleted: row.isDeleted,
+      updatedAt: row.updatedAt,
+    }));
+  }
+
+  private async evaluateCurrentSuggestion(
+    todayIso: string,
+    targetMonth: string,
+    startedOn: string
+  ): Promise<BudgetSuggestionEvaluation> {
+    const [transactions, hasPositiveBudgetRow] = await Promise.all([
+      this.readSuggestionTransactions(todayIso, targetMonth),
+      this.hasPositiveBudgetRow(),
+    ]);
+    return evaluateBudgetSuggestion({
+      startedOn,
+      todayIso,
+      targetMonth,
+      transactions,
+      hasPositiveBudgetRow,
+    });
+  }
+
+  private buildSuggestionClaim(
+    settings: AppSettingsRecord,
+    state: { offerId: UUID; offeredAt: string; targetMonth: string },
+    evidence: BudgetSuggestionEvidence
+  ): BudgetSuggestionClaim {
+    return {
+      ...state,
+      evidence,
+      currencyCode: settings.currencyCode,
+      currencyRevision: settings.currencyRevision,
+    };
+  }
+
+  async observeBudgetSuggestion(todayIso: string): Promise<boolean> {
+    validateWith("suggestion date", IsoDateSchema, todayIso);
+    return await this.db.transaction(
+      "rw",
+      [this.db.appSettings, this.db.transactions],
+      async () => {
+        const settings = await this.db.appSettings.get(SETTINGS_ID);
+        if (!settings || settings.budgetSuggestion !== undefined) return false;
+        const qualifying = await this.db.transactions
+          .where("date")
+          .belowOrEqual(todayIso)
+          .filter((row) => !row.isDeleted && row.type === "expense")
+          .first();
+        if (!qualifying) return false;
+        const next: AppSettingsRecord = {
+          ...settings,
+          budgetSuggestion: { status: "observing", startedOn: todayIso },
+        };
+        validateWith("budget suggestion settings", AppSettingsSchema, next);
+        await this.db.appSettings.put(next);
+        return true;
+      }
+    );
+  }
+
+  async claimBudgetSuggestion(input: {
+    todayIso: string;
+    targetMonth: string;
+  }): Promise<BudgetSuggestionClaim | null> {
+    validateWith("suggestion date", IsoDateSchema, input.todayIso);
+    validateWith("suggestion month", MonthYearSchema, input.targetMonth);
+    if (input.targetMonth !== input.todayIso.slice(0, 7)) return null;
+
+    return await this.db.transaction(
+      "rw",
+      [this.db.appSettings, this.db.transactions, this.db.budgets],
+      async () => {
+        const settings = await this.db.appSettings.get(SETTINGS_ID);
+        if (!settings || !settings.currencyConfirmedAt) return null;
+
+        const state = settings.budgetSuggestion;
+        if (state === undefined) {
+          const qualifying = await this.db.transactions
+            .where("date")
+            .belowOrEqual(input.todayIso)
+            .filter((row) => !row.isDeleted && row.type === "expense")
+            .first();
+          if (!qualifying) return null;
+          const next: AppSettingsRecord = {
+            ...settings,
+            budgetSuggestion: {
+              status: "observing",
+              startedOn: input.todayIso,
+            },
+          };
+          validateWith("budget suggestion settings", AppSettingsSchema, next);
+          await this.db.appSettings.put(next);
+          return null;
+        }
+        if (state.status !== "observing") return null;
+
+        const evaluation = await this.evaluateCurrentSuggestion(
+          input.todayIso,
+          input.targetMonth,
+          state.startedOn
+        );
+        if (evaluation.status !== "eligible") return null;
+
+        const offeredAt = nowIso();
+        const offerState = {
+          status: "offered" as const,
+          offerId: crypto.randomUUID(),
+          offeredAt,
+          targetMonth: input.targetMonth,
+        };
+        const next: AppSettingsRecord = {
+          ...settings,
+          budgetSuggestion: offerState,
+        };
+        validateWith("budget suggestion settings", AppSettingsSchema, next);
+        await this.db.appSettings.put(next);
+        return this.buildSuggestionClaim(settings, offerState, evaluation.evidence);
+      }
+    );
+  }
+
+  async refreshBudgetSuggestion(input: {
+    offerId: UUID;
+    todayIso: string;
+  }): Promise<BudgetSuggestionRefreshResult> {
+    validateWith("suggestion date", IsoDateSchema, input.todayIso);
+    return await this.db.transaction(
+      "rw",
+      [this.db.appSettings, this.db.transactions, this.db.budgets],
+      async () => {
+        const settings = await this.db.appSettings.get(SETTINGS_ID);
+        const state = settings?.budgetSuggestion;
+        if (
+          !settings ||
+          !state ||
+          state.status !== "offered" ||
+          state.offerId !== input.offerId
+        ) {
+          return { status: "gone", outcome: "retired" } as const;
+        }
+        if (
+          !settings.currencyConfirmedAt ||
+          state.targetMonth !== input.todayIso.slice(0, 7)
+        ) {
+          await this.writeSuggestionResolution(settings, "retired");
+          return { status: "gone", outcome: "retired" } as const;
+        }
+
+        const sampleStart = shiftIsoDate(
+          input.todayIso,
+          -BUDGET_SUGGESTION_SAMPLE_DAYS
+        );
+        const evaluation =
+          sampleStart === null
+            ? ({ status: "ineligible", reason: "invalid_dates" } as const)
+            : await this.evaluateCurrentSuggestion(
+                input.todayIso,
+                state.targetMonth,
+                sampleStart
+              );
+        if (evaluation.status !== "eligible") {
+          const suppressed = evaluation.reason === "positive_budget";
+          await this.writeSuggestionResolution(
+            settings,
+            suppressed ? "suppressed" : "retired"
+          );
+          return {
+            status: "gone",
+            outcome: suppressed ? "suppressed" : "retired",
+          } as const;
+        }
+
+        return {
+          status: "refreshed",
+          claim: this.buildSuggestionClaim(
+            settings,
+            {
+              offerId: state.offerId,
+              offeredAt: state.offeredAt,
+              targetMonth: state.targetMonth,
+            },
+            evaluation.evidence
+          ),
+        };
+      }
+    );
+  }
+
+  async resolveBudgetSuggestion(
+    offerId: UUID,
+    outcome: BudgetSuggestionResolveOutcome
+  ): Promise<boolean> {
+    return await this.db.transaction("rw", this.db.appSettings, async () => {
+      const settings = await this.db.appSettings.get(SETTINGS_ID);
+      const state = settings?.budgetSuggestion;
+      if (
+        !settings ||
+        !state ||
+        state.status !== "offered" ||
+        state.offerId !== offerId
+      ) {
+        return false;
+      }
+      await this.writeSuggestionResolution(settings, outcome);
+      return true;
+    });
+  }
+
+  async saveSuggestedMonthlyBudget(
+    input: BudgetSuggestionSaveInput
+  ): Promise<BudgetSuggestionSaveResult> {
+    validateWith("suggestion date", IsoDateSchema, input.todayIso);
+    validateWith("suggestion month", MonthYearSchema, input.targetMonth);
+    if (
+      !Number.isSafeInteger(input.amountCents) ||
+      input.amountCents <= 0 ||
+      input.amountCents > MAX_EDITABLE_AMOUNT_CENTS ||
+      typeof input.expectedEvidenceToken !== "string" ||
+      input.expectedEvidenceToken.length === 0
+    ) {
+      throw new SchemaValidationError("suggested monthly budget", [
+        { path: "amountCents", message: "amount must be a positive editable integer" },
+      ]);
+    }
+
+    return await this.db.transaction(
+      "rw",
+      [this.db.appSettings, this.db.budgets, this.db.transactions],
+      async () => {
+        await this.assertDraftCurrency();
+        const settings = await this.db.appSettings.get(SETTINGS_ID);
+        const state = settings?.budgetSuggestion;
+        if (
+          !settings ||
+          !settings.currencyConfirmedAt ||
+          !state ||
+          state.status !== "offered" ||
+          state.offerId !== input.offerId
+        ) {
+          return { status: "stale", reason: "offer" } as const;
+        }
+        if (
+          state.targetMonth !== input.targetMonth ||
+          input.targetMonth !== input.todayIso.slice(0, 7)
+        ) {
+          return { status: "stale", reason: "month" } as const;
+        }
+        if (await this.hasPositiveBudgetRow()) {
+          await this.writeSuggestionResolution(settings, "suppressed");
+          return { status: "stale", reason: "budget" } as const;
+        }
+
+        const sampleStart = shiftIsoDate(
+          input.todayIso,
+          -BUDGET_SUGGESTION_SAMPLE_DAYS
+        );
+        const evaluation =
+          sampleStart === null
+            ? ({ status: "ineligible", reason: "invalid_dates" } as const)
+            : await this.evaluateCurrentSuggestion(
+                input.todayIso,
+                input.targetMonth,
+                sampleStart
+              );
+        if (
+          evaluation.status !== "eligible" ||
+          evaluation.evidence.evidenceToken !== input.expectedEvidenceToken
+        ) {
+          return { status: "stale", reason: "expenses" } as const;
+        }
+
+        const budgetInput = validateWith("monthly budget", MonthlyBudgetInputSchema, {
+          monthYear: input.targetMonth,
+          totalBudgetCapCents: input.amountCents,
+        });
+        const budget = await this.upsertMonthlyBudget(budgetInput);
+        await this.writeSuggestionResolution(settings, "accepted");
+        return { status: "saved", budget } as const;
+      }
+    );
   }
 
   // --- Recurring bills (S03-T12 · schema v2) --------------------------------
@@ -1636,6 +2006,22 @@ export class DexieRepository implements IExpenseRepository {
         this.db.bills,
       ],
       async () => {
+        // Read BEFORE clearing: a consumed one-time offer in the current vault
+        // must survive a restore even when the incoming backup predates it.
+        const currentSettings = await this.db.appSettings.get(SETTINGS_ID);
+        const currentSuggestion = currentSettings?.budgetSuggestion;
+        const incomingSuggestion = snapshot.settings.budgetSuggestion;
+        // Keep the recorded terminal outcome when either side has one; a
+        // stale `offered` marker must never overwrite a resolved snapshot.
+        const preservedSuggestion =
+          currentSuggestion?.status === "resolved"
+            ? currentSuggestion
+            : incomingSuggestion?.status === "resolved"
+              ? incomingSuggestion
+              : isBudgetSuggestionConsumed(currentSuggestion)
+                ? currentSuggestion
+                : incomingSuggestion;
+
         await Promise.all([
           this.db.transactions.clear(),
           this.db.categories.clear(),
@@ -1652,6 +2038,9 @@ export class DexieRepository implements IExpenseRepository {
           ...snapshot.settings,
           id: SETTINGS_ID,
           currencyRevision,
+          ...(preservedSuggestion === undefined
+            ? {}
+            : { budgetSuggestion: preservedSuggestion }),
         });
 
         for (const entry of snapshot.receipts) {

@@ -233,6 +233,57 @@ describe("useAppStore (S03-T01)", () => {
       }
     });
 
+    it("restores the visible month when the stored day belongs to another month", async () => {
+      localStorage.setItem(
+        "auraspend-view-prefs",
+        JSON.stringify({
+          activeMonth: "2026-09",
+          activeDate: "2026-10-22",
+          viewMode: "month",
+        })
+      );
+      const { hydrateViewPrefs, useAppStore } = await importStore();
+
+      hydrateViewPrefs("2026-10-22");
+
+      expect(useAppStore.getState().activeMonth).toBe("2026-09");
+      expect(useAppStore.getState().activeDate).toBe("2026-09-22");
+    });
+
+    it("clamps the restored day to the visible month's length", async () => {
+      localStorage.setItem(
+        "auraspend-view-prefs",
+        JSON.stringify({
+          activeMonth: "2026-09",
+          activeDate: "2026-10-31",
+          viewMode: "month",
+        })
+      );
+      const { hydrateViewPrefs, useAppStore } = await importStore();
+
+      hydrateViewPrefs("2026-10-31");
+
+      expect(useAppStore.getState().activeMonth).toBe("2026-09");
+      expect(useAppStore.getState().activeDate).toBe("2026-09-30");
+    });
+
+    it("keeps the selected week date authoritative in Week view", async () => {
+      localStorage.setItem(
+        "auraspend-view-prefs",
+        JSON.stringify({
+          activeMonth: "2026-09",
+          activeDate: "2026-10-22",
+          viewMode: "week",
+        })
+      );
+      const { hydrateViewPrefs, useAppStore } = await importStore();
+
+      hydrateViewPrefs("2026-10-22");
+
+      expect(useAppStore.getState().activeMonth).toBe("2026-10");
+      expect(useAppStore.getState().activeDate).toBe("2026-10-22");
+    });
+
     it("corrupted prefs degrade to today/month-mode instead of throwing", async () => {
       localStorage.setItem("auraspend-view-prefs", "{not json");
       const { hydrateViewPrefs, useAppStore } = await importStore();

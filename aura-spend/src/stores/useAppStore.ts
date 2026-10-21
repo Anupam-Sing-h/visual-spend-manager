@@ -149,28 +149,54 @@ function persistViewPrefs(state: AppStoreState): void {
   });
 }
 
+/** Clamp a selected day into `yearMonth` without changing its intent. */
+function dateInMonth(dateIso: string, yearMonth: string): string {
+  const day = Number(dateIso.slice(8, 10));
+  const year = Number(yearMonth.slice(0, 4));
+  const month = Number(yearMonth.slice(5, 7));
+  const lastDay = new Date(year, month, 0).getDate();
+  const clamped = Math.min(Math.max(day, 1), lastDay);
+  return `${yearMonth}-${String(clamped).padStart(2, "0")}`;
+}
+
 /**
  * Client hydration entry (call once after mount): restores the last viewed
  * month/mode and derives a sane selected date (FR-CAL-06 persistence).
  * Never runs during prerender (I06).
+ *
+ * Month chevrons change `activeMonth` without moving the selected day (the
+ * week position is deliberately untouched), so a persisted pair can disagree.
+ * In Month view the visible month is authoritative; in Week view the selected
+ * date is. Both paths end with a date inside the restored month.
  */
 export function hydrateViewPrefs(todayIso: string): void {
   const prefs = readViewPrefs();
-
+  const viewMode = isCalendarViewMode(prefs.viewMode) ? prefs.viewMode : "month";
   const storedDate =
     typeof prefs.activeDate === "string" && isValidIsoDate(prefs.activeDate)
       ? prefs.activeDate
       : null;
-  // Writes always persist month+date as one consistent pair; a valid pair
-  // restores verbatim, anything else falls back to today.
-  const date = storedDate ?? todayIso;
   const storedMonth =
     typeof prefs.activeMonth === "string" && isValidYearMonth(prefs.activeMonth)
       ? prefs.activeMonth
       : null;
-  const month =
-    storedDate !== null ? date.slice(0, 7) : (storedMonth ?? todayIso.slice(0, 7));
-  const viewMode = isCalendarViewMode(prefs.viewMode) ? prefs.viewMode : "month";
+  const todayMonth = todayIso.slice(0, 7);
+
+  let month: string;
+  let date: string;
+  if (viewMode === "week" && storedDate !== null) {
+    date = storedDate;
+    month = storedDate.slice(0, 7);
+  } else {
+    month = storedMonth ?? (storedDate?.slice(0, 7) ?? todayMonth);
+    if (storedDate !== null && storedDate.slice(0, 7) === month) {
+      date = storedDate;
+    } else if (storedDate !== null) {
+      date = dateInMonth(storedDate, month);
+    } else {
+      date = month === todayMonth ? todayIso : `${month}-01`;
+    }
+  }
 
   useAppStore.setState({ activeMonth: month, activeDate: date, viewMode });
 }

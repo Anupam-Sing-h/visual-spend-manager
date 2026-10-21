@@ -106,6 +106,27 @@ export function useLiveDailySpendForMonths(
   }, [key]);
 }
 
+/**
+ * Bounded existence probe for the issue-#18 observation start: stops at the
+ * first live expense dated today or earlier. Returns undefined while loading.
+ */
+export function useLiveHasExpenseThrough(
+  todayIso: string
+): boolean | undefined {
+  return useLiveQuery(async () => {
+    if (todayIso === "") return false;
+    const row = await getDatabase()
+      .transactions.where("date")
+      .belowOrEqual(todayIso)
+      .filter(
+        (transaction) =>
+          !transaction.isDeleted && transaction.type === "expense"
+      )
+      .first();
+    return row !== undefined;
+  }, [todayIso]);
+}
+
 /** Single-row-per-month budget read (heatmap/KPI calibration source). */
 export function useLiveBudgetForMonth(
   yearMonth: string
