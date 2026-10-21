@@ -112,7 +112,7 @@ export function PrintReportView({ month: propMonth }: PrintReportViewProps) {
     .reduce((sum, tx) => sum + tx.amountCents, 0);
 
   const netSavingsCents = totalIncomeCents - totalExpenseCents;
-  const budgetCapCents = budgetConfig?.totalBudgetCapCents ?? null;
+  const budgetCapCents = budgetConfig && budgetConfig.totalBudgetCapCents > 0 ? budgetConfig.totalBudgetCapCents : null;
 
   // Category breakdown
   const categoryMap = new Map((categories ?? []).map((c) => [c.id, c]));

@@ -139,6 +139,18 @@ describe("AllocationPanel (S04-T06)", () => {
     ).toBe("10000");
   });
 
+  it("zero shares show inherited descendant targets and warn about resulting over-allocation", async () => {
+    const { kidItems } = makeKids([{ name: "A" }, { name: "B" }]);
+    kidItems[1]!.children = [{ ...kidItems[1]!, id: "grandchild", children: [], monthlyBudgetCapCents: 5000, totalBudgetCapCents: 5000 }];
+    renderPanel(kidItems, 10000);
+    const user = userEvent.setup();
+    await user.click(screen.getByLabelText("Decrease weight of B"));
+    expect(screen.getByTestId("effective-allocation")).toHaveTextContent("Over-allocated by");
+    expect(screen.getByTestId("effective-allocation")).toHaveTextContent("$50");
+    expect(screen.getByTestId("preview-B")).toHaveTextContent("Inherited; own target cleared");
+    expect(screen.getByTestId("apply-allocation")).toBeEnabled();
+  });
+
   it("all-zero weights disable Apply and explain the fix", async () => {
     const { kidItems } = makeKids([{ name: "A" }, { name: "B" }]);
     renderPanel(kidItems, 10_000);

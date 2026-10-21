@@ -211,12 +211,23 @@ describe("CategoryEditDrawer — cap intake through parseAmountToCents (I01)", (
 
     await user.type(screen.getByTestId("drawer-name"), "Tea");
     await user.type(screen.getByTestId("drawer-cap"), "12.555");
-    expect(screen.getByTestId("drawer-error")).toHaveTextContent(/amount must/i);
+    expect(screen.getByTestId("drawer-error")).toHaveTextContent(/positive amount/i);
     expect(screen.getByTestId("drawer-save")).toBeDisabled();
 
     await user.clear(screen.getByTestId("drawer-cap"));
     await user.type(screen.getByTestId("drawer-cap"), "1234567890"); // 10 int digits
     expect(screen.getByTestId("drawer-save")).toBeDisabled();
+  });
+
+  it("zero targets cannot be saved; clearing leaves the category uncapped", async () => {
+    const repo = makeRepoDouble([]);
+    const user = userEvent.setup();
+    renderDrawer(repo);
+    await user.type(screen.getByTestId("drawer-name"), "Tea");
+    await user.type(screen.getByTestId("drawer-cap"), "0");
+    expect(screen.getByTestId("drawer-save")).toBeDisabled();
+    await user.clear(screen.getByTestId("drawer-cap"));
+    expect(screen.getByTestId("drawer-save")).toBeEnabled();
   });
 
   it("FUZZ: preview always equals parseAmountToCents — floats impossible", () => {

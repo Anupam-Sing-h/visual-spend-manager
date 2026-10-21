@@ -6,7 +6,9 @@ import { SheetShell } from "./SheetShell";
 import { Money } from "@/components/common/Money";
 import { CategoryIconBadge } from "@/components/categories/CategoryIconBadge";
 import { useCategoryForest } from "@/hooks/useCategoryTree";
-import { overBudgetParents } from "@/components/categories/categoryList";
+import { overTargetParents } from "@/components/categories/categoryList";
+import { BudgetPlanSummary } from "@/components/categories/BudgetPlanSummary";
+import { CategoryTargetDetails } from "@/components/categories/CategoryTargetDetails";
 import { displayCents } from "@/components/categories/displayCents";
 import { useCurrencyDraftRepository } from "@/hooks/useCurrencyDraftRepository";
 import {
@@ -62,7 +64,7 @@ function OverspendRow({
   const [editing, setEditing] = useState(false);
   const getRepository = useCurrencyDraftRepository(editing, settings, () => setEditing(false));
   const [capInput, setCapInput] = useState(() =>
-    item.monthlyBudgetCapCents === undefined
+    item.monthlyBudgetCapCents === undefined || item.monthlyBudgetCapCents === 0
       ? ""
       : capToDisplay(item.monthlyBudgetCapCents)
   );
@@ -75,7 +77,7 @@ function OverspendRow({
     capInput.trim() === "" ? null : parseAmountToCents(capInput);
   // Empty clears the cap (same semantics as the category edit drawer);
   // non-empty must parse or Save stays disabled.
-  const invalid = capInput.trim() !== "" && parsed === null;
+  const invalid = capInput.trim() !== "" && (parsed === null || parsed <= 0);
 
   async function handleSave(): Promise<void> {
     if (invalid || saving) return;
@@ -147,7 +149,7 @@ function OverspendRow({
               data-testid={`overspend-edit-${item.id}`}
               onClick={() => {
                 setCapInput(
-                  item.monthlyBudgetCapCents === undefined
+                  item.monthlyBudgetCapCents === undefined || item.monthlyBudgetCapCents === 0
                     ? ""
                     : capToDisplay(item.monthlyBudgetCapCents)
                 );
@@ -162,6 +164,7 @@ function OverspendRow({
         </div>
       </div>
 
+      <CategoryTargetDetails node={item} currency={currency} />
       {contributor && (
         <p className="mt-2 text-label text-text-secondary">
           Contributes to monthly overspend
@@ -252,7 +255,7 @@ function MonthlyBudgetEditor({
       const repository = await getRepository();
       const latest = await repository.getBudgetForMonth(month);
       if (generation !== loadGeneration.current) return;
-      setInput(latest ? capToDisplay(latest.totalBudgetCapCents) : "");
+      setInput(latest && latest.totalBudgetCapCents > 0 ? capToDisplay(latest.totalBudgetCapCents) : "");
       setEditing(true);
     } catch {
       if (generation === loadGeneration.current) {
@@ -332,7 +335,7 @@ function MonthlyBudgetEditor({
             </button>
           </div>
           <p id="monthly-budget-help" className="text-label text-text-secondary">
-            Enter an amount greater than zero. Category caps stay separate.
+            Enter an amount greater than zero. Category targets sit inside this ceiling; saving never changes them.
           </p>
         </form>
       )}
@@ -362,7 +365,7 @@ export function OverspendSheet() {
       onOpenChange={(next) => {
         if (!next) closeDrawer();
       }}
-      title="Over budget — quick adjust"
+      title="Month budget & category targets"
       description={month === undefined
         ? undefined
         : `Adjust the ${formatSheetMonth(month)} monthly budget and review category spending.`}
@@ -388,7 +391,7 @@ function OverspendContent({ month }: { month: string }) {
 
   const drivers = useMemo<CategoryTreeItem[] | undefined>(() => {
     if (!forest) return undefined;
-    return overBudgetParents(forest.roots).sort(
+    return overTargetParents(forest.roots).sort(
       (a, b) =>
         b.totalMonthlySpentCents -
         b.totalBudgetCapCents -
@@ -419,12 +422,16 @@ function OverspendContent({ month }: { month: string }) {
             </p>
             {spentCents !== null && capCents > 0 && (
               <p className={monthOver ? "font-semibold text-coral" : "text-text-primary"} data-testid="monthly-budget-balance">
-                <Money cents={Math.abs(spentCents - capCents)} currency={currency} precision="auto" />{" "}
-                {monthOver ? "over monthly budget" : "left in monthly budget"}
+                {spentCents === capCents ? <span className="text-coral">At limit</span> : <>
+                  <Money cents={Math.abs(spentCents - capCents)} currency={currency} precision="auto" />{" "}
+                  {monthOver ? "over monthly budget" : "left in monthly budget"}
+                </>}
               </p>
             )}
           </div>
           <MonthlyBudgetEditor month={month} currency={currency} settings={settings} />
+          <p className="text-label text-text-secondary">The month budget is the primary ceiling. Category targets are optional and never block logging.</p>
+          {monthOver && <p className="text-label text-text-secondary">The amounts below are diagnostic signals, not parts that add up to the month overage.</p>}
         </div>
 
         {drivers === undefined ? (
@@ -445,12 +452,12 @@ function OverspendContent({ month }: { month: string }) {
         ) : drivers.length === 0 ? (
           <div className="py-3">
             <p className="text-body text-text-primary">
-              No categories exceed their category caps.
+              {monthOver ? "The month is over budget even though no root category target is exceeded. Review uncapped spending and the allocation balance below." : "No root categories exceed their targets."}
             </p>
           </div>
         ) : (
           <>
-            <h3 className="text-body font-semibold text-text-primary">Over category caps</h3>
+            <h3 className="text-body font-semibold text-text-primary">Over category targets</h3>
             <ul className="flex flex-col gap-2">
               {drivers.map((item) => (
                 <OverspendRow key={item.id} item={item} currency={currency} settings={settings} />
@@ -467,6 +474,7 @@ function OverspendContent({ month }: { month: string }) {
             </ul>
           </section>
         )}
+        {forest && <BudgetPlanSummary roots={forest.roots} monthCapCents={capCents} currency={currency} />}
         <button type="button" onClick={closeDrawer} className="min-h-11 rounded-xl border border-hairline bg-card px-4 py-2 text-body font-medium text-text-primary">Done</button>
       </div>
   );

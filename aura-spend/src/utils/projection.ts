@@ -44,22 +44,24 @@ export function daysElapsedFor(
   return Number(todayIso.slice(8, 10)); // current month
 }
 
-export type KpiStatus = "ok" | "warn" | "over";
+export type KpiStatus = "ok" | "warn" | "limit" | "over";
 
 /**
  * Budget-usage status ladder with EXACT boundaries (FR-CAL-05):
  *   usage < 75%        → 'ok'   (accent-free)
  *   75% ≤ usage < 100% → 'warn' (amber)
- *   usage ≥ 100%       → 'over' (coral)
+ *   usage = 100%       → 'limit' (coral)
+ *   usage > 100%       → 'over' (coral)
  *
  * Cross-multiplied in integers — no float division ever touches the compare:
- * warn when used·100 ≥ 75·cap, over when used·100 ≥ 100·cap.
+ * warn when used·100 ≥ 75·cap; only actual excess is over.
  */
 export function kpiUsageStatus(usedCents: Cents, capCents: Cents | null): KpiStatus {
   if (capCents === null || capCents <= 0) return "ok";
   if (usedCents <= 0) return "ok";
   const scaled = usedCents * 100;
-  if (scaled >= capCents * 100) return "over";
+  if (usedCents > capCents) return "over";
+  if (usedCents === capCents) return "limit";
   if (scaled >= capCents * 75) return "warn";
   return "ok";
 }
@@ -67,6 +69,7 @@ export function kpiUsageStatus(usedCents: Cents, capCents: Cents | null): KpiSta
 export const KPI_STATUS_CLASS: Record<KpiStatus, string> = {
   ok: "text-text-primary",
   warn: "text-amber",
+  limit: "text-coral",
   over: "text-coral",
 };
 

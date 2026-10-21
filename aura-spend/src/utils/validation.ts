@@ -244,6 +244,7 @@ export const AppSettingsSchema = v.object({
   privacyShieldEnabled: v.boolean(),
   onboardingCompletedAt: v.optional(v.pipe(v.string(), v.isoTimestamp())),
   taxonomySeededAt: v.optional(v.pipe(v.string(), v.isoTimestamp())),
+  budgetModelNoticeDismissedAt: v.optional(v.pipe(v.string(), v.isoTimestamp())),
   lastCurrencyConversion: v.optional(CurrencyConversionRecordSchema),
 });
 

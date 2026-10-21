@@ -798,6 +798,7 @@ export class DexieRepository implements IExpenseRepository {
       await this.assertUniqueSiblingName(merged.parentId, merged.name, id);
       const next: CategoryNode = {
         ...check.output,
+        monthlyBudgetCapCents: check.output.monthlyBudgetCapCents === 0 ? undefined : check.output.monthlyBudgetCapCents,
         updatedAt: nowIso(),
         version: current.version + 1,
       };

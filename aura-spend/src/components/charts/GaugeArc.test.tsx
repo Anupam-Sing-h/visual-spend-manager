@@ -73,7 +73,9 @@ describe("gaugeStatus (S05-T03)", () => {
     expect(gaugeStatus(0.74)).toBe("ok");
     expect(gaugeStatus(0.75)).toBe("warn");
     expect(gaugeStatus(0.99)).toBe("warn"); // 0.999 rounds to the coral boundary
-    expect(gaugeStatus(1)).toBe("over");
+    expect(gaugeStatus(1)).toBe("limit");
+    expect(gaugeStatus(1.00001)).toBe("over");
+    expect(gaugeStatus(0.99999)).toBe("warn");
     expect(gaugeStatus(1.5)).toBe("over");
   });
 });

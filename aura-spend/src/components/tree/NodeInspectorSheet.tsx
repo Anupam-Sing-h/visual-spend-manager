@@ -9,6 +9,7 @@ import type { SupportedCurrency } from "@/utils/money";
 import { Money } from "@/components/common/Money";
 import { budgetProgress } from "@/utils/budgetProgress";
 import type { CategoryTreeItem } from "@/types/models";
+import { CategoryTargetDetails } from "@/components/categories/CategoryTargetDetails";
 
 interface NodeInspectorSheetProps {
   item: CategoryTreeItem;
@@ -92,9 +93,9 @@ export function NodeInspectorSheet({
                   {progress.band !== null && progress.percent !== null
                     ? `${progress.percent}% of cap`
                     : "no cap set"}
-                  {progress.band === "over" && (
+                  {(progress.band === "over" || progress.band === "limit") && (
                     <span className="ml-2 rounded-full bg-[var(--tint-coral-bg)] px-2 py-0.5 text-label uppercase text-[var(--tint-coral-fg)]">
-                      Over budget
+                      {progress.band === "over" ? "Over category target" : "At limit"}
                     </span>
                   )}
                 </p>
@@ -107,6 +108,7 @@ export function NodeInspectorSheet({
               label={`tree-${item.name}`}
             />
 
+            <CategoryTargetDetails node={item} currency={currency} />
             {item.children.length > 0 && (
               <ul className="rounded-card border border-hairline bg-card p-card-padding text-body">
                 {item.children.map((child) => (

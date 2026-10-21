@@ -76,9 +76,10 @@ test.describe("overspend quick-adjust", () => {
     // The ₹1 Food cap rises to ₹100, so no parent is over-band anymore and
     // the live forest repaints the sheet empty — while the ₹40 month budget
     // still binds at KPI level (two-level semantics, by design).
-    await expect(page.getByTestId("overspend-sheet")).toContainText("No categories exceed their category caps", {
+    await expect(page.getByTestId("overspend-sheet")).toContainText("The month is over budget even though no root category target is exceeded", {
       timeout: 15000,
     });
+    await expect(page.getByTestId("month-allocation")).toContainText("Root category targets exceed the month budget by");
     await page.getByRole("button", { name: "Done" }).click();
     await expect(page.getByTestId("overspend-sheet")).toBeHidden({ timeout: 10000 });
     // Dexie live propagation repaints the banner behind the closed sheet.
@@ -107,6 +108,28 @@ test.describe("overspend quick-adjust", () => {
     await expect(page.getByTestId("overspend-sheet")).toBeVisible();
     await page.getByRole("button", { name: "Done" }).click();
     await expect(page.getByTestId("kpi-chip")).toContainText("left", { timeout: 15000 });
+  });
+
+  test("child-over-parent-under is visible and budget edits survive reload", async ({ page }) => {
+    await seedOverspend(page);
+    await page.goto("/categories");
+    await page.getByTestId("edit-Food & Dining").click();
+    await page.getByTestId("drawer-cap").fill("100");
+    await page.getByTestId("drawer-save").click();
+    await expect(page.getByTestId("category-edit-drawer")).toBeHidden();
+    await page.getByTestId("toggle-Food & Dining").click();
+    await page.getByTestId("sub-row-Groceries").click();
+    await page.getByTestId("drawer-cap").fill("1");
+    await page.getByTestId("drawer-save").click();
+    await expect(page.getByTestId("category-edit-drawer")).toBeHidden();
+    await expect(page.getByTestId("parent-card-Food & Dining")).toContainText("A sub-category is over its target.");
+    await page.reload();
+    await expect(page.getByTestId("attention-section")).toContainText("Food & Dining", { timeout: 15000 });
+    await expect(page.getByTestId("parent-card-Food & Dining")).toContainText("A sub-category is over its target.");
+    await page.goto("/");
+    await page.getByRole("button", { name: "Manage month budget" }).click();
+    await page.getByTestId("monthly-budget-edit").click();
+    await expect(page.getByTestId("monthly-budget-input")).toHaveValue("40");
   });
 
   test("chip is keyboard-operable", async ({ page }) => {

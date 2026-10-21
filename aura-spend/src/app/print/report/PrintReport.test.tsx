@@ -77,6 +77,14 @@ describe("Print-to-PDF Pipeline (S06-T10 · PRD FR-RPT-03)", () => {
     });
   });
 
+  it("stored zero month budget prints no cap context", async () => {
+    const repo = new DexieRepository();
+    render(<PrintReportView month="2026-08" />);
+    await waitFor(() => expect(screen.getByTestId("print-kpi-budget")).not.toHaveTextContent("No Cap Set"));
+    await repo.setMonthlyBudget({ monthYear: "2026-08", totalBudgetCapCents: 0 });
+    await waitFor(() => expect(screen.getByTestId("print-kpi-budget")).toHaveTextContent("No Cap Set"));
+  });
+
   it("resolves month dynamically from query parameter without path restrictions", async () => {
     mockSearchParams = new URLSearchParams("month=2026-09");
     render(<PrintReportView />);

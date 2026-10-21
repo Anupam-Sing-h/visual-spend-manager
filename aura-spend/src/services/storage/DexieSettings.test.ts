@@ -51,6 +51,16 @@ describe("settings singleton (ADR-15 / FR-SET)", () => {
     expect(await getDatabase().appSettings.count()).toBe(1);
   });
 
+  it("persists and validates the optional budget-model notice marker without altering financial settings", async () => {
+    const before = await repo.getSettings();
+    const stamp = "2026-10-21T00:00:00.000Z";
+    await repo.updateSettings({ budgetModelNoticeDismissedAt: stamp });
+    expect(await repo.getSettings()).toEqual({ ...before, budgetModelNoticeDismissedAt: stamp });
+    await expect(repo.updateSettings({ budgetModelNoticeDismissedAt: "invalid" })).rejects.toBeInstanceOf(SchemaValidationError);
+    const snapshot = parseSnapshot(await repo.createBackupSnapshot());
+    expect(snapshot.data.settings.budgetModelNoticeDismissedAt).toBe(stamp);
+  });
+
   it("rejects contract-breaking patches (unknown currency, bad theme)", async () => {
     // hostile runtime payloads (cast past the compile-time union) must still
     // be stopped by the schema guard at the storage boundary

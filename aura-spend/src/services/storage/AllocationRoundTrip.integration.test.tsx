@@ -54,6 +54,7 @@ async function seedParentWithKids() {
 describe("Hare-Niemeyer allocation round-trip (S04-T06)", () => {
   it("persists caps exactly as previewed and re-reads identically", async () => {
     const { foodId, kids } = await seedParentWithKids();
+    await repo.updateCategoryNode(foodId, { monthlyBudgetCapCents: 90_000 });
     const user = userEvent.setup();
 
     // fresh tree snapshot drives the drawer exactly like production wiring
@@ -72,11 +73,6 @@ describe("Hare-Niemeyer allocation round-trip (S04-T06)", () => {
         />
       </StorageProvider>
     );
-
-    // give the parent a fresh cap so the allocation panel appears
-    const capInput = screen.getByTestId("drawer-cap");
-    await user.clear(capInput);
-    await user.type(capInput, "900"); // 90_000 cents
 
     const panel = await screen.findByTestId("allocation-panel");
     // <Money> auto-hides .00 visually; the exact figure is sr-only.
@@ -118,6 +114,8 @@ describe("Hare-Niemeyer allocation round-trip (S04-T06)", () => {
       );
     }
 
-    void parent;
+    const rereadTree = await repo.getCategoryTree();
+    expect(rereadTree.find((node) => node.id === foodId)!.totalBudgetCapCents).toBe(90_000);
+    expect(parent.monthlyBudgetCapCents).toBe(90_000);
   });
 });

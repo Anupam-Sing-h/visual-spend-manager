@@ -67,6 +67,9 @@ function renderCardAndSheet() {
 }
 
 async function openMonthlyEditor(user: ReturnType<typeof userEvent.setup>) {
+  await waitFor(() =>
+    expect(screen.getByTestId("monthly-budget-edit")).toBeEnabled()
+  );
   await user.click(screen.getByTestId("monthly-budget-edit"));
   return screen.findByTestId("monthly-budget-input", {}, { timeout: 10000 });
 }
@@ -158,7 +161,7 @@ describe("OverspendSheet (P2-09)", () => {
       // hit the finally-restored navigator).
       expect(vibrate).toHaveBeenCalledWith(16);
       expect(
-        await screen.findByText("No categories exceed their category caps.")
+        await screen.findByText(/The month is over budget even though no root category target is exceeded/)
       ).toBeInTheDocument();
     } finally {
       navigator.vibrate = original;
@@ -187,7 +190,7 @@ describe("OverspendSheet (P2-09)", () => {
       );
       const [parent] = await repo.getCategoryTree(MONTH);
       expect(parent!.monthlyBudgetCapCents).toBe(ownCap);
-      expect(parent!.totalBudgetCapCents).toBe((ownCap ?? 0) + 6500);
+      expect(parent!.totalBudgetCapCents).toBe(ownCap ?? 6500);
       expect(parent!.children.find((n) => n.id === child.id)!.monthlyBudgetCapCents).toBe(6500);
     }
   );
@@ -212,7 +215,7 @@ describe("OverspendSheet (P2-09)", () => {
     );
     const [parent] = await repo.getCategoryTree(MONTH);
     expect(parent!.monthlyBudgetCapCents).toBe(input === "" ? undefined : 20000);
-    expect(parent!.totalBudgetCapCents).toBe(input === "" ? 6500 : 26500);
+    expect(parent!.totalBudgetCapCents).toBe(input === "" ? 6500 : 20000);
     expect(parent!.children[0]!.monthlyBudgetCapCents).toBe(6500);
   });
 
@@ -238,7 +241,7 @@ describe("OverspendSheet (P2-09)", () => {
 
     useAppStore.getState().openOverspend(MONTH);
     expect(
-      await screen.findByText("No categories exceed their category caps.")
+      await screen.findByText("No root categories exceed their targets.")
     ).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Done" }));
     await waitFor(() =>
@@ -350,7 +353,7 @@ describe("OverspendSheet (P2-09)", () => {
     useAppStore.getState().openOverspend(MONTH);
     renderCardAndSheet();
     await waitFor(() => expect(screen.getByTestId("monthly-budget-summary")).toHaveTextContent("$42.50"));
-    await screen.findByText("No categories exceed their category caps.");
+    await screen.findByText("No root categories exceed their targets.");
     expect(screen.queryByTestId("uncapped-contributors")).not.toBeInTheDocument();
     expect(screen.getByTestId("monthly-budget-edit")).toBeEnabled();
   });
@@ -379,8 +382,37 @@ describe("OverspendSheet (P2-09)", () => {
     await repo.addCategoryNode({ name: "Groceries", parentId: foodId, orderIndex: 0, icon: "tag", colorHex: "#34C759", monthlyBudgetCapCents: 5000 });
     renderCardAndSheet();
     await user.click(await screen.findByTestId("kpi-chip"));
-    await screen.findByText("No categories exceed their category caps.");
+    await screen.findByText(/The month is over budget even though no root category target is exceeded/);
     expect(screen.queryByTestId("uncapped-contributors")).not.toBeInTheDocument();
+  });
+
+  it("explains all-capped month overage and persists notice dismissal without rewriting caps", async () => {
+    const user = userEvent.setup();
+    await seedMonthBudget(10000);
+    await seedParent("Food", 0, 6000, 5500);
+    await seedParent("Travel", 1, 6000, 5500);
+    const before = await repo.getAllCategoryNodes();
+    useAppStore.getState().openOverspend(MONTH);
+    renderCardAndSheet();
+    const allocation = await screen.findByTestId("month-allocation", {}, { timeout: 10000 });
+    expect(allocation).toHaveTextContent("Root category targets exceed the month budget by");
+    expect(allocation).toHaveTextContent("$20");
+    await waitFor(() => expect(screen.getByTestId("monthly-budget-balance")).toHaveTextContent("$10"));
+    await screen.findByTestId("budget-model-notice", {}, { timeout: 10000 });
+    await user.click(screen.getByRole("button", { name: "Got it" }));
+    await waitFor(() => expect(screen.queryByTestId("budget-model-notice")).not.toBeInTheDocument());
+    expect((await repo.getSettings()).budgetModelNoticeDismissedAt).toBeDefined();
+    expect(await repo.getAllCategoryNodes()).toEqual(before);
+  });
+
+  it("can open budget management from a zero-budget calendar state", async () => {
+    await seedMonthBudget(0);
+    const user = userEvent.setup();
+    renderCardAndSheet();
+    await user.click(screen.getByRole("button", { name: "Manage month budget" }));
+    await screen.findByTestId("overspend-sheet");
+    await openMonthlyEditor(user);
+    expect(screen.getByTestId("monthly-budget-input")).toHaveValue("");
   });
 
   it("resets unsaved edits when opening a different drawer month", async () => {

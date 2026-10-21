@@ -5,14 +5,16 @@ import { useRouter } from "next/navigation";
 import { ArrowRight, ArrowUpDown, ChevronLeft, ChevronRight, Pencil, Plus, Search, Sparkles, Tags, X } from "lucide-react";
 import { cn } from "@/lib/cn";
 import { useCategoryForest } from "@/hooks/useCategoryTree";
-import { useLiveSettings } from "@/services/storage/live";
+import { useLiveBudgetForMonth, useLiveSettings } from "@/services/storage/live";
 import { useRepository } from "@/components/providers/StorageProvider";
 import type { CategoryTreeItem, UUID } from "@/types/models";
 import { budgetProgress, fillPercent, type BudgetBand } from "@/utils/budgetProgress";
 import type { SupportedCurrency } from "@/utils/money";
 import { Money } from "@/components/common/Money";
 import { displayCents } from "./displayCents";
-import { overBudgetParents, sortRoots, type ListSortKey } from "./categoryList";
+import { categoryAttentionRoots, sortRoots, type ListSortKey } from "./categoryList";
+import { BudgetPlanSummary } from "./BudgetPlanSummary";
+import { CategoryTargetDetails } from "./CategoryTargetDetails";
 import { EmptyState } from "@/components/common/EmptyState";
 import {
   CategoryEditDrawer,
@@ -34,6 +36,7 @@ export type ManagerSegment = "list" | "tree";
 const BAND_TEXT_CLASS: Record<BudgetBand, string> = {
   under: "text-[var(--tint-mint-fg)]",
   near: "text-[var(--tint-amber-fg)]",
+  limit: "text-[var(--tint-coral-fg)]",
   over: "text-[var(--tint-coral-fg)]",
 };
 
@@ -120,6 +123,8 @@ export function CategoryManagerView() {
 
   const forest = useCategoryForest(monthKey);
   const settings = useLiveSettings();
+  const monthBudget = useLiveBudgetForMonth(monthKey);
+  const openBudget = useAppStore((s) => s.openOverspend);
   const currency: SupportedCurrency = settings?.currencyCode ?? "USD";
   // P1-02: summary amounts render through the shared <Money>; List batch:
   // whole major units visually, exact cents in sr-only (displayCents).
@@ -332,6 +337,13 @@ export function CategoryManagerView() {
           />
         }
       />
+
+      <section className="rounded-card border border-hairline bg-card p-card-padding" aria-label="Month budget and category targets">
+        <button type="button" onClick={() => openBudget(monthKey)} className="min-h-11 text-body font-semibold text-accent">
+          {monthBudget && monthBudget.totalBudgetCapCents > 0 ? <>Month budget: {money(monthBudget.totalBudgetCapCents)} · Edit</> : "Set month budget"}
+        </button>
+        {forest && <BudgetPlanSummary roots={forest.roots} monthCapCents={monthBudget?.totalBudgetCapCents ?? 0} currency={currency} />}
+      </section>
 
       {/* Collapsible search (RC6-06b): expands below the header only while
           searching; Escape collapses and clears. Soft fade/slide entrance
@@ -622,7 +634,7 @@ function ListSegment({
   // "Needs attention" (owner call): over-budget parents pin above the rest
   // outside find-mode; searching keeps today's flat filtered behavior.
   const attention = useMemo(
-    () => (searching ? [] : overBudgetParents(sorted)),
+    () => (searching ? [] : categoryAttentionRoots(sorted)),
     [sorted, searching]
   );
   const attentionIds = useMemo(
@@ -697,6 +709,7 @@ function ListSegment({
     <ParentCard
       key={root.id}
       node={root}
+      currency={currency}
       forceExpanded={searching}
       expandedIds={expandedIds}
       closing={closingId === root.id}
@@ -735,7 +748,7 @@ function ListSegment({
                     precision="auto"
                     srCents={overTotalCents}
                   />{" "}
-                  over
+                   over root targets
                 </>
               )}
             </p>
@@ -814,6 +827,7 @@ function EmptyBlock({
 
 interface ParentCardProps {
   node: CategoryTreeItem;
+  currency: SupportedCurrency;
   forceExpanded: boolean;
   expandedIds: ReadonlySet<string>;
   /** True while the sublist rides its CSS closing exit. */
@@ -826,6 +840,7 @@ interface ParentCardProps {
 
 function ParentCard({
   node,
+  currency,
   forceExpanded,
   expandedIds,
   closing,
@@ -844,14 +859,14 @@ function ParentCard({
   const caption =
     progress.band !== null && progress.percent !== null
       ? node.totalBudgetCapCents > 0 && overCents > 0
-        ? <>{money(overCents)} over</>
-        : `${progress.percent}% of budget`
-      : "No budget set";
+        ? <>{money(overCents)} over category target</>
+        : progress.band === "limit" ? "At limit" : `${progress.percent}% of target`
+      : "Uncapped";
   // List batch: the ring owns budget health (bar removed — same trade as
   // the tree cards), so the caption line carries amounts + count freely.
   const ringFill = progress.percent === null ? 0 : fillPercent(progress);
   const ringColor =
-    progress.band === "over"
+    progress.band === "over" || progress.band === "limit"
       ? "var(--tint-coral-fg)"
       : progress.band === "near"
         ? "var(--tint-amber-fg)"
@@ -956,6 +971,7 @@ function ParentCard({
         </div>
       </div>
 
+      <CategoryTargetDetails node={node} currency={currency} />
       {(expanded || closing) && node.children.length > 0 && (
         <ul
           id={`subtree-${node.id}`}
@@ -968,6 +984,7 @@ function ParentCard({
               key={child.id}
               node={child}
               money={money}
+              currency={currency}
               onEditNode={onEditNode}
             />
           ))}
@@ -980,18 +997,20 @@ function ParentCard({
 function SubRow({
   node,
   money,
+  currency,
   onEditNode,
 }: {
   node: CategoryTreeItem;
   money: (cents: number) => ReactNode;
+  currency: SupportedCurrency;
   onEditNode: (id: UUID) => void;
 }) {
   const own = budgetProgress(
     node.totalMonthlySpentCents,
-    node.monthlyBudgetCapCents ?? 0
+    node.totalBudgetCapCents
   );
   const over = own.band === "over";
-  const hasCap = (node.monthlyBudgetCapCents ?? 0) > 0;
+  const hasCap = node.totalBudgetCapCents > 0;
   return (
     <li>
       <button
@@ -1012,9 +1031,9 @@ function SubRow({
             </span>
           </span>
           <span className="flex shrink-0 items-center gap-2">
-            {over && (
+            {(over || own.band === "limit") && (
               <span className="rounded-full bg-[var(--tint-coral-bg)] px-2 py-0.5 text-label uppercase text-[var(--tint-coral-fg)]">
-                Over
+                {over ? "Over target" : "At limit"}
               </span>
             )}
             <span
@@ -1029,7 +1048,7 @@ function SubRow({
             </span>
             {hasCap && (
               <span className="text-[12px] tabular text-text-secondary">
-                / {money(node.monthlyBudgetCapCents!)}
+                / {money(node.totalBudgetCapCents)}
               </span>
             )}
           </span>
@@ -1046,7 +1065,7 @@ function SubRow({
               <div
                 className={cn(
                   "chart-fill-x h-full rounded-full transition-all",
-                  over
+                  over || own.band === "limit"
                     ? "bg-[var(--tint-coral-fg)]"
                     : own.band === "near"
                     ? "bg-[var(--tint-amber-fg)]"
@@ -1067,6 +1086,8 @@ function SubRow({
           </div>
         )}
       </button>
+      <CategoryTargetDetails node={node} currency={currency} />
+      {node.children.length > 0 && <ul className="ml-4">{node.children.filter((child) => !child.isArchived).map((child) => <SubRow key={child.id} node={child} money={money} currency={currency} onEditNode={onEditNode} />)}</ul>}
     </li>
   );
 }

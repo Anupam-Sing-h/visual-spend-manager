@@ -57,9 +57,7 @@ export function gaugeGeometry(ratio: number): GaugeGeometry {
 }
 
 export function gaugeStatus(ratio: number): KpiStatus {
-  // Integer-scaled reuse of the shared ladder (used·100 vs cap·100 with
-  // cap = 100) — identical boundaries, zero duplicated threshold math.
-  return kpiUsageStatus(Math.round(ratio * 100), 100);
+  return kpiUsageStatus(ratio, 1);
 }
 
 interface GaugeArcProps {

@@ -7,6 +7,7 @@ import type { SupportedCurrency } from "@/utils/money";
 import { Money } from "@/components/common/Money";
 import { allocateBudget } from "@/utils/mathAllocation";
 import type { Cents, CategoryTreeItem } from "@/types/models";
+import { allocationBalance, childTargetTotal } from "@/utils/budgetPlanning";
 
 interface AllocationPanelProps {
   /** The parent's own monthly cap being distributed (integer cents). */
@@ -52,6 +53,9 @@ export function AllocationPanel({
   }, [parentCapCents, weights, childNodes, hasPositiveWeight]);
 
   const previewSum = allocations.reduce((sum, a) => sum + a, 0);
+  const effectiveTargets = allocations.map((amount, i) => amount > 0 ? amount : childTargetTotal(childNodes[i]!));
+  const effectiveTotal = effectiveTargets.reduce((sum, amount) => sum + amount, 0);
+  const inheritedOverage = allocationBalance(parentCapCents, effectiveTotal).overAllocatedCents;
 
   function step(index: number, delta: number): void {
     setWeights((prev) =>
@@ -64,7 +68,7 @@ export function AllocationPanel({
     setApplying(true);
     try {
       await onApply(allocations);
-      setAppliedNote("Caps applied to all sub-categories.");
+      setAppliedNote(inheritedOverage > 0 ? "Targets applied. Inherited child targets leave this parent over-allocated; logging stays available." : "Targets applied to all sub-categories.");
     } catch (cause) {
       setAppliedNote(cause instanceof Error ? cause.message : "Could not apply caps. Please retry.");
     } finally {
@@ -83,6 +87,7 @@ export function AllocationPanel({
         Distribute <Money cents={parentCapCents} currency={currency} precision="auto" /> across{" "}
         {childNodes.length} sub-categories
       </h4>
+      <p className="text-label text-text-secondary">These are slices inside the parent target, not extra budget. Applying replaces child targets; the parent target and month budget stay unchanged.</p>
 
       <ul className="flex flex-col">
         {childNodes.map((child, i) => {
@@ -136,7 +141,8 @@ export function AllocationPanel({
                   data-expected-cents={allocations[i]}
                   className="ml-1 w-20 text-right text-body font-medium tabular text-text-primary"
                 >
-                  <Money cents={allocations[i] ?? 0} currency={currency} precision="auto" />
+                  <Money cents={effectiveTargets[i] ?? 0} currency={currency} precision="auto" />
+                  {excluded && child.children.length > 0 && <span className="block text-label text-text-secondary">Inherited; own target cleared</span>}
                 </span>
               </span>
             </li>
@@ -153,7 +159,7 @@ export function AllocationPanel({
           <>
             <div className="flex items-center gap-1.5">
               <span className="inline-flex items-center rounded-full bg-[var(--tint-mint-bg)] px-2 py-0.5 text-[11px] font-semibold text-[var(--tint-mint-fg)]">
-                ✓ 100% Allocated
+                ✓ Own-target shares allocated
               </span>
               <span className="text-body font-medium text-text-primary">
                 <Money cents={parentCapCents} currency={currency} precision="auto" /> matched
@@ -173,6 +179,11 @@ export function AllocationPanel({
           <p>Give at least one sub-category a weight above zero to split.</p>
         )}
       </div>
+
+      {hasPositiveWeight && <p data-testid="effective-allocation" className={inheritedOverage > 0 ? "text-label text-amber" : "text-label text-text-secondary"}>
+        Effective child targets: <Money cents={effectiveTotal} currency={currency} precision="auto" />.
+        {inheritedOverage > 0 && <> Over-allocated by <Money cents={inheritedOverage} currency={currency} precision="auto" /> because clearing an own target preserves its capped descendants. Logging stays available.</>}
+      </p>}
 
       <button
         type="button"

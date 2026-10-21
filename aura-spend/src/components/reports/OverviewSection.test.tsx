@@ -150,7 +150,7 @@ describe("OverviewSection (S05-T02)", () => {
 
     const pill = screen.getByTestId("overview-pace-pill");
     expect(pill).toHaveTextContent(
-      status === "over" ? "Over budget" : status === "warn" ? "Over pace" : "On track"
+      status === "over" ? "Projected over" : status === "limit" ? "Projected at limit" : status === "warn" ? "Nearing budget" : "On track"
     );
     const strip = screen.getByTestId("overview-pace-strip");
     expect(strip).toHaveTextContent(`${remainingDays}d left in Aug`);
@@ -164,13 +164,13 @@ describe("OverviewSection (S05-T02)", () => {
     }
   });
 
-  it("projection card verdict flips to Over budget past the cap (RC6-05c)", async () => {
+  it("projection card verdict is explicitly projected past the cap", async () => {
     const cat = await repo.addCategoryNode({ name: "Splurge", icon: "zap", colorHex: "#FF3B30", parentId: null, orderIndex: 0 });
     await repo.setMonthlyBudget({ monthYear: "2026-08", totalBudgetCapCents: 10_000 });
     await repo.addTransaction({ amountCents: 60_000, type: "expense", date: "2026-08-05", categoryId: cat.id, isRecurring: false });
     await renderOverview();
 
-    expect(screen.getByTestId("overview-pace-pill")).toHaveTextContent("Over budget");
+    expect(screen.getByTestId("overview-pace-pill")).toHaveTextContent("Projected over");
     expect(screen.getByTestId("overview-pace-strip")).toHaveTextContent("over by");
   });
 

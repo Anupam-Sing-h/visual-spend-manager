@@ -68,7 +68,7 @@ describe("kpiUsageStatus — exact boundary ladder", () => {
     [30000, "warn"], // exactly 75%
     [30001, "warn"],
     [39999, "warn"], // 99.9975%
-    [40000, "over"], // exactly 100%
+    [40000, "limit"], // exactly 100% is not over
     [40001, "over"],
     [40000000, "over"],
   ] as const)("%i¢ against $400 cap → %s", (used, expected) => {

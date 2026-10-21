@@ -71,6 +71,9 @@ describe("OnboardingFlow steps", () => {
 
     // Jump to the theme step via a saved budget.
     await user.click(screen.getByTestId("key-1"));
+    await waitFor(() =>
+      expect(screen.getByTestId("onboarding-budget-save")).toBeEnabled()
+    );
     await user.click(screen.getByTestId("onboarding-budget-save"));
     await waitFor(() =>
       expect(screen.getByTestId("onboarding-step-theme")).toBeInTheDocument()
@@ -102,6 +105,9 @@ describe("OnboardingFlow steps", () => {
     renderFlow(onComplete);
 
     await user.click(screen.getByTestId("key-1"));
+    await waitFor(() =>
+      expect(screen.getByTestId("onboarding-budget-save")).toBeEnabled()
+    );
     await user.click(screen.getByTestId("onboarding-budget-save"));
     await waitFor(() =>
       expect(screen.getByTestId("onboarding-step-theme")).toBeInTheDocument()
@@ -138,6 +144,9 @@ describe("OnboardingFlow steps", () => {
     renderFlow(onComplete);
 
     await user.click(screen.getByTestId("key-1"));
+    await waitFor(() =>
+      expect(screen.getByTestId("onboarding-budget-save")).toBeEnabled()
+    );
     await user.click(screen.getByTestId("onboarding-budget-save"));
     await waitFor(() =>
       expect(screen.getByTestId("onboarding-step-theme")).toBeInTheDocument()

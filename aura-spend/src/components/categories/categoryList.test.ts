@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { CategoryTreeItem } from "@/types/models";
-import { budgetPercentOf, overBudgetParents, sortRoots } from "./categoryList";
+import { budgetPercentOf, categoryAttentionRoots, overTargetParents, sortRoots } from "./categoryList";
 
 let seq = 0;
 function item(
@@ -71,15 +71,26 @@ describe("sortRoots", () => {
   });
 });
 
-describe("overBudgetParents + budgetPercentOf", () => {
-  it("selects strictly-over parents (100% stays near)", () => {
+describe("overTargetParents + budgetPercentOf", () => {
+  it("selects strictly-over parents (100% is at limit)", () => {
     const rows = [
       item("Over", 130_000, 100_000),
       item("Exact", 100_000, 100_000),
       item("Free", 5_000, 0),
     ];
-    expect(overBudgetParents(rows).map((r) => r.name)).toEqual(["Over"]);
+    expect(overTargetParents(rows).map((r) => r.name)).toEqual(["Over"]);
     expect(budgetPercentOf(rows[0]!)).toBe(130);
     expect(budgetPercentOf(rows[2]!)).toBeNull();
+  });
+  it("surfaces child-over-parent-under without counting the child as root overage", () => {
+    const parent = item("Parent", 200, 1000);
+    parent.children = [item("Child", 200, 100)];
+    expect(categoryAttentionRoots([parent])).toEqual([parent]);
+    expect(overTargetParents([parent])).toEqual([]);
+  });
+  it("surfaces over-allocation even before anything is spent", () => {
+    const parent = { ...item("Parent", 0, 100), monthlyBudgetCapCents: 100 };
+    parent.children = [item("Child", 0, 200)];
+    expect(categoryAttentionRoots([parent])).toEqual([parent]);
   });
 });

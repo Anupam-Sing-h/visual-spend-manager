@@ -15,10 +15,10 @@ import type {
  *
  * Rollup rules (locked by golden fixtures in categoryTree.test.ts):
  *   Spent[node] = directExpenseSpend[node] + Σ Spent[child]
- *   Cap[node]   = (node.monthlyBudgetCapCents ?? 0) + Σ Cap[child]
+ *   Cap[node]   = own positive cap, otherwise Σ Cap[child] (ADR-001).
  *
- * CAP PRECEDENCE — additive, never overriding: a parent that sets its own cap
- * AND has capped children reports the SUM of both envelopes. A node whose
+ * CAP PRECEDENCE — the parent's own cap contains its children's targets.
+ * A node whose
  * entire subtree carries no caps rolls up to 0, which the UI renders as
  * "no budget context" rather than an empty progress bar.
  *
@@ -125,9 +125,9 @@ export function hydrateCategoryTree(
       totalMonthlySpentCents:
         (directSpend.get(draft.node.id) ?? 0) +
         builtChildren.reduce((sum, c) => sum + c.totalMonthlySpentCents, 0),
-      totalBudgetCapCents:
-        (draft.node.monthlyBudgetCapCents ?? 0) +
-        builtChildren.reduce((sum, c) => sum + c.totalBudgetCapCents, 0),
+      totalBudgetCapCents: (draft.node.monthlyBudgetCapCents ?? 0) > 0
+        ? draft.node.monthlyBudgetCapCents!
+        : builtChildren.reduce((sum, c) => sum + c.totalBudgetCapCents, 0),
     };
   };
 

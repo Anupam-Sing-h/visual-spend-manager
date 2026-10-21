@@ -89,7 +89,7 @@ export default function CalendarHome() {
     getRepository()
       .then((repo) => repo.getBudgetForMonth(activeMonth))
       .then((row) => {
-        if (live) setMonthBudget({ found: row !== null });
+        if (live) setMonthBudget({ found: row !== null && row.totalBudgetCapCents > 0 });
       })
       .catch(() => {
         if (live) setMonthBudget({ found: true });

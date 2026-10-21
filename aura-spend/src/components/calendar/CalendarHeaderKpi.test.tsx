@@ -38,7 +38,7 @@ async function renderExpandedKpi(yearMonth: string = MONTH) {
   const user = userEvent.setup();
   render(<KpiCard yearMonth={yearMonth} todayIso={TODAY} />);
   await user.click(screen.getByTestId("kpi-collapse-toggle"));
-  expect(screen.getByText(/^(Remaining|Over by)$/)).toBeInTheDocument();
+  expect(screen.getByTestId("kpi-collapse-toggle")).toHaveAccessibleName("Collapse KPI card");
 }
 
 async function seedSpent(total: number): Promise<void> {
@@ -278,6 +278,27 @@ describe("KpiCard (S03-T04)", () => {
     ).toHaveAttribute("data-projected-status", "ok");
     expect(screen.getByText("No monthly budget set")).toBeInTheDocument();
     expect(screen.queryByTestId("kpi-progress")).not.toBeInTheDocument();
+  });
+
+  it("exactly at the month ceiling is coral at limit, never over by zero", async () => {
+    await repo.setMonthlyBudget({ monthYear: MONTH, totalBudgetCapCents: 40000 });
+    await seedSpent(40000);
+    await renderExpandedKpi();
+    await waitFor(() => expect(screen.getByTestId("kpi-card").querySelector('[data-status="limit"]')).not.toBeNull());
+    expect(screen.getAllByText("At limit").length).toBeGreaterThan(0);
+    expect(screen.queryByText("Over by")).not.toBeInTheDocument();
+    expect(screen.getByTestId("kpi-progress")).toHaveClass("bg-coral/70");
+    expect(screen.getByRole("button", { name: "Manage month budget" })).toBeEnabled();
+  });
+
+  it("stored zero month cap is no budget context", async () => {
+    await repo.setMonthlyBudget({ monthYear: MONTH, totalBudgetCapCents: 0 });
+    await seedSpent(5000);
+    await renderExpandedKpi();
+    await screen.findByText("No monthly budget set");
+    expect(screen.queryByTestId("kpi-progress")).not.toBeInTheDocument();
+    expect(screen.queryByTestId("kpi-daily-allowance")).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Manage month budget" })).toBeEnabled();
   });
 
   it("future months project zero until data exists (elapsed = 0)", async () => {

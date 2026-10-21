@@ -38,11 +38,21 @@ export function useCurrencyDraftRepository(
   }, [open, currencyCode, currencyRevision, context, resetDraft]);
 
   return async () => {
-    if (!context) throw new Error("Currency settings are loading. Please retry.");
-    if (context.currencyCode !== currencyCode || context.currencyRevision !== currencyRevision) {
+    const repository = await getRepository();
+    // A fast save can beat the live-settings subscription. The repository
+    // row is authoritative, and no currency was shown to the user yet, so
+    // bind the draft there instead of rejecting the save.
+    const current = settings ?? (await repository.getSettings());
+    const opening = context ?? {
+      currencyCode: current.currencyCode,
+      currencyRevision: current.currencyRevision,
+    };
+    if (
+      opening.currencyCode !== current.currencyCode ||
+      opening.currencyRevision !== current.currencyRevision
+    ) {
       throw new Error("The vault currency changed. Reopen this form before saving.");
     }
-    const repository = await getRepository();
-    return repository.withCurrencyGuard(context);
+    return repository.withCurrencyGuard(opening);
   };
 }

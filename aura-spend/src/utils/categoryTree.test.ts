@@ -107,12 +107,20 @@ describe("hydrateCategoryTree — bottom-up rollups (TECH §8.3)", () => {
     expect(transport.totalMonthlySpentCents).toBe(10_000);
   });
 
-  it("cap aggregation is ADDITIVE: own cap plus every set child cap", () => {
+  it("own cap is the subtree envelope; without one child envelopes are derived", () => {
     const { roots } = hydrateGolden();
-    // 100000 own + 60000 groceries + 5000 cafes(+0 espresso) = 165000
-    expect(byName(roots, "Food & Dining").totalBudgetCapCents).toBe(165_000);
+    expect(byName(roots, "Food & Dining").totalBudgetCapCents).toBe(100_000);
     // parent without own cap inherits its children's envelopes
     expect(byName(roots, "Transport").totalBudgetCapCents).toBe(40_000);
+  });
+
+  it("reinterprets existing caps without rewriting values, including zero own caps", () => {
+    const parent = node({ monthlyBudgetCapCents: 100 });
+    const child = node({ parentId: parent.id, monthlyBudgetCapCents: 200 });
+    const snapshot = JSON.stringify([parent, child]);
+    expect(hydrateCategoryTree([parent, child])[0]!.totalBudgetCapCents).toBe(100);
+    expect(JSON.stringify([parent, child])).toBe(snapshot);
+    expect(hydrateCategoryTree([{ ...parent, monthlyBudgetCapCents: 0 }, child])[0]!.totalBudgetCapCents).toBe(200);
   });
 
   it("a parent cap alone rolls up when children carry none", () => {

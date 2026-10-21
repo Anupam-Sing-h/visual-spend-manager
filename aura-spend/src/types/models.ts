@@ -165,6 +165,7 @@ export interface AppSettings {
    * the marker (not table emptiness) guards reseeding.
    */
   taxonomySeededAt?: string;
+  budgetModelNoticeDismissedAt?: string;
   /**
    * Last owner-confirmed one-shot re-denomination (issue #28, model a).
    * The vault every OTHER stamp leaves alone; like the stamps above this is

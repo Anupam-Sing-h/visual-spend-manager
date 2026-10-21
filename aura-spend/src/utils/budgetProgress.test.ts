@@ -3,7 +3,7 @@ import { budgetProgress, fillPercent } from "./budgetProgress";
 
 /**
  * S04-T02 — boundary table locking the documented band rules:
- * over >100% · near ≥75% · under <75% · exactly-at-budget stays "near".
+ * over >100% · at limit =100% · near ≥75% · under <75%.
  */
 describe("budgetProgress", () => {
   it.each([
@@ -12,7 +12,8 @@ describe("budgetProgress", () => {
     [25_000, 50_000, "under", 50], // partial
     [37_499, 50_000, "under", 75], // just below the amber boundary
     [37_500, 50_000, "near", 75], // exact 75% enters Near
-    [50_000, 50_000, "near", 100], // EXACTLY-at-budget stays Near (>100% is Over)
+    [50_000, 50_000, "limit", 100],
+    [50_001, 50_000, "over", 100], // rounded 100% still has a real one-cent overage
     [65_001, 50_000, "over", 130], // over budget
     [1, 3, "under", 33], // rounding down
     [2, 3, "under", 67], // 66.67 rounds to 67% but band is decided by RATIO (<0.75)

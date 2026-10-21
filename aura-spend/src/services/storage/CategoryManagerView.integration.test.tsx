@@ -66,7 +66,7 @@ async function seedStandardTaxonomy() {
     orderIndex: 0,
     monthlyBudgetCapCents: 5_000,
   });
-  await repo.addCategoryNode({
+  const groceries = await repo.addCategoryNode({
     name: "Groceries",
     icon: "shopping-cart",
     colorHex: "#34C759",
@@ -89,7 +89,7 @@ async function seedStandardTaxonomy() {
     orderIndex: 0,
     monthlyBudgetCapCents: 40_000,
   });
-  return { foodId: food.id, cafesId: cafes.id };
+  return { foodId: food.id, cafesId: cafes.id, groceriesId: groceries.id };
 }
 
 describe("CategoryManagerView (S04-T02)", () => {
@@ -109,9 +109,32 @@ describe("CategoryManagerView (S04-T02)", () => {
     expect(within(card).getByText("$0.00")).toBeInTheDocument();
     expect(
       within(screen.getByTestId("parent-card-Transport")).getByText(
-        "0% of budget"
+        "0% of target"
       )
     ).toBeInTheDocument();
+  });
+
+  it("pins an under-target parent when a child is over without adding its overage to the parent", async () => {
+    act(() => useAppStore.setState({ activeMonth: "2026-08" }));
+    const { foodId, cafesId } = await seedStandardTaxonomy();
+    await repo.addTransaction({ amountCents: 6000, type: "expense", date: "2026-08-10", categoryId: cafesId, isRecurring: false });
+    renderManager();
+    await waitFor(() => expect(screen.getByTestId("attention-section")).toBeInTheDocument(), { timeout: 10000 });
+    const card = within(screen.getByTestId("attention-section")).getByTestId("parent-card-Food & Dining");
+    expect(card).toHaveTextContent("A sub-category is over its target.");
+    expect(card).not.toHaveTextContent("over category target");
+    const tree = await repo.getCategoryTree("2026-08");
+    expect(tree.find((node) => node.id === foodId)!.totalBudgetCapCents).toBe(100000);
+  });
+
+  it("keeps archived deeper descendants out of recursive working-list rows", async () => {
+    const { cafesId } = await seedStandardTaxonomy();
+    await repo.addCategoryNode({ name: "Archived descendant", parentId: cafesId, orderIndex: 0, icon: "tag", colorHex: "#34C759", isArchived: true });
+    renderManager();
+    await screen.findByTestId("parent-card-Food & Dining", {}, { timeout: 10000 });
+    const user = userEvent.setup();
+    await user.click(screen.getByTestId("toggle-Food & Dining"));
+    expect(screen.queryByTestId("sub-row-Archived descendant")).not.toBeInTheDocument();
   });
 
   it("header follows the dense order: month h1, search, tabs — counts live in the summary", async () => {
@@ -178,7 +201,7 @@ describe("CategoryManagerView (S04-T02)", () => {
       await user.click(screen.getByTestId(`toggle-Food & Dining`));
     });
     const row = screen.getByTestId("sub-row-Cafes & Coffee");
-    expect(within(row).getByText("Over")).toBeInTheDocument();
+    expect(within(row).getByText("Over target")).toBeInTheDocument();
   });
 
   it("keeps expand state across live updates AND segment switches", async () => {
@@ -531,15 +554,17 @@ describe("List batch (sort · integers · attention · counts · drill · exit)"
   }
 
   async function seedSpend() {
-    const { foodId, cafesId } = await seedStandardTaxonomy();
+    const { foodId, groceriesId } = await seedStandardTaxonomy();
     const fuel = (await repo.getAllCategoryNodes()).find(
       (n) => n.name === "Fuel"
     )!;
+    // Stay under Groceries' own target so sorting is not confounded by
+    // child-level attention pinning.
     await repo.addTransaction({
       amountCents: 6_550,
       type: "expense",
       date: today(),
-      categoryId: cafesId,
+      categoryId: groceriesId,
       isRecurring: false,
     });
     await repo.addTransaction({
@@ -587,8 +612,7 @@ describe("List batch (sort · integers · attention · counts · drill · exit)"
 
   it("pins over-budget parents under Needs attention with rings", async () => {
     const { cafesId } = await seedStandardTaxonomy();
-    // Caps roll up bottom-up (Food's envelope is 100k + 5k + 60k = 165k),
-    // so the tripwire needs 200k to read over.
+    // Food's own target is its envelope (100k), so 200k reads 100k over.
     await repo.addTransaction({
       amountCents: 200_000,
       type: "expense",
@@ -614,12 +638,12 @@ describe("List batch (sort · integers · attention · counts · drill · exit)"
       "data-band",
       "over"
     );
-    // Sticky carries the over-by money (200k − 165k rolled-up cap = 35k).
+    // Sticky carries the over-by money (200k − 100k envelope = 100k).
     const summary = screen.getByTestId("list-summary");
-    expect(summary.textContent).toMatch(/over/i);
-    expect(summary.textContent).toContain("$350");
+    expect(summary.textContent).toMatch(/over root targets/i);
+    expect(summary.textContent).toContain("$1,000");
     expect(
-      within(summary).getByText("$350.00", { selector: ".sr-only" })
+      within(summary).getByText("$1,000.00", { selector: ".sr-only" })
     ).toBeInTheDocument();
   });
 

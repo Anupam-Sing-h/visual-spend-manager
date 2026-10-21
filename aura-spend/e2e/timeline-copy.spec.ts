@@ -64,7 +64,11 @@ test.describe("week timeline copy", () => {
     await page.getByTestId("timeline-delete").click();
     await page.getByRole("button", { name: "Confirm delete", exact: true }).click();
     await expect(rows).toHaveCount(0);
-    await page.getByRole("button", { name: "Undo", exact: true }).click();
+    await page
+      .locator("[data-sonner-toast]")
+      .filter({ hasText: "Expense deleted" })
+      .getByRole("button", { name: "Undo", exact: true })
+      .click();
     await expect(rows).toHaveCount(1);
     await expect(rows.first()).toContainText("42.50");
     await expect(page.getByTestId("timeline-copy-day")).toBeVisible();
