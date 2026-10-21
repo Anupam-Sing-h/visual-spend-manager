@@ -236,6 +236,7 @@ export const AppSettingsSchema = v.object({
   accentColor: v.picklist(["emerald", "violet", "cyan", "amber"]),
   currencyCode: CurrencyCodeSchema,
   currencyRevision: v.optional(UuidSchema),
+  currencyConfirmedAt: v.optional(v.pipe(v.string(), v.isoTimestamp())),
   autoSnapshotEnabled: v.boolean(),
   lastSnapshotAt: v.optional(v.pipe(v.string(), v.isoTimestamp())),
   reduceTransparency: v.boolean(),

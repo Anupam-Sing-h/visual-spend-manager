@@ -275,3 +275,7 @@ not a hard constraint.
 
 This ADR is documentation-only. The model implementation, migration notice,
 and test updates belong to #14.
+
+## Onboarding follow-up, owner 2026-10-21, issue #13
+
+The owner approved expense-first onboarding with no required budget step. The calendar introduces optional month budgeting through the viewed month editor. Category targets remain optional, and missing or zero month budgets keep actual heatmap cells neutral. This replaces the earlier #13 sequencing requirement; #18 may propose a month budget from actuals later.

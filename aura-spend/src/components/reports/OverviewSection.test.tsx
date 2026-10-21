@@ -20,6 +20,7 @@ let repo: DexieRepository;
 beforeEach(async () => {
   await resetDatabaseForTests();
   repo = new DexieRepository();
+  await repo.updateSettings({ currencyCode: "USD" });
   localStorage.clear();
   useAppStore.setState({
     activeMonth: null,

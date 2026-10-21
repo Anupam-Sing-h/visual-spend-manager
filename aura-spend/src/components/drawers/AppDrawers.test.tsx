@@ -67,4 +67,28 @@ describe("AppDrawers (shell-mounted host)", () => {
       { timeout: 8000 }
     );
   });
+
+  it("returns focus to the FAB when the invitation trigger has been removed", async () => {
+    renderHost();
+    const invitationTrigger = document.createElement("button");
+    invitationTrigger.textContent = "Add your first expense";
+    const fab = document.createElement("button");
+    fab.setAttribute("data-testid", "fab");
+    fab.textContent = "Add expense";
+    document.body.append(invitationTrigger, fab);
+    try {
+      invitationTrigger.focus();
+      expect(invitationTrigger).toHaveFocus();
+      act(() => useAppStore.getState().openQuickLog());
+      await waitFor(() => expect(screen.getByTestId("sheet-content")).toBeInTheDocument(), { timeout: 15000 });
+      // A successful first save removes its invitation from the calendar.
+      invitationTrigger.remove();
+      act(() => useAppStore.getState().closeDrawer());
+      await waitFor(() => expect(screen.queryByTestId("sheet-content")).toBeNull(), { timeout: 8000 });
+      await waitFor(() => expect(fab).toHaveFocus());
+    } finally {
+      invitationTrigger.remove();
+      fab.remove();
+    }
+  });
 });

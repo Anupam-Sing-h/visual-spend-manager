@@ -195,8 +195,8 @@ export function KpiCard({ yearMonth, todayIso }: KpiCardProps) {
             )
           )}
         </div>
-        <button type="button" aria-label="Manage month budget" data-testid="kpi-budget-edit" onClick={() => openOverspend(yearMonth)} className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-accent">
-          <Pencil size={16} strokeWidth={1.5} aria-hidden="true" />
+        <button type="button" aria-label={capCents === null ? `Set ${new Date(`${yearMonth}-01T12:00:00`).toLocaleString("en-US", { month: "long" })} budget` : "Manage month budget"} data-testid="kpi-budget-edit" onClick={() => openOverspend(yearMonth)} className="flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-full px-2 text-accent">
+          {capCents === null ? <span className="text-label font-semibold">Set budget</span> : <Pencil size={16} strokeWidth={1.5} aria-hidden="true" />}
         </button>
         <button
           type="button"
@@ -330,8 +330,8 @@ export function KpiCard({ yearMonth, todayIso }: KpiCardProps) {
               ? <>{overMoney} over budget</>
               : atLimit ? "At limit" : `${usedPercent}% of budget used`}
         </p>
-        <button type="button" aria-label="Manage month budget" data-testid="kpi-budget-edit" onClick={() => openOverspend(yearMonth)} className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-accent">
-          <Pencil size={16} strokeWidth={1.5} aria-hidden="true" />
+        <button type="button" aria-label={capCents === null ? `Set ${new Date(`${yearMonth}-01T12:00:00`).toLocaleString("en-US", { month: "long" })} budget` : "Manage month budget"} data-testid="kpi-budget-edit" onClick={() => openOverspend(yearMonth)} className="flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-full px-2 text-accent">
+          {capCents === null ? <span className="text-label font-semibold">Set budget</span> : <Pencil size={16} strokeWidth={1.5} aria-hidden="true" />}
         </button>
         <button
           type="button"

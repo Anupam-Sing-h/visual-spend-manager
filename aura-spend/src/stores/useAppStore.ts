@@ -69,14 +69,7 @@ interface AppStoreState {
   setReportsTab: (tab: ReportsTab) => void;
   setReportsSegment: (segmentId: ReportsSegmentId | null) => void;
   markLogged: (date: string) => void;
-  /**
-   * Onboarding override (P1-09): reopens the flow on demand (e.g. the
-   * calendar's "Set a budget" nudge) even when the first-run gate is
-   * closed. Ephemeral — never persisted.
-   */
-  showOnboarding: boolean;
-  openOnboarding: () => void;
-  closeOnboarding: () => void;
+
 }
 
 /**
@@ -146,9 +139,6 @@ export const useAppStore = create<AppStoreState>()((set, get) => ({
     if (!isValidIsoDate(date)) return;
     set({ lastLoggedAt: { date, at: Date.now() } });
   },
-  showOnboarding: false,
-  openOnboarding: () => set({ showOnboarding: true }),
-  closeOnboarding: () => set({ showOnboarding: false }),
 }));
 
 function persistViewPrefs(state: AppStoreState): void {

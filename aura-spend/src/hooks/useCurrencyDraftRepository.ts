@@ -10,15 +10,17 @@ import type { CurrencyWriteContext } from "@/services/storage/IExpenseRepository
 export function useCurrencyDraftRepository(
   open: boolean,
   settings: AppSettingsRecord | undefined,
-  resetDraft: () => void
+  resetDraft: () => void,
+  requireCurrencyConfirmation = false
 ): RepositoryHandle {
   const getRepository = useRepository();
   const [context, setContext] = useState<CurrencyWriteContext | null>(null);
   const currencyCode = settings?.currencyCode;
   const currencyRevision = settings?.currencyRevision;
+  const confirmationPending = requireCurrencyConfirmation && !settings?.currencyConfirmedAt;
 
   useEffect(() => {
-    if (!open) {
+    if (!open || confirmationPending) {
       setContext(null);
       return;
     }
@@ -35,14 +37,19 @@ export function useCurrencyDraftRepository(
         id: "currency-draft-changed",
       });
     }
-  }, [open, currencyCode, currencyRevision, context, resetDraft]);
+  }, [open, currencyCode, currencyRevision, context, resetDraft, confirmationPending]);
 
   return async () => {
     const repository = await getRepository();
     // A fast save can beat the live-settings subscription. The repository
     // row is authoritative, and no currency was shown to the user yet, so
     // bind the draft there instead of rejecting the save.
-    const current = settings ?? (await repository.getSettings());
+    const current = requireCurrencyConfirmation
+      ? await repository.getSettings()
+      : settings ?? (await repository.getSettings());
+    if (requireCurrencyConfirmation && !current.currencyConfirmedAt) {
+      throw new Error("Confirm your currency before entering an amount.");
+    }
     const opening = context ?? {
       currencyCode: current.currencyCode,
       currencyRevision: current.currencyRevision,

@@ -24,6 +24,7 @@ let foodId: string;
 beforeEach(async () => {
   await resetDatabaseForTests();
   repo = new DexieRepository();
+  await repo.updateSettings({ currencyCode: "USD" });
   localStorage.clear();
   useAppStore.setState({
     activeMonth: null,
@@ -185,6 +186,7 @@ describe("CategoriesSection tri-sync (S05-T04)", () => {
   it("zero-spend month renders the documented empty-state donut, not NaN paths", async () => {
     await resetDatabaseForTests();
     repo = new DexieRepository();
+    await repo.updateSettings({ currencyCode: "USD" });
     // Seed categories but no transactions for August.
     await repo.addCategoryNode({
       name: "Housing & Living",
@@ -215,6 +217,7 @@ describe("Sub-category drill-down + ledger deep-link (S05-T05)", () => {
   beforeEach(async () => {
     await resetDatabaseForTests();
     repo = new DexieRepository();
+    await repo.updateSettings({ currencyCode: "USD" });
     localStorage.clear();
     pushMock.mockClear();
     useAppStore.setState({

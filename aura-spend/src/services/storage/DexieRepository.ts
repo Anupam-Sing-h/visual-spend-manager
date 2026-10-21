@@ -592,6 +592,15 @@ export class DexieRepository implements IExpenseRepository {
     await this.db.transaction("rw", [this.db.transactions, this.db.appSettings], async () => {
       await this.assertDraftCurrency();
       await this.db.transactions.add(record);
+      const settings = await this.db.appSettings.get(SETTINGS_ID);
+      if (!settings?.onboardingCompletedAt) {
+        await this.db.appSettings.put({
+          ...DEFAULT_APP_SETTINGS,
+          ...settings,
+          id: SETTINGS_ID,
+          onboardingCompletedAt: nowIso(),
+        });
+      }
     });
     return { ...record };
   }
@@ -1528,6 +1537,7 @@ export class DexieRepository implements IExpenseRepository {
     const tables = patch.currencyCode === undefined
       ? [this.db.appSettings] : this.currencyTables();
     return await this.db.transaction("rw", tables, async () => {
+      await this.assertDraftCurrency();
       const current =
         (await this.db.appSettings.get(SETTINGS_ID)) ??
         (await this.getSettings());

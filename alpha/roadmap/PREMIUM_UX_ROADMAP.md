@@ -344,3 +344,5 @@ Every P2 ticket is verified by unit/e2e tests for the behaviour, reduced-motion 
 - All four size gates pass, with the calendar route ≤ 175 KB.
 - Every animation has a documented reduced-motion variant.
 - Optional qualitative check: a 5-user test with "How would you feel if you could no longer use AuraSpend?", aiming for ≥ 40% "very disappointed".
+
+- **#13 · Re-think new-user onboarding approach.** → SHIPPED LOCALLY (owner 2026-10-21): direct calendar, optional first-expense invitation, separate currency confirmation, normal QuickLog, and optional viewed-month budget; owner confirmed nine manual flows, independent review found no blockers, quality and affected unit rechecks pass; automated browser proof is inconclusive because the preview was unavailable, release gates remain deferred, and owner authorized a ticket commit, local integration into codex/issue-9 and GitHub closure.

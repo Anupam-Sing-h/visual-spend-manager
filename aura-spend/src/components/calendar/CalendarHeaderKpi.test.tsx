@@ -24,6 +24,7 @@ let repo: DexieRepository;
 beforeEach(async () => {
   await resetDatabaseForTests();
   repo = new DexieRepository();
+  await repo.updateSettings({ currencyCode: "USD" });
   useAppStore.setState({ activeMonth: MONTH, activeDate: TODAY });
   // Isolate the persisted KPI toggle: every spec starts from the
   // fresh-install default unless it writes the key explicitly.
@@ -298,7 +299,7 @@ describe("KpiCard (S03-T04)", () => {
     await screen.findByText("No monthly budget set");
     expect(screen.queryByTestId("kpi-progress")).not.toBeInTheDocument();
     expect(screen.queryByTestId("kpi-daily-allowance")).not.toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Manage month budget" })).toBeEnabled();
+    expect(screen.getByRole("button", { name: "Set August budget" })).toBeEnabled();
   });
 
   it("future months project zero until data exists (elapsed = 0)", async () => {

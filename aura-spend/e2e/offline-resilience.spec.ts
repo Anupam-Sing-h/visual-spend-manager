@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { dismissOnboardingIfPresent } from "./helpers";
+import { confirmCurrencyIfPresent, dismissOnboardingIfPresent, openQuickLogDrawer } from "./helpers";
 
 /**
  * PRD Audit #4 — Offline Resilience & Airplane-Mode Journey (S07-T05).
@@ -45,6 +45,7 @@ test.describe("PRD Audit #4 — Offline Resilience (S07-T05)", () => {
     await addCategoryBtn.click();
 
     await expect(page.getByTestId("category-edit-drawer")).toBeVisible();
+    await confirmCurrencyIfPresent(page, page.getByTestId("drawer-name"));
     await page.getByTestId("drawer-name").fill("Offline Coffee");
     await page.getByTestId("drawer-save").click();
     await expect(page.getByTestId("category-edit-drawer")).toBeHidden({ timeout: 5000 });
@@ -56,7 +57,7 @@ test.describe("PRD Audit #4 — Offline Resilience (S07-T05)", () => {
 
     const fab = page.getByTestId("fab");
     await expect(fab).toBeVisible();
-    await fab.click();
+    await openQuickLogDrawer(page);
 
     // Keypad: enter 42.50
     await page.getByTestId("key-4").click();

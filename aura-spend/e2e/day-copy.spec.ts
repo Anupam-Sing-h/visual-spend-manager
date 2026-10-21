@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { dismissOnboardingIfPresent } from "./helpers";
+import { confirmCurrencyIfPresent, dismissOnboardingIfPresent, openQuickLogDrawer } from "./helpers";
 
 /** Header copy and confirmed row deletion (#9). */
 test.use({
@@ -19,6 +19,7 @@ async function seedDayWithOneLog(page: Page) {
   await expect(page.getByTestId("manager-root")).toBeVisible();
   await page.getByTestId("categories-create-fab").click();
   await expect(page.getByTestId("category-edit-drawer")).toBeVisible();
+  await confirmCurrencyIfPresent(page, page.getByTestId("drawer-name"));
   await page.getByTestId("drawer-name").fill("Copy Coffee");
   await page.getByTestId("drawer-save").click();
   await expect(page.getByTestId("category-edit-drawer")).toBeHidden({
@@ -29,7 +30,7 @@ async function seedDayWithOneLog(page: Page) {
   await page.getByTestId("tab-calendar").click();
   await page.waitForURL((url) => url.pathname === "/");
   await expect(page.getByTestId("calendar-grid")).toBeVisible();
-  await page.getByTestId("fab").click();
+  await openQuickLogDrawer(page);
   await page.getByTestId("key-4").click();
   await page.getByTestId("key-2").click();
   await page.getByTestId("key-.").click();

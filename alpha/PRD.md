@@ -299,6 +299,8 @@ Acceptance criteria (AC) are testable statements; each FR ships with tests per `
 - **FR-SET-05** Haptics master toggle gates all feedback tiers simultaneously.
 - **FR-SET-06** About section: version, storage usage/quota estimate, licenses.
 - **FR-SET-07** First-boot defaults: Frost Light theme + emerald accent + fixed INR currency. Apply to fresh installs and legacy-migration fills only — stored user preferences are never migrated or overwritten.
+- **FR-SET-08** First use, issue #13, owner 2026-10-21: open directly on the calendar with a compact dismissible first-expense invitation. Budget, theme, and category setup are optional. Before the first money-entry form becomes usable, confirm the vault currency once or change it through the existing safe currency picker. Persist currency acknowledgement separately from welcome dismissal; existing financial history, including tombstones, suppresses setup without changing stored values. A successful expense and welcome completion persist atomically; failed saves retain the invitation, and Undo or deletion never restarts it. Without a positive month budget, actual calendar cells remain neutral and display saved amounts. Budget setup opens the viewed month's existing editor; theme and accent stay in Settings. Existing users keep the normal logging path.
+
 
 ### 7.10 Backup & Restore Vault
 - **FR-VLT-01** Snapshot creation serializes entities (+ receipts serialized transiently inside the encrypted payload), validates via schema, encrypts AES-GCM-256 with PBKDF2-SHA256 (≥ 600k iterations, random salt/IV), downloads `<date>.aura.json`.

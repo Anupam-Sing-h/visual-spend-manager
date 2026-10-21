@@ -1,4 +1,16 @@
-import { expect, type Page } from "@playwright/test";
+import { expect, type Locator, type Page } from "@playwright/test";
+
+/** Acknowledge the vault currency before using a money form. */
+export async function confirmCurrencyIfPresent(page: Page, ready: Locator) {
+  const confirmation = page.getByTestId("currency-confirmation");
+  const confirm = page.getByTestId("currency-confirm");
+  await expect(confirm.or(ready).first()).toBeVisible({ timeout: 15000 });
+  if (await confirm.isVisible()) {
+    await confirm.click();
+    await expect(confirmation).toBeHidden({ timeout: 10000 });
+  }
+  await expect(ready).toBeVisible({ timeout: 10000 });
+}
 
 /**
  * Robust helper to open QuickLogDrawer and ensure it's fully rendered
@@ -17,6 +29,7 @@ export async function openQuickLogDrawer(page: Page) {
 
   // Wait for numpad container
   const numpad = page.getByTestId("numpad");
+  await confirmCurrencyIfPresent(page, numpad);
   await expect(numpad).toBeVisible({ timeout: 10000 });
 
   // Wait for keypad keys to ensure numpad is fully rendered
@@ -44,6 +57,7 @@ export async function openCategoryDrawer(page: Page) {
   
   const drawer = page.getByTestId("category-edit-drawer");
   await expect(drawer).toBeVisible({ timeout: 15000 });
+  await confirmCurrencyIfPresent(page, page.getByTestId("drawer-name"));
   
   // Wait for form fields to be visible - with retry for slow rendering
   const nameField = page.getByTestId("drawer-name");
@@ -65,15 +79,15 @@ export async function openCategoryDrawer(page: Page) {
  */
 export async function waitForNumpad(page: Page) {
   const numpad = page.getByTestId("numpad");
+  await confirmCurrencyIfPresent(page, numpad);
   await expect(numpad).toBeVisible({ timeout: 5000 });
   await page.waitForTimeout(100);
   return numpad;
 }
 
 /**
- * Dismiss first-run onboarding when present (P1-08 shows it on every fresh
- * vault). Specs that model returning users call this right after the first
- * paint; onboarding's own spec covers the fresh path.
+ * Dismiss the inline first-expense invitation. Currency acknowledgement is
+ * handled separately when a money form opens.
  */
 export async function dismissOnboardingIfPresent(page: Page) {
   // Onboarding arrives asynchronously (live seam); wait for it either way.

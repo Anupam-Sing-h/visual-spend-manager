@@ -10,6 +10,7 @@ import {
   X,
 } from "lucide-react";
 import { SheetShell } from "./SheetShell";
+import { CurrencyEntryGate } from "@/components/onboarding/CurrencyEntryGate";
 import { NumpadKeypad } from "./NumpadKeypad";
 import { CategoryBrowser } from "./CategoryBrowser";
 import { SmartLeafChips } from "./SmartLeafChips";
@@ -85,7 +86,7 @@ export function TransactionEditSheet() {
   const chips = useLiveLeafShortcuts(6);
   const settings = useLiveSettings();
   const closeDrawer = useAppStore((s) => s.closeDrawer);
-  const getRepository = useCurrencyDraftRepository(open, settings, closeDrawer);
+  const getRepository = useCurrencyDraftRepository(open, settings, closeDrawer, true);
   // P0-12: two-tap destructive confirm warns (Tier 1 no-op off-Android).
   const haptics = useHapticFeedback();
 
@@ -301,6 +302,7 @@ export function TransactionEditSheet() {
       }}
       title="Edit transaction"
     >
+      {open && <CurrencyEntryGate>
       <div className="flex min-h-full flex-col gap-stack-gap px-container-margin pt-2">
         {transaction === null ? (
           <p className="py-6 text-center text-body text-text-secondary">
@@ -604,6 +606,7 @@ export function TransactionEditSheet() {
           </>
         )}
       </div>
+      </CurrencyEntryGate>}
     </SheetShell>
   );
 }

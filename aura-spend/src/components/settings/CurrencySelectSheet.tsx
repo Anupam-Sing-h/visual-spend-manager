@@ -16,6 +16,8 @@ interface CurrencySelectSheetProps {
   currentCurrency: SupportedCurrency;
   onClose: () => void;
   onSelect: (currency: SupportedCurrency) => void;
+  /** Render within an existing sheet instead of opening another modal layer. */
+  embedded?: boolean;
 }
 
 const CURRENCIES: Array<{
@@ -71,6 +73,7 @@ export function CurrencySelectSheet({
   currentCurrency,
   onClose,
   onSelect,
+  embedded = false,
 }: CurrencySelectSheetProps) {
   const getRepository = useRepository();
   const settings = useLiveSettings();
@@ -85,6 +88,11 @@ export function CurrencySelectSheet({
   const [error, setError] = useState<string | null>(null);
   const [previewRevision, setPreviewRevision] = useState(0);
   const sourceCurrency = useRef(currentCurrency);
+  const embeddedRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (isOpen && embedded) embeddedRef.current?.querySelector<HTMLButtonElement>("button")?.focus();
+  }, [isOpen, embedded]);
 
   useEffect(() => {
     if (sourceCurrency.current === currentCurrency) return;
@@ -110,13 +118,13 @@ export function CurrencySelectSheet({
   }, [isOpen]);
 
   useEffect(() => {
-    if (!isOpen) return;
+    if (!isOpen || embedded) return;
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.key === "Escape" && !converting && !checking) onClose();
     };
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [isOpen, onClose, converting, checking]);
+  }, [isOpen, onClose, converting, checking, embedded]);
 
   useEffect(() => {
     if (!isOpen || step !== "rate" || !target) return;
@@ -291,17 +299,26 @@ export function CurrencySelectSheet({
 
   return (
     <div
-      role="dialog"
-      aria-modal="true"
+      ref={embeddedRef}
+      role={embedded ? undefined : "dialog"}
+      aria-modal={embedded ? undefined : true}
       aria-labelledby="currency-sheet-title"
+      data-testid={embedded ? "currency-picker-embedded" : undefined}
+      data-escape-contained={embedded ? "true" : undefined}
+      onKeyDownCapture={embedded ? (event) => {
+        if (event.key !== "Escape") return;
+        event.preventDefault();
+        event.stopPropagation();
+        if (!converting && !checking) onClose();
+      } : undefined}
       onClick={(event) => {
-        if (event.target === event.currentTarget && !converting && !checking) onClose();
+        if (!embedded && event.target === event.currentTarget && !converting && !checking) onClose();
       }}
-      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-black/60 backdrop-blur-sm animate-in fade-in duration-200"
+      className={embedded ? "w-full" : "fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-black/60 backdrop-blur-sm animate-in fade-in duration-200"}
     >
       <div
         onClick={(event) => event.stopPropagation()}
-        className="w-full max-h-[90dvh] overflow-y-auto overscroll-contain sm:max-w-md rounded-t-hero sm:rounded-hero border border-hairline bg-card p-6 shadow-2xl animate-in slide-in-from-bottom-5 duration-200"
+        className={embedded ? "w-full px-container-margin py-6" : "w-full max-h-[90dvh] overflow-y-auto overscroll-contain sm:max-w-md rounded-t-hero sm:rounded-hero border border-hairline bg-card p-6 shadow-2xl animate-in slide-in-from-bottom-5 duration-200"}
       >
         <div className="flex items-center justify-between mb-4">
           <h2
@@ -309,7 +326,7 @@ export function CurrencySelectSheet({
             className="text-title font-semibold text-text-primary"
           >
             {step === "select"
-              ? "Select Default Currency"
+              ? embedded ? "Choose your currency" : "Select Default Currency"
               : `Convert to ${activeTarget}`}
           </h2>
           <button
@@ -326,8 +343,8 @@ export function CurrencySelectSheet({
         {step === "select" ? (
           <div>
             <p className="text-body text-text-secondary text-sm mb-4">
-              Choosing another currency re-denominates the whole vault once,
-              at a rate you enter and confirm. Symbols never change silently.
+              {embedded ? "Choose the currency you use day to day." :
+                "Choosing another currency re-denominates the whole vault once, at a rate you enter and confirm. Symbols never change silently."}
             </p>
 
             <div className="divide-y divide-hairline rounded-card border border-hairline bg-canvas overflow-hidden">

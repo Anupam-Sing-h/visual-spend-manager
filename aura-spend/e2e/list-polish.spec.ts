@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { dismissOnboardingIfPresent } from "./helpers";
+import { confirmCurrencyIfPresent, dismissOnboardingIfPresent, openQuickLogDrawer } from "./helpers";
 
 /**
  * List polish batch (D12).
@@ -37,7 +37,7 @@ async function logGroceriesExpense(page: Page): Promise<void> {
   await page.goto("/");
   await expect(page.getByTestId("calendar-grid")).toBeVisible();
   await dismissOnboardingIfPresent(page);
-  await page.getByTestId("fab").click();
+  await openQuickLogDrawer(page);
   await expect(page.getByTestId("sheet-content")).toBeVisible({
     timeout: 10000,
   });
@@ -67,6 +67,7 @@ async function capFoodAtOne(page: Page): Promise<void> {
   await expect(page.getByTestId("category-edit-drawer")).toBeVisible({
     timeout: 10000,
   });
+  await confirmCurrencyIfPresent(page, page.getByTestId("drawer-name"));
   await page.getByTestId("drawer-cap").fill("1");
   await page.getByTestId("drawer-save").click();
   await expect(page.getByTestId("category-edit-drawer")).toBeHidden({

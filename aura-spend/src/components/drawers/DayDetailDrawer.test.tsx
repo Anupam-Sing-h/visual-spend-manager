@@ -28,6 +28,7 @@ vi.mock("@/components/providers/StorageProvider", () => ({
 beforeEach(async () => {
   await resetDatabaseForTests();
   repo = new DexieRepository();
+  await repo.updateSettings({ currencyCode: "USD" });
   useAppStore.setState({ activeMonth: TODAY.slice(0, 7), activeDate: TODAY });
 });
 

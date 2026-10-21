@@ -56,7 +56,12 @@ export function SheetShell({
         style={{ backgroundColor: "var(--scrim)" }}
       />
       <Drawer.Content
-        onEscapeKeyDown={onEscapeKeyDown}
+        onEscapeKeyDown={(event) => {
+          if (event.target instanceof HTMLElement && event.target.closest("[data-escape-contained]")) {
+            event.preventDefault();
+          }
+          onEscapeKeyDown?.(event);
+        }}
         data-testid="sheet-content"
         className={cn(
           "glass-material specular-top safe-bottom fixed inset-x-0 bottom-0 z-50 mx-auto flex max-h-[88dvh] max-w-md flex-col overflow-hidden rounded-t-[28px] outline-none",

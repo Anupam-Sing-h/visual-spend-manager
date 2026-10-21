@@ -3,6 +3,7 @@
 import { useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import { SheetShell } from "./SheetShell";
+import { CurrencyEntryGate } from "@/components/onboarding/CurrencyEntryGate";
 import { Money } from "@/components/common/Money";
 import { CategoryIconBadge } from "@/components/categories/CategoryIconBadge";
 import { useCategoryForest } from "@/hooks/useCategoryTree";
@@ -370,7 +371,7 @@ export function OverspendSheet() {
         ? undefined
         : `Adjust the ${formatSheetMonth(month)} monthly budget and review category spending.`}
     >
-      {month !== undefined && <OverspendContent key={month} month={month} />}
+      {month !== undefined && <CurrencyEntryGate><OverspendContent key={month} month={month} /></CurrencyEntryGate>}
     </SheetShell>
   );
 }

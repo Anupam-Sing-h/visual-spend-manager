@@ -25,7 +25,7 @@ import {
 
 vi.mock("@/services/storage/live", async (importOriginal) => ({
   ...await importOriginal<typeof import("@/services/storage/live")>(),
-  useLiveSettings: () => ({ ...DEFAULT_APP_SETTINGS, id: "app-settings" }),
+  useLiveSettings: () => ({ ...DEFAULT_APP_SETTINGS, id: "app-settings", currencyConfirmedAt: "2026-08-01T00:00:00.000Z" }),
 }));
 
 /**
@@ -58,7 +58,7 @@ function node(overrides: Partial<CategoryNode> = {}): CategoryNode {
 function makeRepoDouble(existing: CategoryNode[] = []): IExpenseRepository {
   const store = [...existing];
   const repo: IExpenseRepository = {
-    getSettings: vi.fn(async () => ({ ...DEFAULT_APP_SETTINGS, id: "app-settings" })),
+    getSettings: vi.fn(async () => ({ ...DEFAULT_APP_SETTINGS, id: "app-settings", currencyConfirmedAt: "2026-08-01T00:00:00.000Z" })),
     withCurrencyGuard: vi.fn(() => repo),
     addCategoryNode: vi.fn(async (input) => {
       const record: CategoryNode = {

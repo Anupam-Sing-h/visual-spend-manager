@@ -142,6 +142,8 @@ export interface AppSettings {
   currencyCode: CurrencyCode;
   /** Changes on every denomination switch, even a switch back to the same code. */
   currencyRevision?: UUID;
+  /** First money-entry acknowledgement; absent on older settings rows. */
+  currencyConfirmedAt?: string;
   autoSnapshotEnabled: boolean;
   lastSnapshotAt?: string;
   reduceTransparency: boolean;

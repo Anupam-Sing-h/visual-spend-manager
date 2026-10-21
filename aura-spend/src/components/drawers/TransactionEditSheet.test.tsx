@@ -17,6 +17,7 @@ let txId: string;
 beforeEach(async () => {
   await resetDatabaseForTests();
   repo = new DexieRepository();
+  await repo.updateSettings({ currencyConfirmedAt: "2026-08-01T00:00:00.000Z" });
   const category = await repo.addCategoryNode({
     name: "Cafes & Coffee",
     icon: "coffee",

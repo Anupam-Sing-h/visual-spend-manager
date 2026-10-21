@@ -11,7 +11,7 @@ import { computeLeafShortcuts } from "@/utils/leafShortcuts";
 import { StorageProvider } from "@/components/providers/StorageProvider";
 
 // P0-03 save toast: capture calls without rendering a Toaster.
-const toastMock = vi.hoisted(() => vi.fn());
+const toastMock = vi.hoisted(() => Object.assign(vi.fn(), { error: vi.fn() }));
 vi.mock("sonner", () => ({ toast: toastMock }));
 
 const TODAY = "2026-08-14";
@@ -21,6 +21,7 @@ let repo: DexieRepository;
 // Quick-Log opens on the real 'today' (P0-03), so pin the clock to the
 // fixture day. Only Date is faked; userEvent/waitFor timers stay real.
 afterEach(() => {
+  vi.restoreAllMocks();
   vi.useRealTimers();
 });
 
@@ -29,6 +30,9 @@ beforeEach(async () => {
   vi.setSystemTime(new Date(`${TODAY}T12:00:00`));
   await resetDatabaseForTests();
   repo = new DexieRepository();
+  toastMock.mockClear();
+  toastMock.error.mockClear();
+  await repo.updateSettings({ currencyConfirmedAt: "2026-08-01T00:00:00.000Z" });
   useAppStore.setState({
     activeMonth: TODAY.slice(0, 7),
     activeDate: TODAY,
@@ -372,7 +376,7 @@ describe("QuickLogDrawer — the 2-Tap core path (S03-T08)", () => {
     });
   }, 30000);
 
-  it("P0-03: save shows what landed where, and Undo tombstones the new row", async () => {
+  it("offscreen save offers View saved day and Undo without changing the viewed month first", async () => {
     const { coffee } = await seedTaxonomyWithUsage();
     const toastSpy = toastMock;
     toastSpy.mockClear();
@@ -393,13 +397,23 @@ describe("QuickLogDrawer — the 2-Tap core path (S03-T08)", () => {
     await waitFor(() => expect(toastSpy).toHaveBeenCalled());
     const [message, options] = toastSpy.mock.calls.at(-1)! as unknown as [
       string,
-      { duration: number; action: { label: string; onClick: () => void } },
+      {
+        duration: number;
+        action: { label: string; onClick: () => void };
+        cancel: { label: string; onClick: () => void };
+      },
     ];
     expect(message).toContain("Cafes & Coffee");
     expect(message).toContain("Fri, Jul 31");
     expect(message).toMatch(/450\.00/);
     expect(options.duration).toBe(5000);
     expect(options.action.label).toBe("Undo");
+    expect(options.cancel.label).toBe("View saved day");
+    expect(useAppStore.getState().activeMonth).toBe("2026-08");
+    act(() => options.cancel.onClick());
+    expect(useAppStore.getState()).toMatchObject({
+      activeDate: "2026-07-31", activeMonth: "2026-07", viewMode: "month",
+    });
 
     expect((await repo.getTransactionsByDate("2026-07-31")).some((t) => t.amountCents === 45000)).toBe(true);
     act(() => options.action.onClick());
@@ -407,6 +421,69 @@ describe("QuickLogDrawer — the 2-Tap core path (S03-T08)", () => {
       const rows = await repo.getTransactionsByDate("2026-07-31");
       expect(rows.some((t) => t.amountCents === 45000)).toBe(false);
     });
+  }, 30000);
+
+  it("a delayed save cannot close a newly opened Quick-Log session", async () => {
+    const user = userEvent.setup();
+    let releaseSave!: () => void;
+    const pending = new Promise<void>((resolve) => { releaseSave = resolve; });
+    const persist = DexieRepository.prototype.addTransaction;
+    const save = vi.spyOn(DexieRepository.prototype, "addTransaction")
+      .mockImplementationOnce(async function (this: DexieRepository, transaction) {
+        await pending;
+        return persist.call(this, transaction);
+      });
+    openQuickLog();
+    renderDrawer();
+    await screen.findByTestId("numpad");
+    await user.click(screen.getByTestId("key-4"));
+    await user.click(screen.getByTestId("key-2"));
+    await user.click(screen.getByTestId("quick-log-save-button"));
+    await waitFor(() => expect(save).toHaveBeenCalledTimes(1));
+    expect(await repo.getTransactionsByDate(TODAY)).toHaveLength(0);
+    expect(useAppStore.getState().activeDrawer?.name).toBe("quick-log");
+
+    act(() => useAppStore.getState().closeDrawer());
+    openQuickLog();
+    const newSession = useAppStore.getState().activeDrawer;
+    await screen.findByTestId("numpad");
+    await user.click(screen.getByTestId("key-7"));
+    act(() => releaseSave());
+
+    await waitFor(() => expect(toastMock).toHaveBeenCalled(), { timeout: 10000 });
+    expect(useAppStore.getState().activeDrawer).toBe(newSession);
+    expect(screen.getByTestId("amount-display")).toHaveTextContent("7");
+    expect(await repo.getTransactionsByDate(TODAY)).toEqual([
+      expect.objectContaining({ amountCents: 4200 }),
+    ]);
+    expect(save).toHaveBeenCalledTimes(1);
+  }, 30000);
+
+  it("a failed first save preserves its amount and invitation eligibility, then retries", async () => {
+    const user = userEvent.setup();
+    const save = vi.spyOn(DexieRepository.prototype, "addTransaction")
+      .mockRejectedValueOnce(new Error("Expense write failed"));
+    openQuickLog();
+    renderDrawer();
+    await screen.findByTestId("numpad");
+    await user.click(screen.getByTestId("key-4"));
+    await user.click(screen.getByTestId("key-2"));
+    await user.click(screen.getByTestId("quick-log-save-button"));
+
+    await waitFor(() => expect(toastMock.error).toHaveBeenCalledWith("Expense write failed"));
+    expect(useAppStore.getState().activeDrawer?.name).toBe("quick-log");
+    expect(screen.getByTestId("amount-display")).toHaveTextContent("42");
+    expect(screen.getByTestId("quick-log-save-button")).toBeEnabled();
+    expect(await repo.getTransactionsByDate(TODAY)).toHaveLength(0);
+    expect((await repo.getSettings()).onboardingCompletedAt).toBeUndefined();
+
+    save.mockRestore();
+    await user.click(screen.getByTestId("quick-log-save-button"));
+    await waitFor(() => expect(useAppStore.getState().activeDrawer).toBeNull(), { timeout: 10000 });
+    expect(await repo.getTransactionsByDate(TODAY)).toEqual([
+      expect.objectContaining({ amountCents: 4200 }),
+    ]);
+    expect((await repo.getSettings()).onboardingCompletedAt).toBeDefined();
   }, 30000);
 
   it("P1-10: typed digits enter with motion and the old value exits", async () => {

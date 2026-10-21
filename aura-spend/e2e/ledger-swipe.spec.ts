@@ -1,5 +1,5 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
-import { dismissOnboardingIfPresent } from "./helpers";
+import { dismissOnboardingIfPresent, openQuickLogDrawer } from "./helpers";
 
 /**
  * Ledger swipe rows (P2-02).
@@ -15,7 +15,7 @@ import { dismissOnboardingIfPresent } from "./helpers";
  */
 
 async function logOnce(page: Page) {
-  await page.getByTestId("fab").click();
+  await openQuickLogDrawer(page);
   await page.getByTestId("key-4").click();
   await page.getByTestId("key-2").click();
   await page.getByTestId("key-.").click();

@@ -57,8 +57,9 @@ export function AppDrawers() {
       const trigger = restoreFocusRef.current;
       restoreFocusRef.current = null;
       // Return focus to the originating cell/row/button.
-      queueMicrotask(() => {
-        if (trigger !== null && trigger.isConnected) trigger.focus();
+      requestAnimationFrame(() => {
+        const target = trigger?.isConnected ? trigger : document.querySelector<HTMLElement>('[data-testid="fab"]');
+        target?.focus();
       });
     }
   }, [activeDrawer]);

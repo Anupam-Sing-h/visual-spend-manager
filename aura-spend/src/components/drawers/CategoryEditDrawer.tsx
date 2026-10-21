@@ -2,6 +2,7 @@
 
 import { useMemo, useState } from "react";
 import { Drawer } from "vaul";
+import { CurrencyEntryGate } from "@/components/onboarding/CurrencyEntryGate";
 import { Check } from "lucide-react";
 import { cn } from "@/lib/cn";
 import {
@@ -63,7 +64,7 @@ export function CategoryEditDrawer({
   onRequestMove,
 }: CategoryEditDrawerProps) {
   const settings = useLiveSettings();
-  const getRepository = useCurrencyDraftRepository(open, settings, onClose);
+  const getRepository = useCurrencyDraftRepository(open, settings, onClose, true);
   const currency: SupportedCurrency = settings?.currencyCode ?? "USD";
 
   const isEdit = target.editingId !== null;
@@ -182,6 +183,11 @@ export function CategoryEditDrawer({
       <Drawer.Portal>
         <Drawer.Overlay className="fixed inset-0 z-40 bg-[var(--scrim)]" />
         <Drawer.Content
+          onEscapeKeyDown={(event) => {
+            if (event.target instanceof HTMLElement && event.target.closest("[data-escape-contained]")) {
+              event.preventDefault();
+            }
+          }}
           data-testid="category-edit-drawer"
           className="glass-material specular-top fixed inset-x-0 bottom-0 z-50 mx-auto flex max-h-[92dvh] w-full max-w-md flex-col rounded-t-[28px]"
           style={{ transform: "translateZ(0)", contain: "paint" }}
@@ -191,6 +197,8 @@ export function CategoryEditDrawer({
             <div className="h-1.5 w-12 rounded-full bg-hairline" aria-hidden="true" />
           </div>
 
+          <Drawer.Title className="sr-only">{isEdit ? "Edit Category" : "New Category"}</Drawer.Title>
+          <CurrencyEntryGate>
           {/* header */}
           <div className="flex items-center justify-between border-b border-hairline px-container-margin py-3">
             <button
@@ -200,9 +208,9 @@ export function CategoryEditDrawer({
             >
               Cancel
             </button>
-            <Drawer.Title className="text-title text-text-primary">
+            <h2 className="text-title text-text-primary">
               {isEdit ? "Edit Category" : "New Category"}
-            </Drawer.Title>
+            </h2>
             <button
               type="button"
               onClick={handleSave}
@@ -462,6 +470,7 @@ export function CategoryEditDrawer({
               Live preview updates with your color and icon choice.
             </p>
           </div>
+          </CurrencyEntryGate>
         </Drawer.Content>
       </Drawer.Portal>
     </Drawer.Root>

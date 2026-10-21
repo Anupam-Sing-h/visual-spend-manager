@@ -21,6 +21,7 @@ let repo: DexieRepository;
 beforeEach(async () => {
   await resetDatabaseForTests();
   repo = new DexieRepository();
+  await repo.updateSettings({ currencyCode: "USD" });
   useAppStore.setState({
     activeMonth: MONTH,
     activeDate: TODAY,
@@ -127,7 +128,6 @@ describe("CalendarGrid + DayCell (S03-T02)", () => {
     });
     renderGrid();
 
-    // No provider mounted → USD fallback (matching the suites above).
     // Wait for the live total to land first — the cell exists before data.
     await waitFor(() =>
       expect(screen.getByText("$51,280")).toBeInTheDocument()

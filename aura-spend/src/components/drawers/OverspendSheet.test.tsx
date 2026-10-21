@@ -17,6 +17,7 @@ let repo: DexieRepository;
 beforeEach(async () => {
   await resetDatabaseForTests();
   repo = new DexieRepository();
+  await repo.updateSettings({ currencyConfirmedAt: "2026-08-01T00:00:00.000Z" });
   await repo.updateSettings({ currencyCode: "USD" });
   useAppStore.setState({
     activeMonth: MONTH,
@@ -70,7 +71,7 @@ async function openMonthlyEditor(user: ReturnType<typeof userEvent.setup>) {
   await waitFor(() =>
     expect(screen.getByTestId("monthly-budget-edit")).toBeEnabled()
   );
-  await user.click(screen.getByTestId("monthly-budget-edit"));
+  await user.click(await screen.findByTestId("monthly-budget-edit", {}, { timeout: 10000 }));
   return screen.findByTestId("monthly-budget-input", {}, { timeout: 10000 });
 }
 
@@ -409,7 +410,7 @@ describe("OverspendSheet (P2-09)", () => {
     await seedMonthBudget(0);
     const user = userEvent.setup();
     renderCardAndSheet();
-    await user.click(screen.getByRole("button", { name: "Manage month budget" }));
+    await user.click(screen.getByRole("button", { name: "Set August budget" }));
     await screen.findByTestId("overspend-sheet");
     await openMonthlyEditor(user);
     expect(screen.getByTestId("monthly-budget-input")).toHaveValue("");
@@ -443,7 +444,7 @@ describe("OverspendSheet (P2-09)", () => {
     try {
       useAppStore.getState().openOverspend(MONTH);
       renderCardAndSheet();
-      await user.click(screen.getByTestId("monthly-budget-edit"));
+      await user.click(await screen.findByTestId("monthly-budget-edit", {}, { timeout: 10000 }));
       expect(screen.getByTestId("monthly-budget-edit")).toBeDisabled();
       expect(screen.getByTestId("monthly-budget-edit")).toHaveTextContent("Loading monthly budget");
       expect(screen.queryByTestId("monthly-budget-input")).not.toBeInTheDocument();
@@ -464,7 +465,7 @@ describe("OverspendSheet (P2-09)", () => {
     try {
       useAppStore.getState().openOverspend(MONTH);
       renderCardAndSheet();
-      await user.click(screen.getByTestId("monthly-budget-edit"));
+      await user.click(await screen.findByTestId("monthly-budget-edit", {}, { timeout: 10000 }));
       expect(await screen.findByRole("alert")).toHaveTextContent("Could not load");
       expect(screen.queryByTestId("monthly-budget-input")).not.toBeInTheDocument();
       expect(await openMonthlyEditor(user)).toHaveValue("40");

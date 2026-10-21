@@ -21,6 +21,7 @@ let repo: DexieRepository;
 beforeEach(async () => {
   await resetDatabaseForTests();
   repo = new DexieRepository();
+  await repo.updateSettings({ currencyConfirmedAt: "2026-08-01T00:00:00.000Z" });
   // Hermetic currency fixture: this suite proves allocation math, not
   // first-boot defaults (covered by DexieSettings/StorageProvider specs).
   await repo.updateSettings({ currencyCode: "USD" });

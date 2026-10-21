@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { dismissOnboardingIfPresent } from "./helpers";
+import { confirmCurrencyIfPresent, dismissOnboardingIfPresent, openQuickLogDrawer } from "./helpers";
 
 /** Cap Food & Dining at ₹1 through the real edit drawer. */
 async function capFoodAtOne(page: Page): Promise<void> {
@@ -7,6 +7,7 @@ async function capFoodAtOne(page: Page): Promise<void> {
   await expect(page.getByTestId("manager-root")).toBeVisible({ timeout: 15000 });
   await page.getByTestId("edit-Food & Dining").click();
   await expect(page.getByTestId("category-edit-drawer")).toBeVisible({ timeout: 10000 });
+  await confirmCurrencyIfPresent(page, page.getByTestId("drawer-name"));
   await page.getByTestId("drawer-cap").fill("1");
   await page.getByTestId("drawer-save").click();
   await expect(page.getByTestId("category-edit-drawer")).toBeHidden({ timeout: 8000 });
@@ -17,7 +18,7 @@ async function logGroceriesExpense(page: Page): Promise<void> {
   await page.goto("/");
   await expect(page.getByTestId("calendar-grid")).toBeVisible();
   await dismissOnboardingIfPresent(page);
-  await page.getByTestId("fab").click();
+  await openQuickLogDrawer(page);
   await expect(page.getByTestId("sheet-content")).toBeVisible({ timeout: 10000 });
   for (const key of ["4", "2", ".", "5"]) {
     await page.getByTestId(`key-${key}`).click();
@@ -36,17 +37,16 @@ async function logGroceriesExpense(page: Page): Promise<void> {
 async function seedOverspend(page: Page): Promise<void> {
   await page.goto("/");
   await expect(page.getByTestId("calendar-grid")).toBeVisible();
-  // Complete onboarding step 1 with a ₹40 month budget: Skip leaves the
-  // month uncapped and the KPI chip only renders once a cap exists. ₹40
-  // sits under the ₹42.50 seed spend, so the chip reads "over".
-  const flow = page.getByTestId("onboarding-flow");
-  await expect(flow).toBeVisible({ timeout: 8000 });
-  for (const key of ["4", "0"]) {
-    await page.getByTestId(`key-${key}`).click();
-  }
-  await page.getByTestId("onboarding-budget-save").click();
-  await page.getByTestId("onboarding-skip").click();
-  await expect(flow).toBeHidden({ timeout: 5000 });
+  await dismissOnboardingIfPresent(page);
+  // ₹40 sits below the ₹42.50 seed spend, so the KPI chip reads "over".
+  await page.getByTestId("kpi-budget-edit").click();
+  await confirmCurrencyIfPresent(page, page.getByTestId("monthly-budget-edit"));
+  await page.getByTestId("monthly-budget-edit").click();
+  await page.getByTestId("monthly-budget-input").fill("40");
+  await page.getByTestId("monthly-budget-save").click();
+  await expect(page.getByTestId("monthly-budget-input")).toBeHidden();
+  await page.getByRole("button", { name: "Done", exact: true }).click();
+  await expect(page.getByTestId("overspend-sheet")).toBeHidden();
   await capFoodAtOne(page);
   await logGroceriesExpense(page);
   await page.goto("/");

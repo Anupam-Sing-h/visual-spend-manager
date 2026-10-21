@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { dismissOnboardingIfPresent } from "./helpers";
+import { dismissOnboardingIfPresent, openQuickLogDrawer } from "./helpers";
 
 /** Header copy and confirmed row deletion (#9). */
 test.use({
@@ -9,7 +9,7 @@ test.use({
 });
 
 async function logOnce(page: Page) {
-  await page.getByTestId("fab").click();
+  await openQuickLogDrawer(page);
   await page.getByTestId("key-4").click();
   await page.getByTestId("key-2").click();
   await page.getByTestId("key-.").click();

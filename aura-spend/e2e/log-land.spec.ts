@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { dismissOnboardingIfPresent } from "./helpers";
+import { confirmCurrencyIfPresent, dismissOnboardingIfPresent, openQuickLogDrawer } from "./helpers";
 
 /**
  * P1-05 log → land (§7.2).
@@ -24,6 +24,7 @@ test.describe("P1-05 log-land", () => {
     await expect(page.getByTestId("manager-root")).toBeVisible();
     await page.getByTestId("categories-create-fab").click();
     await expect(page.getByTestId("category-edit-drawer")).toBeVisible();
+    await confirmCurrencyIfPresent(page, page.getByTestId("drawer-name"));
     await page.getByTestId("drawer-name").fill("Land Coffee");
     await page.getByTestId("drawer-save").click();
     await expect(page.getByTestId("category-edit-drawer")).toBeHidden({
@@ -34,7 +35,7 @@ test.describe("P1-05 log-land", () => {
     await page.getByTestId("tab-calendar").click();
     await page.waitForURL((url) => url.pathname === "/");
     await expect(page.getByTestId("calendar-grid")).toBeVisible();
-    await page.getByTestId("fab").click();
+    await openQuickLogDrawer(page);
     await page.getByTestId("key-4").click();
     await page.getByTestId("key-2").click();
     await page.getByTestId("key-.").click();
