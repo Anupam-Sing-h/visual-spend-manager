@@ -1,17 +1,19 @@
-import { render, screen, waitFor } from "@testing-library/react";
+import { act, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { useState } from "react";
+import { StrictMode, useState } from "react";
 import type { AppSettingsRecord } from "@/types/models";
 import type { IExpenseRepository } from "@/services/storage/IExpenseRepository";
 import { resetDatabaseForTests } from "@/services/storage/DexieDatabase";
 import { DexieRepository } from "@/services/storage/DexieRepository";
+import { useChromeSettingsStore } from "@/stores/useChromeSettingsStore";
 import {
   StorageProvider,
   useRepository,
 } from "./StorageProvider";
 
 beforeEach(async () => {
+  useChromeSettingsStore.getState().reset();
   await resetDatabaseForTests();
 });
 
@@ -91,6 +93,41 @@ describe("storage seam (S01-T06, swapped S03-T01)", () => {
     );
   });
 
+  it("hydrates the chrome-settings snapshot from the injected repository", async () => {
+    const fakeSettings: AppSettingsRecord = {
+      id: "app-settings",
+      theme: "oled-black",
+      accentColor: "cyan",
+      currencyCode: "EUR",
+      autoSnapshotEnabled: false,
+      reduceTransparency: false,
+      hapticFeedbackEnabled: false,
+      audioTickEnabled: true,
+      privacyShieldEnabled: true,
+    };
+    const fakeRepo = {
+      getSettings: async () => fakeSettings,
+      updateSettings: async (patch: Partial<AppSettingsRecord>) => ({
+        ...fakeSettings,
+        ...patch,
+      }),
+    } as IExpenseRepository;
+
+    render(
+      <StorageProvider repository={fakeRepo}>
+        <span>boot</span>
+      </StorageProvider>
+    );
+
+    await waitFor(() => {
+      const chrome = useChromeSettingsStore.getState();
+      expect(chrome.hydrated).toBe(true);
+      expect(chrome.hapticFeedbackEnabled).toBe(false);
+      expect(chrome.audioTickEnabled).toBe(true);
+      expect(chrome.privacyShieldEnabled).toBe(true);
+    });
+  });
+
   it("throws when a consumer mounts without the provider", () => {
     const errorSpy = vi.spyOn(console, "error").mockImplementation(() => undefined);
     expect(() => render(<SeamProbe />)).toThrow(/StorageProvider/);
@@ -113,5 +150,55 @@ describe("storage seam (S01-T06, swapped S03-T01)", () => {
       expect(settings.currencyCode).toBe("INR");
       expect(settings.theme).toBe("frost-light");
     });
+    await waitFor(() =>
+      expect(useChromeSettingsStore.getState().hydrated).toBe(true)
+    );
+    expect(useChromeSettingsStore.getState().hapticFeedbackEnabled).toBe(true);
+  });
+
+  it("follows settings writes through the lazy live subscription", async () => {
+    render(
+      <StrictMode>
+        <StorageProvider>
+          <span>boot</span>
+        </StorageProvider>
+      </StrictMode>
+    );
+
+    await waitFor(() =>
+      expect(useChromeSettingsStore.getState().hydrated).toBe(true)
+    );
+
+    const repo = new DexieRepository();
+    await repo.updateSettings({
+      hapticFeedbackEnabled: false,
+      privacyShieldEnabled: true,
+    });
+
+    await waitFor(
+      () => {
+        const chrome = useChromeSettingsStore.getState();
+        expect(chrome.hapticFeedbackEnabled).toBe(false);
+        expect(chrome.privacyShieldEnabled).toBe(true);
+      },
+      { timeout: 10000 }
+    );
+  });
+
+  it("ignores a settings read that resolves after unmount", async () => {
+    const settings = await new DexieRepository().getSettings();
+    let finish!: (value: AppSettingsRecord) => void;
+    const pending = new Promise<AppSettingsRecord>((resolve) => { finish = resolve; });
+    const getSettings = vi.fn(() => pending);
+    const repository = { getSettings } as unknown as IExpenseRepository;
+    const { unmount } = render(<StorageProvider repository={repository}><span>boot</span></StorageProvider>);
+    await waitFor(() => expect(getSettings).toHaveBeenCalled());
+    unmount();
+    useChromeSettingsStore.getState().hydrate({ hapticFeedbackEnabled: false, audioTickEnabled: true, privacyShieldEnabled: true });
+    await act(async () => { finish(settings); });
+    const chrome = useChromeSettingsStore.getState();
+    expect(chrome.hapticFeedbackEnabled).toBe(false);
+    expect(chrome.audioTickEnabled).toBe(true);
+    expect(chrome.privacyShieldEnabled).toBe(true);
   });
 });

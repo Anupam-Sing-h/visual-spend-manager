@@ -2,6 +2,7 @@
 
 import { createContext, useContext, useEffect, useRef } from "react";
 import type { IExpenseRepository } from "@/services/storage/IExpenseRepository";
+import { useChromeSettingsStore } from "@/stores/useChromeSettingsStore";
 
 /**
  * Lazily-resolved repository handle (I10 + I21 · S03 budget recovery).
@@ -56,10 +57,51 @@ export function StorageProvider({ children, repository }: StorageProviderProps) 
   // the engine still never enters any route's INITIAL graph (I21); the
   // write path is idempotent under StrictMode double-effects (second
   // seed sees the row and returns it).
+  //
+  // The same effect fills the chrome-settings snapshot used by haptics and
+  // the privacy shield. Those hooks used to call `useLiveSettings`, which
+  // statically pulled Dexie into the root/shell initial graphs (issue #5).
+  // The live subscription is imported dynamically so that stays true.
   useEffect(() => {
-    getRepository()
-      .then((repo) => repo.getSettings())
-      .catch(() => undefined);
+    let alive = true;
+    let unsubscribe: (() => void) | undefined;
+
+    void (async () => {
+      try {
+        const repo = await getRepository();
+        const settings = await repo.getSettings();
+        if (!alive) return;
+        useChromeSettingsStore.getState().hydrate({
+          hapticFeedbackEnabled: settings.hapticFeedbackEnabled ?? true,
+          audioTickEnabled: settings.audioTickEnabled,
+          privacyShieldEnabled: settings.privacyShieldEnabled ?? false,
+        });
+      } catch {
+        // Defaults remain; the live bridge below may still resolve.
+      }
+
+      // Injected repositories are test/future-engine seams and do not own
+      // the default Dexie database, so only the production engine subscribes.
+      // Start it AFTER the one-shot read so a slow initial value can never
+      // overwrite a newer live emission.
+      if (!alive || repository !== undefined) return;
+      try {
+        const { subscribeChromeSettings } = await import(
+          "@/services/storage/live"
+        );
+        if (!alive) return;
+        unsubscribe = subscribeChromeSettings((settings) => {
+          if (alive) useChromeSettingsStore.getState().hydrate(settings);
+        }).unsubscribe;
+      } catch {
+        // Defaults remain if the lazy settings bridge cannot load.
+      }
+    })();
+
+    return () => {
+      alive = false;
+      unsubscribe?.();
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 

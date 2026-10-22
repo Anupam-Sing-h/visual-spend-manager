@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from "@testing-library/react";
+import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { renderHook } from "@testing-library/react";
 import { act, useState } from "react";
@@ -7,8 +7,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { NumpadKeypad } from "./NumpadKeypad";
 import { useHapticFeedback } from "@/hooks/useHapticFeedback";
-import { resetDatabaseForTests } from "@/services/storage/DexieDatabase";
-import { DexieRepository } from "@/services/storage/DexieRepository";
+import { useChromeSettingsStore } from "@/stores/useChromeSettingsStore";
 
 /**
  * S03-T07 verification #3: capability-detect ladder with mocked navigators.
@@ -16,11 +15,8 @@ import { DexieRepository } from "@/services/storage/DexieRepository";
  * in component classes); Android ⇒ patterns fire; master toggle kills all.
  */
 
-let repo: DexieRepository;
-
-beforeEach(async () => {
-  await resetDatabaseForTests();
-  repo = new DexieRepository();
+beforeEach(() => {
+  useChromeSettingsStore.getState().reset();
 });
 
 function Harness({
@@ -81,13 +77,15 @@ describe("useHapticFeedback — degradation ladder", () => {
     vi.stubGlobal("navigator", { ...navigator, vibrate });
 
     try {
-      await act(async () => {
-        await repo.getSettings(); // seed defaults
-        await repo.updateSettings({ hapticFeedbackEnabled: false });
+      useChromeSettingsStore.setState({
+        hydrated: true,
+        hapticFeedbackEnabled: false,
+        audioTickEnabled: undefined,
+        privacyShieldEnabled: false,
       });
 
       const { result } = renderHook(() => useHapticFeedback());
-      await waitFor(() => expect(result.current.enabled).toBe(false));
+      expect(result.current.enabled).toBe(false);
 
       await act(async () => {
         result.current.tap();

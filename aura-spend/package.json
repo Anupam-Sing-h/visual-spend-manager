@@ -10,9 +10,11 @@
     "test": "cross-env VITE_CONFIG_NATIVE_IGNORE_WARNING=true vitest run",
     "test:watch": "vitest",
     "test:coverage": "cross-env VITE_CONFIG_NATIVE_IGNORE_WARNING=true vitest run --coverage",
+    "test:size": "node --test scripts/size-graphs.test.mjs",
     "e2e": "playwright test",
     "serve": "serve out -l 3000",
     "analyze": "cross-env ANALYZE=true next build",
+    "audit:size": "node scripts/audit-size.mjs",
     "size": "size-limit"
   },
   "dependencies": {

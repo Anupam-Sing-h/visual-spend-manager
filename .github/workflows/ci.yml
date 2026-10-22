@@ -56,6 +56,8 @@ jobs:
         run: npm ci
       - name: Unit & component tests (coverage)
         run: npm run test:coverage
+      - name: Size graph regression tests
+        run: npm run test:size
       - name: Upload coverage artifact
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
         with:
@@ -83,7 +85,7 @@ jobs:
       - name: Build (static export)
         run: npm run analyze
       - name: Audit app-build-manifest page entries
-        run: node -e "const m=JSON.parse(require('fs').readFileSync('.next/app-build-manifest.json','utf8'));console.log('app-build-manifest page entries='+Object.keys(m.pages||{}).length)"
+        run: node -e "const m=JSON.parse(require('fs').readFileSync('.next/app-build-manifest.json','utf8'));const n=Object.keys(m.pages||{}).length;console.log('app-build-manifest page entries='+n);if(n<14)process.exit(1)"
       - name: Bundle budgets (size-limit)
         shell: bash -e -o pipefail {0}
         run: npx size-limit | tee size-limit-output.txt
@@ -95,6 +97,7 @@ jobs:
           path: |
             aura-spend/size-limit-output.txt
             aura-spend/.next/analyze/
+            aura-spend/.next/size-attribution.json
           retention-days: 30
           if-no-files-found: warn
 
@@ -117,6 +120,8 @@ jobs:
         run: npm run build
       - name: Install Playwright browsers
         run: npx playwright install chromium --with-deps
+      - name: Audit exported script graphs
+        run: npm run audit:size
       - name: Playwright smoke suite
         run: npm run e2e
       - name: Upload Playwright report

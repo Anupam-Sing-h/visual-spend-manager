@@ -4,6 +4,7 @@ import { usePrivacyShield } from "./usePrivacyShield";
 import { PrivacyShieldOverlay } from "@/components/settings/PrivacyShieldOverlay";
 import { resetDatabaseForTests } from "@/services/storage/DexieDatabase";
 import { DexieRepository } from "@/services/storage/DexieRepository";
+import { useChromeSettingsStore } from "@/stores/useChromeSettingsStore";
 import { useThemeStore } from "@/stores/useThemeStore";
 
 describe("Privacy Shield Engine (S06-T02 · PRD FR-SET-04)", () => {
@@ -12,6 +13,12 @@ describe("Privacy Shield Engine (S06-T02 · PRD FR-SET-04)", () => {
     const repo = new DexieRepository();
     await repo.getSettings(); // Seeds default settings
     useThemeStore.setState({ privacyShield: false });
+    useChromeSettingsStore.setState({
+      hydrated: true,
+      hapticFeedbackEnabled: true,
+      audioTickEnabled: undefined,
+      privacyShieldEnabled: false,
+    });
     delete document.documentElement.dataset.privacyShield;
     delete document.documentElement.dataset.appSwitcherShield;
   });
@@ -99,6 +106,7 @@ describe("Privacy Shield Engine (S06-T02 · PRD FR-SET-04)", () => {
 
   it("renders PrivacyShieldOverlay when app is hidden and shield is active", async () => {
     useThemeStore.setState({ privacyShield: true });
+    useChromeSettingsStore.setState({ privacyShieldEnabled: true });
     document.documentElement.dataset.privacyShield = "true";
 
     const { rerender } = render(<PrivacyShieldOverlay />);

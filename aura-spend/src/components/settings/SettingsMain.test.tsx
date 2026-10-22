@@ -6,6 +6,7 @@ import { StorageProvider } from "@/components/providers/StorageProvider";
 import { PWAProvider } from "@/components/providers/PWAProvider";
 import { resetDatabaseForTests } from "@/services/storage/DexieDatabase";
 import { DexieRepository } from "@/services/storage/DexieRepository";
+import { useChromeSettingsStore } from "@/stores/useChromeSettingsStore";
 import { useThemeStore } from "@/stores/useThemeStore";
 
 function renderWithProviders(ui: React.ReactElement) {
@@ -21,6 +22,7 @@ function renderWithProviders(ui: React.ReactElement) {
 describe("Settings Main Screen & Toggle Wiring (S06-T01)", () => {
   beforeEach(async () => {
     await resetDatabaseForTests();
+    useChromeSettingsStore.getState().reset();
     const repo = new DexieRepository();
     await repo.getSettings();
     useThemeStore.setState({

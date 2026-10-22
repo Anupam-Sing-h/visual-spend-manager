@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useRef } from "react";
-import { toast } from "sonner";
 import { usePWA } from "@/components/providers/PWAProvider";
 import { useAppStore } from "@/stores/useAppStore";
 
@@ -34,26 +33,34 @@ export function UpdateToast() {
       // Defer toast until drawer closes
       return;
     }
+    if (hasShownToastRef.current) return;
 
-    if (!hasShownToastRef.current) {
-      hasShownToastRef.current = true;
+    let alive = true;
+    void import("sonner")
+      .then(({ toast }) => {
+        if (!alive || hasShownToastRef.current) return;
+        hasShownToastRef.current = true;
 
-      toast.info("New version available", {
-        id: UPDATE_TOAST_ID,
-        description: "An update is ready. Reload to apply the latest changes.",
-        duration: Infinity,
-        action: {
-          label: "Update",
-          onClick: () => {
-            toast.dismiss(UPDATE_TOAST_ID);
-            applyUpdate();
+        toast.info("New version available", {
+          id: UPDATE_TOAST_ID,
+          description: "An update is ready. Reload to apply the latest changes.",
+          duration: Infinity,
+          action: {
+            label: "Update",
+            onClick: () => {
+              toast.dismiss(UPDATE_TOAST_ID);
+              applyUpdate();
+            },
           },
-        },
-        onDismiss: () => {
-          // Allowed to dismiss and continue existing session
-        },
-      });
-    }
+          onDismiss: () => {
+            // Allowed to dismiss and continue existing session
+          },
+        });
+      })
+      .catch(() => undefined);
+    return () => {
+      alive = false;
+    };
   }, [updateAvailable, isQuickLogActive, applyUpdate]);
 
   return null;

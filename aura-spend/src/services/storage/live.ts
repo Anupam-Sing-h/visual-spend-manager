@@ -1,4 +1,6 @@
 import { useLiveQuery } from "dexie-react-hooks";
+import { liveQuery } from "dexie";
+import type { ChromeSettingsSnapshot } from "@/stores/useChromeSettingsStore";
 import type {
   AppSettingsRecord,
   BillDefinition,
@@ -11,6 +13,20 @@ import type {
 import { getDatabase } from "./DexieDatabase";
 import { buildCategoryTree, fetchActiveCategories, fetchTransactionsByDate, fetchTransactionsByMonth, readSettingsRow, summarizeDailySpend } from "./DexieRepository";
 import { computeLeafShortcuts } from "@/utils/leafShortcuts";
+
+export function subscribeChromeSettings(
+  listener: (settings: ChromeSettingsSnapshot) => void
+): { unsubscribe: () => void } {
+  const subscription = liveQuery(async () => {
+    const row = await getDatabase().appSettings.get("app-settings");
+    return {
+      hapticFeedbackEnabled: row?.hapticFeedbackEnabled ?? true,
+      audioTickEnabled: row?.audioTickEnabled,
+      privacyShieldEnabled: row?.privacyShieldEnabled ?? false,
+    };
+  }).subscribe({ next: listener, error: () => undefined });
+  return { unsubscribe: () => subscription.unsubscribe() };
+}
 
 /**
  * Live-query seam (TECH §7, invariants I10/I11).

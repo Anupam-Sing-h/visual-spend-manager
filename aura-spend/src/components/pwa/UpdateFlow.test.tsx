@@ -1,4 +1,4 @@
-import { render, act } from "@testing-library/react";
+import { render, act, waitFor } from "@testing-library/react";
 import { describe, expect, it, vi, beforeEach } from "vitest";
 import { UpdateToast, UPDATE_TOAST_ID } from "./UpdateToast";
 import * as PWAProviderModule from "@/components/providers/PWAProvider";
@@ -21,7 +21,7 @@ describe("Prompt-Mode Update Flow & Loop Guard (S07-T03 · Audit #12)", () => {
     sessionStorage.clear();
   });
 
-  it("displays update toast when update is available and drawer is closed", () => {
+  it("displays update toast when update is available and drawer is closed", async () => {
     const applyUpdate = vi.fn();
     vi.spyOn(PWAProviderModule, "usePWA").mockReturnValue({
       isOnline: true,
@@ -35,19 +35,21 @@ describe("Prompt-Mode Update Flow & Loop Guard (S07-T03 · Audit #12)", () => {
 
     render(<UpdateToast />);
 
-    expect(toast.info).toHaveBeenCalledWith(
-      "New version available",
-      expect.objectContaining({
-        id: UPDATE_TOAST_ID,
-        duration: Infinity,
-        action: expect.objectContaining({
-          label: "Update",
-        }),
-      })
+    await waitFor(() =>
+      expect(toast.info).toHaveBeenCalledWith(
+        "New version available",
+        expect.objectContaining({
+          id: UPDATE_TOAST_ID,
+          duration: Infinity,
+          action: expect.objectContaining({
+            label: "Update",
+          }),
+        })
+      )
     );
   });
 
-  it("invokes applyUpdate and dismisses toast when update action is clicked", () => {
+  it("invokes applyUpdate and dismisses toast when update action is clicked", async () => {
     const applyUpdate = vi.fn();
     vi.spyOn(PWAProviderModule, "usePWA").mockReturnValue({
       isOnline: true,
@@ -61,6 +63,7 @@ describe("Prompt-Mode Update Flow & Loop Guard (S07-T03 · Audit #12)", () => {
 
     render(<UpdateToast />);
 
+    await waitFor(() => expect(toast.info).toHaveBeenCalled());
     const callArgs = vi.mocked(toast.info).mock.calls[0];
     expect(callArgs).toBeDefined();
     const actionConfig = callArgs[1]?.action as { label: string; onClick: () => void };
@@ -72,7 +75,7 @@ describe("Prompt-Mode Update Flow & Loop Guard (S07-T03 · Audit #12)", () => {
     expect(applyUpdate).toHaveBeenCalledTimes(1);
   });
 
-  it("suppresses toast while QuickLog drawer is actively open (interaction gate)", () => {
+  it("suppresses toast while QuickLog drawer is actively open (interaction gate)", async () => {
     // Open QuickLog drawer
     useAppStore.setState({ activeDrawer: { name: "quick-log" } });
 
@@ -88,6 +91,11 @@ describe("Prompt-Mode Update Flow & Loop Guard (S07-T03 · Audit #12)", () => {
 
     render(<UpdateToast />);
 
+    // Flush the async sonner import so the negative assertion is meaningful.
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    });
+
     // Toast must NOT be shown while user is logging an expense
     expect(toast.info).not.toHaveBeenCalled();
 
@@ -96,9 +104,11 @@ describe("Prompt-Mode Update Flow & Loop Guard (S07-T03 · Audit #12)", () => {
       useAppStore.setState({ activeDrawer: null });
     });
 
-    expect(toast.info).toHaveBeenCalledWith(
-      "New version available",
-      expect.objectContaining({ id: UPDATE_TOAST_ID })
+    await waitFor(() =>
+      expect(toast.info).toHaveBeenCalledWith(
+        "New version available",
+        expect.objectContaining({ id: UPDATE_TOAST_ID })
+      )
     );
   });
 

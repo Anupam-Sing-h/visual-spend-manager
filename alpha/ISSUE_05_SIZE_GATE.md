@@ -1,5 +1,19 @@
 # Issue #5 — Reports size gate red at ~49.46KB (budget 40KB)
 
+## Current local repair (2026-10-22)
+
+The owner approved implementation and verification on `fix/issue-5-size-attribution`, based on local `codex/issue-9@249cc79`. Both Reports and Ledger are in scope. The reported issue #18 measurements remain 51.83/40 and 57.55/55 gzip kB. They are not measurements of this repair.
+
+The checker selected only the Calendar page manifest entry, despite describing a graph that includes both layouts. The saved export loads the Dexie chunk through all three routes; its source revision is unknown. Static storage imports already exist in the root and shell through privacy settings and haptics, so adding another storage import would not repair the measurement contract.
+
+The local repair unions the root layout, shell layout, and page entries before calculating Calendar initial JS and Reports/Ledger increments. It checks those sets against exported script tags and verifies identical bytes in `.next` and `out`. Print retains its existing own-app-chunk metric. Limits remain 215/40/55/20 KB. Staging uses unique names, copy errors propagate, and manifests below 14 entries fail. `.next/size-attribution.json` records chunk hashes, bytes, source identity, and old/new accounting on the same artifact.
+
+Independent source review passed. Typecheck and lint passed, with one existing unused `CurrencyRate` warning; the 15 size-graph tests passed. The serial unit run completed 130 files with 1367/1369 tests passing. A worker-start timeout omitted the 131st file, `budgetSuggestionValidation`, which passed 12/12 alone. Two unchanged issue #21 assertions failed: `overspendProjection.test.ts:163` omits the rolled-up Food crossing, and `TransactionEditSheet.test.tsx:520` expects a July budget notice but receives no description. The initial sandbox run failed collection with EPERM and supplies no assertion evidence.
+
+The first fresh analyzed build had 14 entries and matched the exported scripts and bytes. Corrected gzip kB were Calendar 243.57/215 FAIL, Reports 6.83/40 PASS, Ledger 15.92/55 PASS, and Print 5.10/20 PASS. The old calculation on those same bytes reproduced 173.13/51.83/57.55/5.10. This established an accounting error for Reports and Ledger and a real Calendar overrun.
+
+The owner committed the graph repair as `a1e5d9b` and added a post-mount chrome-settings snapshot, lazy update notifications, and client-only Ledger loading. Follow-up keeps the reactive subscription in `live.ts`, verifies cancellation and StrictMode, and disables unbudgeted Chrome CPU timing while retaining gzip byte limits. Final scoped checks and one fresh build/size/browser batch are pending. The owner authorized amending the local issue commit; no push, merge, deployment, or issue closure is authorized.
+
 Status (2026-10-19): **historical attribution fault diagnosed; pipeline fixed (PR #6); issue remains open.** Final PR #8 CI reports a green reports gate at **5.82/40 kB** on `fa3d715`; PR #8 is now merged as `6a0ac09`. Separate main run `39171010894` also PASS: reports **5.82/40 kB**, 14 manifest page entries, all four size gates green. Do not describe current merged `main` as red from the old measurements below. These green PR/main builds do not prove the nondeterministic attribution problem structurally resolved. Product work still requires an owner-approved option.
 
 GitHub: `Anupam-Sing-h/visual-spend-manager#5` (diagnosis evidence) · PR #6 (pipeline fix only, no product code).
