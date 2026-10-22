@@ -20,13 +20,26 @@ import {
 } from "@/services/storage/live";
 import { useCurrencyDraftRepository } from "@/hooks/useCurrencyDraftRepository";
 import { ensureSystemCategory } from "@/services/storage/systemCategory";
-import { useAppStore } from "@/stores/useAppStore";
+import type { IExpenseRepository } from "@/services/storage/IExpenseRepository";
+import { savedOverspendNotice } from "@/lib/overspendNotice";
+import { useAppStore, type ActiveDrawer } from "@/stores/useAppStore";
 import { useHapticFeedback } from "@/hooks/useHapticFeedback";
 import { formatCents, parseAmountToCents, type SupportedCurrency } from "@/utils/money";
 import { Money } from "@/components/common/Money";
 import { cn } from "@/lib/cn";
 import { toast } from "sonner";
 import { announceSavedWithUndo, savedToastMessage } from "@/lib/saveWithUndo";
+
+interface QuickLogProposal {
+  amountCents: number;
+  date: string;
+  categoryId: string | null;
+  note?: string;
+  tags?: string[];
+  isRecurring: boolean;
+  recurringFrequency?: Exclude<RecurrenceChoice, "none">;
+  receipt: File | null;
+}
 
 function currentIsoDate(): string {
   return format(new Date(), "yyyy-MM-dd");
@@ -66,6 +79,9 @@ export function QuickLogDrawer() {
   const [display, setDisplay] = useState("0");
   const savingRef = useRef(false);
   const [saving, setSaving] = useState(false);
+  const drawerSessionRef = useRef(activeDrawer);
+  const attemptRef = useRef(0);
+  const draftVersionRef = useRef(0);
   // P1-10: digit enter/exit overlay + invalid shake. The exiting value
   // lingers 130 ms under the entering one; each rejected press remounts
   // the amount (key bump) to replay the shake.
@@ -89,6 +105,12 @@ export function QuickLogDrawer() {
   useEffect(() => {
     if (open) setDisplay("0");
   }, [open]);
+
+  useEffect(() => {
+    if (drawerSessionRef.current === activeDrawer) return;
+    drawerSessionRef.current = activeDrawer;
+    attemptRef.current += 1;
+  }, [activeDrawer]);
 
   const chips = useLiveLeafShortcuts(6);
   const categoryTree = useLiveCategoryTree();
@@ -142,7 +164,12 @@ export function QuickLogDrawer() {
   const detailsInvalid =
     details.note.length > 500 || details.tags.length > 5;
 
+  function invalidateDraft(): void {
+    draftVersionRef.current += 1;
+  }
+
   function patchDetails(next: Partial<DetailsState>): void {
+    invalidateDraft();
     setDetails((current) => ({ ...current, ...next }));
   }
 
@@ -158,6 +185,77 @@ export function QuickLogDrawer() {
     return undefined;
   }
 
+  async function commitQuickLog(
+    repository: IExpenseRepository,
+    proposal: QuickLogProposal,
+    drawerSession: ActiveDrawer
+  ): Promise<void> {
+    const category = proposal.categoryId
+      ? { id: proposal.categoryId, name: categoryNameFor(proposal.categoryId) }
+      : await ensureSystemCategory(repository);
+    if (useAppStore.getState().activeDrawer !== drawerSession) return;
+    const saved = await repository.addTransaction({
+      amountCents: proposal.amountCents,
+      type: "expense",
+      date: proposal.date,
+      time: currentClock(),
+      categoryId: category.id,
+      note: proposal.note,
+      tags: proposal.tags,
+      isRecurring: proposal.isRecurring,
+      recurringFrequency: proposal.recurringFrequency,
+    });
+    if (useAppStore.getState().activeDrawer === drawerSession) closeDrawer();
+    haptics.commit();
+    // P1-05 log→land: stamp the landing date for the target cell's pulse.
+    useAppStore.getState().markLogged(proposal.date);
+    // Receipt attaches after the owning row exists; intake guards already ran.
+    if (proposal.receipt !== null) {
+      await repository.attachReceipt(
+        saved.id,
+        proposal.receipt,
+        proposal.receipt.type
+      );
+    }
+    void savedOverspendNotice(repository, saved, {
+      currencyCode: settings?.currencyCode ?? "USD",
+      currencyRevision: settings?.currencyRevision,
+    }).then((description) => {
+      // P0-03: say what landed where, with a 5 s Undo (no extra taps).
+      announceSavedWithUndo(
+        repository,
+        saved,
+        savedToastMessage(
+          formatCents(
+            proposal.amountCents,
+            (settings?.currencyCode ?? "USD") as SupportedCurrency
+          ),
+          category.name ?? categoryNameFor(category.id),
+          proposal.date,
+          currentIsoDate()
+        ),
+        { toast: (message, options) => {
+          const state = useAppStore.getState();
+          const offscreen = window.location.pathname !== "/" || (state.viewMode === "month"
+            ? state.activeMonth !== proposal.date.slice(0, 7)
+            : state.activeDate !== proposal.date);
+          toast(message, {
+            ...options,
+            description,
+            ...(offscreen ? { cancel: {
+              label: "View saved day",
+              onClick: () => {
+                useAppStore.getState().setActiveDate(proposal.date);
+                useAppStore.getState().setViewMode("month");
+                if (window.location.pathname !== "/") window.location.assign("/");
+              },
+            } } : {}),
+          });
+        } }
+      );
+    });
+  }
+
   async function saveWithCategory(categoryId?: string): Promise<void> {
     if (savingRef.current) return;
     const cents = parseAmountToCents(display);
@@ -170,66 +268,35 @@ export function QuickLogDrawer() {
       return;
     }
 
-    const writeDate = detailsOpen ? details.date : targetDate;
+    const proposal: QuickLogProposal = {
+      amountCents: cents,
+      date: detailsOpen ? details.date : targetDate,
+      categoryId: categoryId ?? null,
+      note: details.note.length > 0 ? details.note : undefined,
+      tags: details.tags.length > 0 ? details.tags : undefined,
+      isRecurring: details.recurrence !== "none",
+      recurringFrequency:
+        details.recurrence === "none"
+          ? undefined
+          : (details.recurrence as Exclude<RecurrenceChoice, "none">),
+      receipt: receiptFile,
+    };
     const drawerSession = useAppStore.getState().activeDrawer;
+    const attempt = ++attemptRef.current;
+    const draftVersion = draftVersionRef.current;
 
     savingRef.current = true;
     setSaving(true);
     try {
       const repository = await getRepository();
-      const category = categoryId
-        ? { id: categoryId, name: categoryNameFor(categoryId) }
-        : await ensureSystemCategory(repository);
-      const saved = await repository.addTransaction({
-        amountCents: cents,
-        type: "expense",
-        date: writeDate,
-        time: currentClock(),
-        categoryId: category.id,
-        note: details.note.length > 0 ? details.note : undefined,
-        tags: details.tags.length > 0 ? details.tags : undefined,
-        isRecurring: details.recurrence !== "none",
-        recurringFrequency:
-          details.recurrence === "none"
-            ? undefined
-            : (details.recurrence as Exclude<RecurrenceChoice, "none">),
-      });
-      if (useAppStore.getState().activeDrawer === drawerSession) closeDrawer();
-      haptics.commit();
-      // P1-05 log→land: stamp the landing date for the target cell's pulse.
-      useAppStore.getState().markLogged(writeDate);
-      // Receipt attaches after the owning row exists; intake guards already ran.
-      if (receiptFile !== null) {
-        await repository.attachReceipt(saved.id, receiptFile, receiptFile.type);
+      if (
+        attempt !== attemptRef.current ||
+        draftVersion !== draftVersionRef.current ||
+        useAppStore.getState().activeDrawer !== drawerSession
+      ) {
+        return;
       }
-      // P0-03: say what landed where, with a 5 s Undo (no extra taps).
-      announceSavedWithUndo(
-        repository,
-        saved,
-        savedToastMessage(
-          formatCents(cents, (settings?.currencyCode ?? "USD") as SupportedCurrency),
-          category.name ?? categoryNameFor(category.id),
-          writeDate,
-          currentIsoDate()
-        ),
-        { toast: (message, options) => {
-          const state = useAppStore.getState();
-          const offscreen = window.location.pathname !== "/" || (state.viewMode === "month"
-            ? state.activeMonth !== writeDate.slice(0, 7)
-            : state.activeDate !== writeDate);
-          toast(message, {
-            ...options,
-            ...(offscreen ? { cancel: {
-              label: "View saved day",
-              onClick: () => {
-                useAppStore.getState().setActiveDate(writeDate);
-                useAppStore.getState().setViewMode("month");
-                if (window.location.pathname !== "/") window.location.assign("/");
-              },
-            } } : {}),
-          });
-        } }
-      );
+      await commitQuickLog(repository, proposal, drawerSession);
     } catch (cause) {
       toast.error(cause instanceof Error ? cause.message : "Could not save expense.");
     } finally {
@@ -239,6 +306,8 @@ export function QuickLogDrawer() {
   }
 
   const handleCategorySelection = (categoryId: string) => {
+    if (savingRef.current) return;
+    invalidateDraft();
     setSelectedCategoryId(categoryId);
     void saveWithCategory(categoryId);
   };
@@ -347,6 +416,7 @@ export function QuickLogDrawer() {
           aria-expanded={detailsOpen}
           onClick={() => {
             haptics.tap();
+            invalidateDraft();
             setDetailsOpen((value) => !value);
           }}
           className="mx-auto flex min-h-9 items-center gap-1 text-[12px] font-semibold text-text-secondary transition-colors hover:text-text-primary"
@@ -366,7 +436,10 @@ export function QuickLogDrawer() {
               state={details}
               onChange={patchDetails}
               receiptFile={receiptFile}
-              onReceiptFileChange={setReceiptFile}
+              onReceiptFileChange={(file) => {
+                invalidateDraft();
+                setReceiptFile(file);
+              }}
               onError={haptics.error}
             />
           </div>
@@ -376,6 +449,7 @@ export function QuickLogDrawer() {
           <button
             type="button"
             data-testid="quick-log-save-button"
+            aria-busy={saving}
             onClick={() => void saveWithCategory(selectedCategoryId ?? undefined)}
             disabled={
               saving ||
@@ -396,7 +470,10 @@ export function QuickLogDrawer() {
         <div className="pb-8">
           <NumpadKeypad
             display={display}
-            onDisplayChange={setDisplay}
+            onDisplayChange={(next) => {
+              invalidateDraft();
+              setDisplay(next);
+            }}
             onInvalidKey={() => setShakeKey((k) => k + 1)}
           />
         </div>

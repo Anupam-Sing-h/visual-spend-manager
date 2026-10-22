@@ -29,8 +29,8 @@ async function logGroceriesExpense(page: Page): Promise<void> {
   }
   await page.getByTestId("browse-parent").first().click();
   await page.getByTestId("browse-leaf").first().click();
-  // Leaf select auto-saves — never touch quick-log-save-button (detaches mid-click).
-  await expect(page.getByTestId("sheet-content")).toBeHidden({ timeout: 8000 });
+  // Crossing a target still saves on the leaf tap.
+  await expect(page.getByTestId("sheet-content")).toBeHidden({ timeout: 10000 });
 }
 
 /** Over-budget month: Food capped at ₹1 with ₹42.50 of Groceries spend. */

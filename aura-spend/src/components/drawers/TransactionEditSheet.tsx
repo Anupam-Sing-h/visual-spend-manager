@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   ChevronDown,
   ChevronUp,
@@ -33,8 +33,25 @@ import { deleteWithUndo } from "@/lib/deleteWithUndo";
 import { useHapticFeedback } from "@/hooks/useHapticFeedback";
 import { toast } from "sonner";
 import { parseAmountToCents } from "@/utils/money";
-import { useAppStore } from "@/stores/useAppStore";
+import type { Transaction } from "@/types/models";
+import { savedOverspendNotice } from "@/lib/overspendNotice";
+import type { IExpenseRepository } from "@/services/storage/IExpenseRepository";
+import { useAppStore, type ActiveDrawer } from "@/stores/useAppStore";
 import { cn } from "@/lib/cn";
+
+interface EditProposal {
+  transactionId: string;
+  amountCents: number;
+  date: string;
+  categoryId: string | null;
+  originalCategoryId: string;
+  note?: string;
+  tags?: string[];
+  isRecurring: boolean;
+  recurringFrequency?: Exclude<RecurrenceChoice, "none">;
+  hydratedVersion: number | undefined;
+  original: Transaction;
+}
 
 function toDisplay(cents: number): string {
   const whole = Math.floor(cents / 100).toString();
@@ -99,6 +116,11 @@ export function TransactionEditSheet() {
   });
   const [receiptFile, setReceiptFile] = useState<File | null>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const savingRef = useRef(false);
+  const [saving, setSaving] = useState(false);
+  const drawerSessionRef = useRef(activeDrawer);
+  const attemptRef = useRef(0);
+  const draftVersionRef = useRef(0);
   const [detailsOpen, setDetailsOpen] = useState(false);
   const [amountEditing, setAmountEditing] = useState(false);
   const [selectedCategoryId, setSelectedCategoryId] = useState<string | null>(
@@ -152,6 +174,7 @@ export function TransactionEditSheet() {
       setBrowseOpen(false);
       setOpenParentId(null);
       setConfirmDelete(false);
+      setSaving(false);
       return;
     }
     if (
@@ -187,56 +210,125 @@ export function TransactionEditSheet() {
     setHydratedVersion(transaction.version);
   }, [open, transaction, hydratedId]);
 
+  useEffect(() => {
+    if (drawerSessionRef.current === activeDrawer) return;
+    drawerSessionRef.current = activeDrawer;
+    attemptRef.current += 1;
+  }, [activeDrawer]);
+
   /** Boundary guard mirroring FR-LOG-04. */
   const invalid =
     display.length === 0 ||
     parseAmountToCents(display) === null ||
+    !/^\d{4}-\d{2}-\d{2}$/.test(details.date) ||
     details.note.length > 500 ||
     details.tags.length > 5;
   // Never leave a dead Save with the reason hidden inside a collapsed panel.
   const hiddenDetailsInvalid =
     !detailsOpen && (details.note.length > 500 || details.tags.length > 5);
 
+  async function commitEdit(
+    repository: IExpenseRepository,
+    proposal: EditProposal,
+    drawerSession: ActiveDrawer
+  ): Promise<void> {
+    try {
+      const saved = await repository.updateTransaction(
+        proposal.transactionId,
+        {
+          amountCents: proposal.amountCents,
+          date: proposal.date,
+          ...(proposal.categoryId !== null &&
+          proposal.categoryId !== proposal.originalCategoryId
+            ? { categoryId: proposal.categoryId }
+            : {}),
+          note: proposal.note,
+          tags: proposal.tags,
+          isRecurring: proposal.isRecurring,
+          recurringFrequency: proposal.recurringFrequency,
+        },
+        proposal.hydratedVersion
+      );
+      if (useAppStore.getState().activeDrawer === drawerSession) closeDrawer();
+      // Ledger saves commit like Quick-Log; day-surface saves stay silent.
+      if (editorOrigin === "ledger") haptics.commit();
+      void savedOverspendNotice(repository, saved, {
+        currencyCode: settings?.currencyCode ?? "USD",
+        currencyRevision: settings?.currencyRevision,
+      }, proposal.original).then((description) => {
+        toast.success("Changes saved", { description });
+      });
+    } catch (cause) {
+      toast.error(cause instanceof Error ? cause.message : "Could not save changes.");
+    }
+  }
+
   async function handleSave(): Promise<void> {
     if (
       transactionId === null ||
       transaction === null ||
       transaction === undefined ||
-      invalid
+      invalid ||
+      savingRef.current
     ) {
       return;
     }
     const cents = parseAmountToCents(display);
     if (cents === null || cents <= 0) return;
 
-    closeDrawer();
+    const proposal: EditProposal = {
+      transactionId,
+      amountCents: cents,
+      date: details.date,
+      categoryId: selectedCategoryId ?? transaction.categoryId,
+      originalCategoryId: transaction.categoryId,
+      note: details.note.length > 0 ? details.note : undefined,
+      tags: details.tags.length > 0 ? details.tags : undefined,
+      isRecurring: details.recurrence !== "none",
+      recurringFrequency:
+        details.recurrence === "none"
+          ? undefined
+          : (details.recurrence as Exclude<RecurrenceChoice, "none">),
+      hydratedVersion,
+      original: transaction,
+    };
+
+    const drawerSession = useAppStore.getState().activeDrawer;
+    const attempt = ++attemptRef.current;
+    const draftVersion = draftVersionRef.current;
+    savingRef.current = true;
+    setSaving(true);
     try {
       const repository = await getRepository();
-      await repository.updateTransaction(transactionId, {
-        amountCents: cents,
-        date: details.date,
-        ...(selectedCategoryId !== null &&
-        selectedCategoryId !== transaction.categoryId
-          ? { categoryId: selectedCategoryId }
-          : {}),
-        note: details.note.length > 0 ? details.note : undefined,
-        tags: details.tags.length > 0 ? details.tags : undefined,
-        isRecurring: details.recurrence !== "none",
-        recurringFrequency:
-          details.recurrence === "none"
-            ? undefined
-            : (details.recurrence as Exclude<RecurrenceChoice, "none">),
-      }, hydratedVersion);
-      // Ledger saves commit like Quick-Log; day-surface saves stay silent.
-      if (editorOrigin === "ledger") haptics.commit();
-      toast.success("Changes saved");
+      if (
+        attempt !== attemptRef.current ||
+        draftVersion !== draftVersionRef.current ||
+        useAppStore.getState().activeDrawer !== drawerSession
+      ) {
+        return;
+      }
+      await commitEdit(repository, proposal, drawerSession);
     } catch (cause) {
       toast.error(cause instanceof Error ? cause.message : "Could not save changes.");
+    } finally {
+      savingRef.current = false;
+      setSaving(false);
     }
   }
 
+  function invalidateDraft(): void {
+    draftVersionRef.current += 1;
+  }
+
   async function handleDelete(): Promise<void> {
-    if (transactionId === null || transaction === null || transaction === undefined) return;
+    if (
+      savingRef.current ||
+      transactionId === null ||
+      transaction === null ||
+      transaction === undefined
+    ) {
+      return;
+    }
     haptics.error();
     closeDrawer();
     const repository = await getRepository();
@@ -287,7 +379,9 @@ export function TransactionEditSheet() {
   }
 
   function selectCategory(nextCategoryId: string): void {
+    if (savingRef.current) return;
     haptics.tap();
+    invalidateDraft();
     setSelectedCategoryId(nextCategoryId);
     setCategoryPickerOpen(false);
     setBrowseOpen(false);
@@ -365,7 +459,10 @@ export function TransactionEditSheet() {
             >
               <NumpadKeypad
                 display={display}
-                onDisplayChange={setDisplay}
+                onDisplayChange={(next) => {
+                  invalidateDraft();
+                  setDisplay(next);
+                }}
                 compact
               />
             </div>
@@ -487,9 +584,10 @@ export function TransactionEditSheet() {
 
               <TransactionDateChip
                 value={details.date}
-                onChange={(date) =>
-                  setDetails((cur) => ({ ...cur, date }))
-                }
+                onChange={(date) => {
+                  invalidateDraft();
+                  setDetails((cur) => ({ ...cur, date }));
+                }}
               />
             </div>
 
@@ -539,9 +637,15 @@ export function TransactionEditSheet() {
             >
               <TransactionDetailsFields
                 state={details}
-                onChange={(next) => setDetails((cur) => ({ ...cur, ...next }))}
+                onChange={(next) => {
+                  invalidateDraft();
+                  setDetails((cur) => ({ ...cur, ...next }));
+                }}
                 receiptFile={receiptFile}
-                onReceiptFileChange={setReceiptFile}
+                onReceiptFileChange={(file) => {
+                  invalidateDraft();
+                  setReceiptFile(file);
+                }}
                 onError={() => undefined}
                 showDate={false}
               />
@@ -585,7 +689,8 @@ export function TransactionEditSheet() {
                   <GlassButton
                     variant="solid"
                     className="min-h-12 flex-1"
-                    disabled={invalid}
+                    disabled={invalid || saving}
+                    aria-busy={saving}
                     onClick={() => void handleSave()}
                     data-testid="edit-save"
                   >
@@ -596,7 +701,8 @@ export function TransactionEditSheet() {
                     onClick={() => setConfirmDelete(true)}
                     aria-label="Delete expense"
                     data-testid="delete-start"
-                    className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl border border-hairline text-coral transition-colors hover:bg-coral/10"
+                    disabled={saving}
+                    className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl border border-hairline text-coral transition-colors hover:bg-coral/10 disabled:opacity-40"
                   >
                     <Trash2 size={18} strokeWidth={1.5} aria-hidden="true" />
                   </button>

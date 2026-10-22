@@ -26,6 +26,7 @@ afterEach(() => {
 });
 
 beforeEach(async () => {
+  vi.restoreAllMocks();
   vi.useFakeTimers({ toFake: ["Date"] });
   vi.setSystemTime(new Date(`${TODAY}T12:00:00`));
   await resetDatabaseForTests();
@@ -555,4 +556,155 @@ describe("SmartLeafChips", () => {
     rerender(<SmartLeafChips chips={[]} onSelect={() => undefined} />);
     expect(screen.getByText(/No categories yet/i)).toBeInTheDocument();
   });
+});
+async function seedCappedCategory(
+  name: string,
+  capCents: number,
+  parentId: string | null = null
+) {
+  return repo.addCategoryNode({
+    name,
+    icon: "tag",
+    colorHex: "#FF9500",
+    parentId,
+    orderIndex: 0,
+    monthlyBudgetCapCents: capCents > 0 ? capCents : undefined,
+  });
+}
+
+async function setMonthBudget(monthYear: string, totalBudgetCapCents: number) {
+  await repo.setMonthlyBudget({ monthYear, totalBudgetCapCents });
+}
+
+describe("QuickLogDrawer — saved overspend notice (#21)", () => {
+  async function enterAmount(digits: string, date?: string) {
+    const user = userEvent.setup();
+    openQuickLog(date);
+    renderDrawer();
+    await screen.findByTestId("numpad");
+    for (const digit of digits) await user.click(screen.getByTestId(`key-${digit}`));
+    return user;
+  }
+
+  async function expectSavedNotice(pattern?: RegExp) {
+    await waitFor(() => expect(useAppStore.getState().activeDrawer).toBeNull());
+    await waitFor(() => expect(toastMock).toHaveBeenCalledTimes(1));
+    expect(screen.queryByTestId("overspend-confirm")).not.toBeInTheDocument();
+    const options = toastMock.mock.calls[0][1] as { description?: string; action: { label: string } };
+    if (pattern) expect(options.description).toMatch(pattern);
+    else expect(options.description).toBeUndefined();
+    expect(options.action.label).toBe("Undo");
+    return options;
+  }
+
+  it("saves a chip crossing once and includes the category notice in its existing toast", async () => {
+    const coffee = await seedCappedCategory("Cafes & Coffee", 40_000);
+    const user = await enterAmount("500");
+    await waitFor(() => expect(screen.getAllByTestId("leaf-chip").some(
+      (chip) => chip.getAttribute("data-category-id") === coffee.id
+    )).toBe(true));
+    await user.click(screen.getAllByTestId("leaf-chip").find(
+      (chip) => chip.getAttribute("data-category-id") === coffee.id
+    )!);
+    await expectSavedNotice(/Cafes & Coffee.*100\.00.*category target/);
+    expect(await repo.getTransactionsByDate(TODAY)).toEqual([
+      expect.objectContaining({ amountCents: 50_000, categoryId: coffee.id }),
+    ]);
+  }, 30000);
+
+  it("saves amount-only entries to Uncategorized and informs about the month", async () => {
+    await setMonthBudget("2026-08", 10_000);
+    const user = await enterAmount("200");
+    await user.click(screen.getByTestId("quick-log-save-button"));
+    await expectSavedNotice(/August.*100\.00.*over budget/);
+    const system = (await repo.getAllCategoryNodes()).find((node) => node.systemKey === "uncategorized");
+    expect(system).toBeDefined();
+    expect(await repo.getTransactionsByDate(TODAY)).toEqual([
+      expect.objectContaining({ amountCents: 20_000, categoryId: system!.id }),
+    ]);
+  }, 30000);
+
+  it("keeps an exact-boundary save quiet", async () => {
+    await setMonthBudget("2026-08", 10_000);
+    const user = await enterAmount("100");
+    await user.click(screen.getByTestId("quick-log-save-button"));
+    await expectSavedNotice();
+    expect(await repo.getTransactionsByDate(TODAY)).toHaveLength(1);
+  }, 30000);
+
+  it("does not repeat a notice for an already-over month", async () => {
+    await setMonthBudget("2026-08", 10_000);
+    const coffee = await seedCappedCategory("Coffee", 0);
+    await repo.addTransaction({ amountCents: 15_000, type: "expense", date: TODAY, categoryId: coffee.id, isRecurring: false });
+    const user = await enterAmount("100");
+    await user.click(screen.getByTestId("quick-log-save-button"));
+    await expectSavedNotice();
+    expect(await repo.getTransactionsByDate(TODAY)).toHaveLength(2);
+  }, 30000);
+
+  it("saves a browser-selected leaf without a second tap and prioritizes the month notice", async () => {
+    await setMonthBudget("2026-08", 10_000);
+    const food = await seedCappedCategory("Food", 0);
+    const coffee = await seedCappedCategory("Coffee", 40_000, food.id);
+    const user = await enterAmount("500");
+    await user.click(screen.getByTestId("browse-toggle"));
+    await user.click((await screen.findAllByTestId("browse-parent")).find(
+      (button) => button.getAttribute("data-category-id") === food.id
+    )!);
+    await user.click((await screen.findAllByTestId("browse-leaf")).find(
+      (button) => button.getAttribute("data-category-id") === coffee.id
+    )!);
+    const options = await expectSavedNotice(/August.*400\.00.*over budget/);
+    expect(options.description).not.toContain("Coffee");
+    expect(await repo.getTransactionsByDate(TODAY)).toHaveLength(1);
+  }, 30000);
+
+  it("uses the backdated transaction's month", async () => {
+    await setMonthBudget("2026-07", 10_000);
+    const user = await enterAmount("200", "2026-07-15");
+    await user.click(screen.getByTestId("quick-log-save-button"));
+    await expectSavedNotice(/July.*100\.00.*over budget/);
+    expect(await repo.getTransactionsByDate("2026-07-15")).toHaveLength(1);
+    expect(await repo.getTransactionsByDate(TODAY)).toHaveLength(0);
+  }, 30000);
+
+  it("still saves and reports success when the budget diagnostic fails", async () => {
+    await setMonthBudget("2026-08", 10_000);
+    const user = await enterAmount("200");
+    vi.spyOn(DexieRepository.prototype, "getTransactionsByMonth").mockRejectedValue(new Error("Diagnostic unavailable"));
+    await user.click(screen.getByTestId("quick-log-save-button"));
+    await expectSavedNotice();
+    expect(toastMock.error).not.toHaveBeenCalled();
+    expect(await repo.getTransactionsByDate(TODAY)).toHaveLength(1);
+  }, 30000);
+
+  it("closes before a delayed diagnostic and never closes a reopened drawer", async () => {
+    await setMonthBudget("2026-08", 10_000);
+    const user = await enterAmount("200");
+    let release!: () => void;
+    let started = false;
+    const gate = new Promise<void>((resolve) => { release = resolve; });
+    const readMonth = DexieRepository.prototype.getTransactionsByMonth;
+    vi.spyOn(DexieRepository.prototype, "getTransactionsByMonth").mockImplementation(
+      async function (this: DexieRepository, month: string) {
+        started = true;
+        await gate;
+        return readMonth.call(this, month);
+      }
+    );
+    await user.click(screen.getByTestId("quick-log-save-button"));
+    await waitFor(() => expect(started).toBe(true));
+    expect(useAppStore.getState().activeDrawer).toBeNull();
+    expect(await repo.getTransactionsByDate(TODAY)).toHaveLength(1);
+    openQuickLog();
+    const newSession = useAppStore.getState().activeDrawer;
+    await screen.findByTestId("numpad");
+    expect(screen.getByTestId("quick-log-save-button")).toHaveAttribute("aria-busy", "false");
+    await act(async () => { release(); });
+    await waitFor(() => expect(toastMock).toHaveBeenCalledTimes(1));
+    expect(useAppStore.getState().activeDrawer).toBe(newSession);
+    expect(screen.getByTestId("amount-display")).toHaveTextContent("0");
+    expect(screen.queryByTestId("overspend-confirm")).not.toBeInTheDocument();
+    expect(await repo.getTransactionsByDate(TODAY)).toHaveLength(1);
+  }, 30000);
 });

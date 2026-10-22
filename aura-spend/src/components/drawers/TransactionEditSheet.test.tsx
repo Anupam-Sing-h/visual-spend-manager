@@ -13,8 +13,10 @@ const TODAY = "2026-08-14";
 
 let repo: DexieRepository;
 let txId: string;
+let categoryId: string;
 
 beforeEach(async () => {
+  vi.restoreAllMocks();
   await resetDatabaseForTests();
   repo = new DexieRepository();
   await repo.updateSettings({ currencyConfirmedAt: "2026-08-01T00:00:00.000Z" });
@@ -25,6 +27,7 @@ beforeEach(async () => {
     parentId: null,
     orderIndex: 0,
   });
+  categoryId = category.id;
   const saved = await repo.addTransaction({
     amountCents: 650,
     type: "expense",
@@ -39,7 +42,8 @@ beforeEach(async () => {
 });
 
 afterEach(() => {
-  // Sonner keeps toasts in a MODULE-LEVEL store — clear between tests so
+  vi.restoreAllMocks();
+  // Sonner keeps toasts in a MODULE-LEVEL store �?" clear between tests so
   // undo buttons from prior suites never leak into queries.
   toast.dismiss();
 });
@@ -457,4 +461,125 @@ describe("TransactionEditSheet — edit / delete with undo (S03-T11)", () => {
       await screen.findByText(/no longer exists/i)
     ).toBeInTheDocument();
   });
+});
+
+describe("TransactionEditSheet — saved overspend notice (#21)", () => {
+  async function openCappedEditor(currentCents: number) {
+    await repo.updateCategoryNode(categoryId, { monthlyBudgetCapCents: 40_000 });
+    await repo.addTransaction({ amountCents: currentCents, type: "expense", date: TODAY, categoryId, isRecurring: false });
+    const user = userEvent.setup();
+    openEditor(txId);
+    renderSheet();
+    await waitFor(() => expect(screen.getByTestId("edit-amount-display")).toHaveTextContent("6.50"));
+    return user;
+  }
+
+  async function typeAmount(user: ReturnType<typeof userEvent.setup>, digits: readonly string[]) {
+    await user.click(screen.getByTestId("edit-amount-display"));
+    for (let index = 0; index < 4; index++) await user.click(screen.getByTestId("key-backspace"));
+    for (const digit of digits) await user.click(screen.getByTestId(`key-${digit}`));
+  }
+
+  it("saves a crossing edit once and includes the category notice in Changes saved", async () => {
+    const success = vi.spyOn(toast, "success");
+    const user = await openCappedEditor(39_000);
+    await typeAmount(user, ["2", "0"]);
+    await user.click(screen.getByTestId("edit-save"));
+    await waitFor(() => expect(useAppStore.getState().activeDrawer).toBeNull());
+    await waitFor(() => expect(success).toHaveBeenCalledTimes(1));
+    expect(success).toHaveBeenCalledWith("Changes saved", expect.objectContaining({
+      description: expect.stringMatching(/Cafes & Coffee.*10\.00.*category target/),
+    }));
+    expect(screen.queryByTestId("overspend-confirm")).not.toBeInTheDocument();
+    expect((await repo.getTransactionById(txId))!.amountCents).toBe(2_000);
+    expect(await repo.getTransactionsByDate(TODAY)).toHaveLength(2);
+  }, 60000);
+
+  it("subtracts the original row so an unchanged boundary is quiet", async () => {
+    const success = vi.spyOn(toast, "success");
+    const user = await openCappedEditor(38_350);
+    await typeAmount(user, ["1", "2"]);
+    await user.click(screen.getByTestId("edit-save"));
+    await waitFor(() => expect(useAppStore.getState().activeDrawer).toBeNull());
+    await waitFor(() => expect(success).toHaveBeenCalledTimes(1));
+    expect(success.mock.calls[0][1]?.description).toBeUndefined();
+    expect((await repo.getTransactionById(txId))!.amountCents).toBe(1_200);
+  }, 60000);
+
+  it("saves to the edited date and informs about that month's budget", async () => {
+    const success = vi.spyOn(toast, "success");
+    await repo.setMonthlyBudget({ monthYear: "2026-07", totalBudgetCapCents: 500 });
+    const user = userEvent.setup();
+    openEditor(txId);
+    renderSheet();
+    await screen.findByTestId("edit-save");
+    fireEvent.change(screen.getByTestId("details-date"), { target: { value: "2026-07-10" } });
+    await user.click(screen.getByTestId("edit-save"));
+    await waitFor(() => expect(useAppStore.getState().activeDrawer).toBeNull());
+    await waitFor(() => expect(success).toHaveBeenCalledTimes(1));
+    expect(success).toHaveBeenCalledWith("Changes saved", expect.objectContaining({
+      description: expect.stringMatching(/July.*1\.50.*over budget/),
+    }));
+    expect(await repo.getTransactionById(txId)).toMatchObject({ amountCents: 650, date: "2026-07-10" });
+  }, 60000);
+
+  it("keeps income edits quiet", async () => {
+    const success = vi.spyOn(toast, "success");
+    await repo.setMonthlyBudget({ monthYear: "2026-08", totalBudgetCapCents: 500 });
+    const income = await repo.addTransaction({ amountCents: 60_000, type: "income", date: TODAY, categoryId, isRecurring: false });
+    const user = userEvent.setup();
+    openEditor(income.id);
+    renderSheet();
+    await screen.findByTestId("edit-save");
+    await user.click(screen.getByTestId("edit-save"));
+    await waitFor(() => expect(useAppStore.getState().activeDrawer).toBeNull());
+    await waitFor(() => expect(success).toHaveBeenCalledTimes(1));
+    expect(success.mock.calls[0][1]?.description).toBeUndefined();
+    expect(await repo.getTransactionById(income.id)).toMatchObject({ amountCents: 60_000, type: "income" });
+  }, 60000);
+
+  it("does not turn a diagnostic error into a failed edit", async () => {
+    const success = vi.spyOn(toast, "success");
+    const error = vi.spyOn(toast, "error");
+    const user = await openCappedEditor(39_000);
+    await typeAmount(user, ["2", "0"]);
+    vi.spyOn(DexieRepository.prototype, "getTransactionsByMonth").mockRejectedValue(new Error("Diagnostic unavailable"));
+    await user.click(screen.getByTestId("edit-save"));
+    await waitFor(() => expect(useAppStore.getState().activeDrawer).toBeNull());
+    await waitFor(() => expect(success).toHaveBeenCalledTimes(1));
+    expect(success.mock.calls[0][1]?.description).toBeUndefined();
+    expect(error).not.toHaveBeenCalled();
+    expect((await repo.getTransactionById(txId))!.amountCents).toBe(2_000);
+  }, 60000);
+
+  it("closes before a delayed diagnostic and leaves a different editor session open", async () => {
+    const success = vi.spyOn(toast, "success");
+    const user = await openCappedEditor(39_000);
+    const second = await repo.addTransaction({ amountCents: 300, type: "expense", date: TODAY, categoryId, isRecurring: false });
+    await typeAmount(user, ["2", "0"]);
+    let release!: () => void;
+    let started = false;
+    const gate = new Promise<void>((resolve) => { release = resolve; });
+    const readMonth = DexieRepository.prototype.getTransactionsByMonth;
+    vi.spyOn(DexieRepository.prototype, "getTransactionsByMonth").mockImplementation(
+      async function (this: DexieRepository, month: string) {
+        started = true;
+        await gate;
+        return readMonth.call(this, month);
+      }
+    );
+    await user.click(screen.getByTestId("edit-save"));
+    await waitFor(() => expect(started).toBe(true));
+    expect(useAppStore.getState().activeDrawer).toBeNull();
+    expect((await repo.getTransactionById(txId))!.amountCents).toBe(2_000);
+    openEditor(second.id);
+    const newSession = useAppStore.getState().activeDrawer;
+    await waitFor(() => expect(screen.getByTestId("edit-amount-display")).toHaveTextContent("3"));
+    await act(async () => { release(); });
+    await waitFor(() => expect(success).toHaveBeenCalledTimes(1));
+    expect(useAppStore.getState().activeDrawer).toBe(newSession);
+    expect(screen.queryByTestId("overspend-confirm")).not.toBeInTheDocument();
+    expect(screen.getByTestId("edit-save")).toBeEnabled();
+    expect((await repo.getTransactionById(second.id))!.amountCents).toBe(300);
+  }, 60000);
 });
