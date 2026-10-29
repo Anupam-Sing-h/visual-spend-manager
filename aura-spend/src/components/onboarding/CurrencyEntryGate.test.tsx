@@ -8,7 +8,7 @@ import { SheetShell } from "@/components/drawers/SheetShell";
 import { resetDatabaseForTests } from "@/services/storage/DexieDatabase";
 import { DexieRepository } from "@/services/storage/DexieRepository";
 import * as live from "@/services/storage/live";
-import { useCurrencyDraftRepository } from "@/hooks/useCurrencyDraftRepository";
+import { useCurrencyDraftBinding, useCurrencyDraftRepository } from "@/hooks/useCurrencyDraftRepository";
 import { AppSettingsSchema } from "@/utils/validation";
 import { CurrencyEntryGate } from "./CurrencyEntryGate";
 
@@ -262,6 +262,15 @@ describe("first money-entry currency confirmation", () => {
 });
 
 describe("money draft confirmation binding", () => {
+  it("uses the stored currency for a save before live settings arrive", async () => {
+    const settings = await repo.updateSettings({ currencyConfirmedAt: "2026-08-01T00:00:00.000Z" });
+    const { result } = renderHook(() => useCurrencyDraftBinding(true, undefined, vi.fn(), true), { wrapper });
+    const { repository, currency } = await result.current();
+    expect(currency).toEqual({ currencyCode: "INR", currencyRevision: settings.currencyRevision });
+    await repository.setMonthlyBudget({ monthYear: "2026-10", totalBudgetCapCents: 100 });
+    expect(await repo.getBudgetForMonth("2026-10")).toMatchObject({ totalBudgetCapCents: 100 });
+  });
+
   it("defers binding for the picker, then protects a confirmed draft from later switches", async () => {
     const reset = vi.fn();
     const opening = await repo.getSettings();

@@ -8,6 +8,7 @@ import { StorageProvider } from "@/components/providers/StorageProvider";
 import { resetDatabaseForTests } from "@/services/storage/DexieDatabase";
 import { DexieRepository } from "@/services/storage/DexieRepository";
 import { useAppStore } from "@/stores/useAppStore";
+import * as live from "@/services/storage/live";
 
 const TODAY = "2026-08-14";
 
@@ -508,19 +509,21 @@ describe("TransactionEditSheet — saved overspend notice (#21)", () => {
 
   it("saves to the edited date and informs about that month's budget", async () => {
     const success = vi.spyOn(toast, "success");
+    vi.spyOn(live, "useLiveSettings").mockReturnValue(undefined);
     await repo.setMonthlyBudget({ monthYear: "2026-07", totalBudgetCapCents: 500 });
     const user = userEvent.setup();
     openEditor(txId);
     renderSheet();
     await screen.findByTestId("edit-save");
+    await waitFor(() => expect(screen.getByTestId("edit-amount-display")).toHaveTextContent("$6.50"));
     fireEvent.change(screen.getByTestId("details-date"), { target: { value: "2026-07-10" } });
     await user.click(screen.getByTestId("edit-save"));
     await waitFor(() => expect(useAppStore.getState().activeDrawer).toBeNull());
     await waitFor(() => expect(success).toHaveBeenCalledTimes(1));
+    expect(await repo.getTransactionById(txId)).toMatchObject({ amountCents: 650, date: "2026-07-10" });
     expect(success).toHaveBeenCalledWith("Changes saved", expect.objectContaining({
       description: expect.stringMatching(/July.*1\.50.*over budget/),
     }));
-    expect(await repo.getTransactionById(txId)).toMatchObject({ amountCents: 650, date: "2026-07-10" });
   }, 60000);
 
   it("keeps income edits quiet", async () => {

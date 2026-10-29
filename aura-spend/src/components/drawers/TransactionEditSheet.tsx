@@ -21,7 +21,7 @@ import {
   type RecurrenceChoice,
 } from "./TransactionDetailsFields";
 import { GlassButton } from "@/components/common/GlassButton";
-import { useCurrencyDraftRepository } from "@/hooks/useCurrencyDraftRepository";
+import { useCurrencyDraftBinding } from "@/hooks/useCurrencyDraftRepository";
 import {
   useLiveCategories,
   useLiveCategoryTree,
@@ -35,7 +35,7 @@ import { toast } from "sonner";
 import { parseAmountToCents } from "@/utils/money";
 import type { Transaction } from "@/types/models";
 import { savedOverspendNotice } from "@/lib/overspendNotice";
-import type { IExpenseRepository } from "@/services/storage/IExpenseRepository";
+import type { CurrencyWriteContext, IExpenseRepository } from "@/services/storage/IExpenseRepository";
 import { useAppStore, type ActiveDrawer } from "@/stores/useAppStore";
 import { cn } from "@/lib/cn";
 
@@ -103,7 +103,7 @@ export function TransactionEditSheet() {
   const chips = useLiveLeafShortcuts(6);
   const settings = useLiveSettings();
   const closeDrawer = useAppStore((s) => s.closeDrawer);
-  const getRepository = useCurrencyDraftRepository(open, settings, closeDrawer, true);
+  const getBinding = useCurrencyDraftBinding(open, settings, closeDrawer, true);
   // P0-12: two-tap destructive confirm warns (Tier 1 no-op off-Android).
   const haptics = useHapticFeedback();
 
@@ -229,6 +229,7 @@ export function TransactionEditSheet() {
 
   async function commitEdit(
     repository: IExpenseRepository,
+    currency: CurrencyWriteContext,
     proposal: EditProposal,
     drawerSession: ActiveDrawer
   ): Promise<void> {
@@ -252,10 +253,7 @@ export function TransactionEditSheet() {
       if (useAppStore.getState().activeDrawer === drawerSession) closeDrawer();
       // Ledger saves commit like Quick-Log; day-surface saves stay silent.
       if (editorOrigin === "ledger") haptics.commit();
-      void savedOverspendNotice(repository, saved, {
-        currencyCode: settings?.currencyCode ?? "USD",
-        currencyRevision: settings?.currencyRevision,
-      }, proposal.original).then((description) => {
+      void savedOverspendNotice(repository, saved, currency, proposal.original).then((description) => {
         toast.success("Changes saved", { description });
       });
     } catch (cause) {
@@ -299,7 +297,7 @@ export function TransactionEditSheet() {
     savingRef.current = true;
     setSaving(true);
     try {
-      const repository = await getRepository();
+      const { repository, currency } = await getBinding();
       if (
         attempt !== attemptRef.current ||
         draftVersion !== draftVersionRef.current ||
@@ -307,7 +305,7 @@ export function TransactionEditSheet() {
       ) {
         return;
       }
-      await commitEdit(repository, proposal, drawerSession);
+      await commitEdit(repository, currency, proposal, drawerSession);
     } catch (cause) {
       toast.error(cause instanceof Error ? cause.message : "Could not save changes.");
     } finally {
@@ -331,7 +329,7 @@ export function TransactionEditSheet() {
     }
     haptics.error();
     closeDrawer();
-    const repository = await getRepository();
+    const { repository } = await getBinding();
     deleteWithUndo(repository, transaction, { toast });
   }
 

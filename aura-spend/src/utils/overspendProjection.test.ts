@@ -163,6 +163,15 @@ describe("findNewOverspendCrossings — category targets", () => {
     expect(crossings).toEqual([
       {
         kind: "category",
+        categoryId: food.id,
+        name: "Food",
+        month: MONTH,
+        capCents: 40_000,
+        afterCents: 43_000,
+        overageCents: 3_000,
+      },
+      {
+        kind: "category",
         categoryId: fuel.id,
         name: "Fuel",
         month: MONTH,

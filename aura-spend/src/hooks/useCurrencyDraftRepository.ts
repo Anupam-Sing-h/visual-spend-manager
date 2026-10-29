@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { useRepository, type RepositoryHandle } from "@/components/providers/StorageProvider";
 import type { AppSettingsRecord } from "@/types/models";
-import type { CurrencyWriteContext } from "@/services/storage/IExpenseRepository";
+import type { CurrencyWriteContext, IExpenseRepository } from "@/services/storage/IExpenseRepository";
 
 /** Bind a money draft to its opening denomination, including already-queued saves. */
 export function useCurrencyDraftRepository(
@@ -13,6 +13,16 @@ export function useCurrencyDraftRepository(
   resetDraft: () => void,
   requireCurrencyConfirmation = false
 ): RepositoryHandle {
+  const getBinding = useCurrencyDraftBinding(open, settings, resetDraft, requireCurrencyConfirmation);
+  return async () => (await getBinding()).repository;
+}
+
+export function useCurrencyDraftBinding(
+  open: boolean,
+  settings: AppSettingsRecord | undefined,
+  resetDraft: () => void,
+  requireCurrencyConfirmation = false
+): () => Promise<{ repository: IExpenseRepository; currency: CurrencyWriteContext }> {
   const getRepository = useRepository();
   const [context, setContext] = useState<CurrencyWriteContext | null>(null);
   const currencyCode = settings?.currencyCode;
@@ -60,6 +70,6 @@ export function useCurrencyDraftRepository(
     ) {
       throw new Error("The vault currency changed. Reopen this form before saving.");
     }
-    return repository.withCurrencyGuard(opening);
+    return { repository: repository.withCurrencyGuard(opening), currency: opening };
   };
 }
