@@ -8,18 +8,18 @@ Supersedes: the previous issue 21 handoff's verification status. The [issue 5 ha
 ## Scope and authorization
 
 Objective: resolve the two issue 21 test failures and record acceptance evidence.
-Approved: investigation, the local fast-save repair and tests, a fresh build and scoped browser checks, the onboarding test change, documentation, a GitHub issue update, and the local issue 21 repair commit.
+Approved: investigation, the local fast-save repair and tests, a fresh build and scoped browser checks, the onboarding test change, documentation, a GitHub issue update, the issue 21 repair commit, and the onboarding test commit and push.
 Requires approval: each commit, push, merge, issue closure, new feature implementation, and any new build or browser batch.
 Decisions and dependencies: issue 21 saves without confirmation and reports a crossing after save; the accepted [budget ADR](adr/ADR-001-budget-model.md) defines category rollup.
 
 ## Git and working state
 
 - Workspace and branch: this repository, `codex/issue-9`.
-- HEAD: `e642a3e9782bbdb5151207e45c1c2f814cadbce7`.
+- Source HEAD before the onboarding test commit: `90c1528cc2a77fee6d3f2ac809d6b5de6f689484`. Use `git log -1 --oneline` to identify the commit containing this handoff.
 - Base and dependencies: issue 21 implementation `249cc79e68f8719c73b6d330ec2c7c8c4dd47f83`, followed by issue 5 repair `2bf70ef`.
-- Changes: the issue 21 repair and its tests are committed in `e642a3e`. The onboarding browser-test fix is uncommitted and is not available on another machine until separately committed and pushed. This handoff and the documentation index are being prepared for a documentation commit. Preserve untracked `opencode.json`.
+- Changes: the issue 21 repair and its tests are committed in `e642a3e`. The onboarding browser-test fix and this handoff are included together in the following issue 13 test commit. Preserve untracked `opencode.json`.
 - Index: empty at inspection.
-- Publication: before the documentation push, local `codex/issue-9` contained `e642a3e` and the remote branch was observed at `2bf70ef`; verify the remote again when resuming. No main integration, deployment or issue closure was authorized. GitHub issue 21 was last observed open with a [progress comment](https://github.com/Anupam-Sing-h/visual-spend-manager/issues/21#issuecomment-6441835982).
+- Publication: before the onboarding test commit, local and remote `codex/issue-9` pointed to `90c1528`; verify the remote again when resuming. No main integration, deployment or issue closure was authorized. GitHub issue 21 was last observed open with a [progress comment](https://github.com/Anupam-Sing-h/visual-spend-manager/issues/21#issuecomment-6441835982).
 
 ## Changes and review
 
@@ -42,7 +42,7 @@ Runtime acceptance: the owner-observed onboarding flow passed. The reported full
 
 ## Blockers and next step
 
-Unresolved: issue 21 fast-save ledger notice lacks browser acceptance; issue 5 browser acceptance is not established by the evidence recorded here. The onboarding test fix remains uncommitted and local to the original machine.
-Recommended next step: verify the affected ledger save and read the notice and saved transaction after reload. Handle the onboarding test change as a separate commit.
-Authorization for that step: explicit approval is still required for the onboarding commit and any new browser batch.
+Unresolved: issue 21 fast-save ledger notice lacks browser acceptance; issue 5 browser acceptance is not established by the evidence recorded here.
+Recommended next step: verify the affected ledger save and read the notice and saved transaction after reload.
+Authorization for that step: explicit approval is required for any new browser batch. The owner may choose to amend a commit; another agent must obtain explicit authorization before amending and must treat prior proof as stale after an amendment.
 Read next: [PRD](PRD.md), [budget ADR](adr/ADR-001-budget-model.md), [premium UX roadmap](roadmap/PREMIUM_UX_ROADMAP.md), [verification guidance](AGENT_VERIFICATION.md).

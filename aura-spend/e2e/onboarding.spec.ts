@@ -136,8 +136,12 @@ test.describe("#13 expense-first onboarding", () => {
   test("optional budget management saves only the viewed month", async ({ page }) => {
     await openInvitation(page);
     await page.getByTestId("onboarding-skip").click();
+    const heading = page.getByTestId("month-header").getByRole("heading");
+    const initialMonth = await heading.textContent();
+    expect(initialMonth).toBeTruthy();
     await page.getByTestId("month-prev").click();
-    const monthLabel = await page.getByTestId("month-header").getByRole("heading").textContent();
+    await expect(heading).not.toHaveText(initialMonth!);
+    const monthLabel = await heading.textContent();
     await page.getByTestId("kpi-budget-edit").click();
     await confirmCurrencyIfPresent(page, page.getByTestId("monthly-budget-edit"));
     await page.getByTestId("monthly-budget-edit").click();
@@ -148,12 +152,13 @@ test.describe("#13 expense-first onboarding", () => {
     await page.getByRole("button", { name: "Done", exact: true }).click();
     await expect(page.getByTestId("kpi-chip")).toContainText("left");
     await page.reload();
-    await expect(page.getByTestId("month-header").getByRole("heading")).toHaveText(monthLabel!);
+    await expect(heading).toHaveText(monthLabel!);
     await page.getByTestId("kpi-budget-edit").click();
     await page.getByTestId("monthly-budget-edit").click();
     await expect(page.getByTestId("monthly-budget-input")).toHaveValue("125");
     await page.getByRole("button", { name: "Done", exact: true }).click();
     await page.getByTestId("month-next").click();
+    await expect(heading).toHaveText(initialMonth!);
     await expect(page.getByTestId("kpi-chip")).toHaveCount(0);
     await page.getByTestId("kpi-budget-edit").click();
     await page.getByTestId("monthly-budget-edit").click();
