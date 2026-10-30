@@ -64,6 +64,7 @@ function renderSheet() {
 
 describe("TransactionEditSheet — edit / delete with undo (S03-T11)", () => {
   it("edit round-trip: changed fields persist, untouched fields survive", async () => {
+    const success = vi.spyOn(toast, "success");
     const user = userEvent.setup();
     openEditor(txId);
     renderSheet();
@@ -103,6 +104,7 @@ describe("TransactionEditSheet — edit / delete with undo (S03-T11)", () => {
     expect(edited.time).toBe("08:15");
     expect(edited.type).toBe("expense");
     expect(edited.createdAt).toBeDefined();
+    await waitFor(() => expect(success).toHaveBeenCalledWith("Changes saved", { description: undefined }), { timeout: 10000 });
   }, 60000);
 
   it("details are collapsed by default; amount, category, date and save stay visible", async () => {
@@ -147,6 +149,7 @@ describe("TransactionEditSheet — edit / delete with undo (S03-T11)", () => {
   }, 60000);
 
   it("amount-only save while collapsed preserves hidden detail fields", async () => {
+    const success = vi.spyOn(toast, "success");
     const user = userEvent.setup();
     await repo.updateTransaction(txId, {
       isRecurring: true,
@@ -187,6 +190,7 @@ describe("TransactionEditSheet — edit / delete with undo (S03-T11)", () => {
     expect(edited!.type).toBe("expense");
     expect(edited!.isRecurring).toBe(true);
     expect(edited!.recurringFrequency).toBe("monthly");
+    await waitFor(() => expect(success).toHaveBeenCalledWith("Changes saved", { description: undefined }), { timeout: 10000 });
   }, 60000);
 
   it("hidden detail constraints still block save", async () => {
@@ -253,6 +257,7 @@ describe("TransactionEditSheet — edit / delete with undo (S03-T11)", () => {
   }, 60000);
 
   it("opens the category picker and saves a new category", async () => {
+    const success = vi.spyOn(toast, "success");
     const user = userEvent.setup();
     const groceries = await repo.addCategoryNode({
       name: "Groceries",
@@ -304,6 +309,7 @@ describe("TransactionEditSheet — edit / delete with undo (S03-T11)", () => {
     expect(edited!.categoryId).toBe(groceries.id);
     expect(edited!.amountCents).toBe(650);
     expect(edited!.note).toBe("Blue Bottle pour-over");
+    await waitFor(() => expect(success).toHaveBeenCalledWith("Changes saved", { description: undefined }), { timeout: 10000 });
   }, 60000);
 
   it("delete → instant tombstone + undo toast; undo restores field-intact", async () => {
@@ -362,6 +368,7 @@ describe("TransactionEditSheet — edit / delete with undo (S03-T11)", () => {
   }, 60000);
 
   it("haptics (P2-10 follow-up): save commits", async () => {
+    const success = vi.spyOn(toast, "success");
     const user = userEvent.setup();
     const vibrate = vi.fn().mockReturnValue(true);
     const original = navigator.vibrate;
@@ -378,12 +385,14 @@ describe("TransactionEditSheet — edit / delete with undo (S03-T11)", () => {
       // instead of asserting synchronously (an eager assert races the save
       // and the late fire would hit the finally-restored navigator).
       await waitFor(() => expect(vibrate).toHaveBeenCalledWith(16));
+      await waitFor(() => expect(success).toHaveBeenCalledWith("Changes saved", { description: undefined }), { timeout: 10000 });
     } finally {
       navigator.vibrate = original;
     }
   }, 60000);
 
   it("haptics (ledger-only gate): day-surface saves stay silent", async () => {
+    const success = vi.spyOn(toast, "success");
     const user = userEvent.setup();
     const vibrate = vi.fn().mockReturnValue(true);
     const original = navigator.vibrate;
@@ -402,6 +411,7 @@ describe("TransactionEditSheet — edit / delete with undo (S03-T11)", () => {
         expect(rows).toHaveLength(1);
       });
       expect(vibrate).not.toHaveBeenCalled();
+      await waitFor(() => expect(success).toHaveBeenCalledWith("Changes saved", { description: undefined }), { timeout: 10000 });
     } finally {
       navigator.vibrate = original;
     }
