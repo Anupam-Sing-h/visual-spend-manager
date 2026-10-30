@@ -11,6 +11,7 @@ interface SmartLeafChipsProps {
   chips: CategoryNode[] | undefined;
   onSelect: (category: CategoryNode) => void;
   selectedId?: string | null;
+  inset?: boolean;
 }
 
 /**
@@ -26,9 +27,10 @@ export const SmartLeafChips = memo(function SmartLeafChips({
   chips,
   onSelect,
   selectedId,
+  inset = false,
 }: SmartLeafChipsProps) {
   return (
-    <div className="w-full px-container-margin">
+    <div className={cn("w-full", !inset && "px-container-margin")}>
       <p className="mb-2 text-label uppercase text-text-secondary font-semibold">
         Quick categories
       </p>
@@ -41,7 +43,7 @@ export const SmartLeafChips = memo(function SmartLeafChips({
       ) : chips.length === 0 ? (
         <div className="flex flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-hairline bg-card/40 p-4 text-center">
           <p className="text-body text-text-secondary">
-            No categories yet — create one to start logging.
+            No categories yet — Save logs as Uncategorized, or create one.
           </p>
           <Link
             href="/categories"
@@ -57,7 +59,7 @@ export const SmartLeafChips = memo(function SmartLeafChips({
           role="group"
           aria-label="Most used categories"
           data-testid="leaf-chips"
-          className={cn("flex gap-2 overflow-x-auto pb-1")}
+          className={cn("flex overflow-x-auto pb-1", inset ? "gap-1.5" : "gap-2")}
         >
           {chips.map((category) => {
             const Icon = categoryIcon(category.icon);

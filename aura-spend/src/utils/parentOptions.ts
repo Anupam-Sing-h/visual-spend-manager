@@ -30,7 +30,12 @@ export function parentOptionsFor(
 
   const options: ParentOption[] = [{ id: null, label: TOP_LEVEL_LABEL }];
   const roots = nodes
-    .filter((n) => n.parentId === null && !excluded.has(n.id))
+    .filter(
+      (n) =>
+        n.parentId === null &&
+        n.systemKey === undefined &&
+        !excluded.has(n.id)
+    )
     .sort((a, b) => a.orderIndex - b.orderIndex || a.name.localeCompare(b.name));
   for (const root of roots) options.push({ id: root.id, label: root.name });
   return options;
@@ -71,5 +76,8 @@ export function canAttachTo(
 ): boolean {
   if (targetId === null) return true;
   if (targetId === movingId) return false;
+  if (nodes.find((node) => node.id === targetId)?.systemKey !== undefined) {
+    return false;
+  }
   return !collectExcludedIds(nodes, movingId).has(targetId);
 }

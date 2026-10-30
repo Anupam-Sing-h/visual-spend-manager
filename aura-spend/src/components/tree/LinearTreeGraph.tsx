@@ -490,12 +490,12 @@ export function LinearTreeGraph({
           disabled={spotPlan.overIds.length === 0}
           title={
             spotPlan.overIds.length === 0
-              ? "No over-budget paths — all clear"
+              ? "No over-target paths — all clear"
               : spotOn
-                ? `Showing ${spotPlan.overIds.length} over-budget ${
+                ? `Showing ${spotPlan.overIds.length} over-target ${
                     spotPlan.overIds.length === 1 ? "path" : "paths"
                   }. Activate to restore your folds.`
-                : `Show ${spotPlan.overIds.length} over-budget ${
+                : `Show ${spotPlan.overIds.length} over-target ${
                     spotPlan.overIds.length === 1 ? "path" : "paths"
                   }`
           }
@@ -697,7 +697,7 @@ export function LinearTreeGraph({
               return (
                 <TreeNodeRow
                   key={box.id}
-                  item={item}
+                  item={original ?? item}
                   x={box.x}
                   y={box.y}
                   w={box.w}
@@ -747,6 +747,7 @@ export function LinearTreeGraph({
             onDeleteRequest?.(selected.id);
             setSelectedId(null);
           }}
+          readOnly={selected.systemKey !== undefined}
         />
       )}
     </div>

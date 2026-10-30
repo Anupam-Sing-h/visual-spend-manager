@@ -74,6 +74,9 @@ export const CentsSchema = v.pipe(
 /** UUIDv4-shaped identifier (I02). */
 export const UuidSchema = v.pipe(v.string(), v.uuid());
 
+/** Vault currency code (PRD FR-SET-03). */
+export const CurrencyCodeSchema = v.picklist(["USD", "EUR", "GBP", "INR"]);
+
 /** Timezone-naive calendar date, YYYY-MM-DD (string ops only — no Date drift). */
 export const IsoDateSchema = v.pipe(
   v.string(),
@@ -161,6 +164,7 @@ export const CategoryNodeSchema = v.object({
   orderIndex: v.pipe(v.number(), v.integer(), v.minValue(0)),
   monthlyBudgetCapCents: v.optional(CentsSchema),
   isArchived: v.optional(v.boolean()),
+  systemKey: v.optional(v.literal("uncategorized")),
 });
 
 export type CategoryNodeInput = v.InferOutput<typeof CategoryNodeSchema>;
@@ -197,6 +201,45 @@ export const BillDefinitionInputSchema = v.object({
 
 export type BillDefinitionInput = v.InferOutput<typeof BillDefinitionInputSchema>;
 
+/** Owner-confirmed one-shot re-denomination audit (issue #28, model a). */
+export const CurrencyConversionRecordSchema = v.object({
+  from: CurrencyCodeSchema,
+  to: CurrencyCodeSchema,
+  rate: v.pipe(
+    v.string(),
+    v.regex(
+      /^\d{1,9}(?:\.\d{1,6})?$/,
+      "rate must be a positive decimal with up to 6 fraction digits"
+    )
+  ),
+  convertedAt: v.pipe(v.string(), v.isoTimestamp()),
+  transactionCount: v.pipe(v.number(), v.integer(), v.minValue(0)),
+  categoryCapCount: v.pipe(v.number(), v.integer(), v.minValue(0)),
+  budgetCount: v.pipe(v.number(), v.integer(), v.minValue(0)),
+  billCount: v.pipe(v.number(), v.integer(), v.minValue(0)),
+  totalBeforeCents: CentsSchema,
+  totalAfterCents: CentsSchema,
+});
+
+/** One-time month-budget suggestion marker (issue #18). */
+export const BudgetSuggestionStateSchema = v.variant("status", [
+  v.object({
+    status: v.literal("observing"),
+    startedOn: IsoDateSchema,
+  }),
+  v.object({
+    status: v.literal("offered"),
+    offerId: UuidSchema,
+    offeredAt: v.pipe(v.string(), v.isoTimestamp()),
+    targetMonth: MonthYearSchema,
+  }),
+  v.object({
+    status: v.literal("resolved"),
+    outcome: v.picklist(["accepted", "skipped", "suppressed", "retired"]),
+    resolvedAt: v.pipe(v.string(), v.isoTimestamp()),
+  }),
+]);
+
 /** Settings payload (unknown currency codes are rejected here — PRD FR-SET-03). */
 export const AppSettingsSchema = v.object({
   theme: v.picklist([
@@ -210,7 +253,9 @@ export const AppSettingsSchema = v.object({
     "midnight",
   ]),
   accentColor: v.picklist(["emerald", "violet", "cyan", "amber"]),
-  currencyCode: v.picklist(["USD", "EUR", "GBP", "INR"]),
+  currencyCode: CurrencyCodeSchema,
+  currencyRevision: v.optional(UuidSchema),
+  currencyConfirmedAt: v.optional(v.pipe(v.string(), v.isoTimestamp())),
   autoSnapshotEnabled: v.boolean(),
   lastSnapshotAt: v.optional(v.pipe(v.string(), v.isoTimestamp())),
   reduceTransparency: v.boolean(),
@@ -219,6 +264,9 @@ export const AppSettingsSchema = v.object({
   privacyShieldEnabled: v.boolean(),
   onboardingCompletedAt: v.optional(v.pipe(v.string(), v.isoTimestamp())),
   taxonomySeededAt: v.optional(v.pipe(v.string(), v.isoTimestamp())),
+  budgetModelNoticeDismissedAt: v.optional(v.pipe(v.string(), v.isoTimestamp())),
+  budgetSuggestion: v.optional(BudgetSuggestionStateSchema),
+  lastCurrencyConversion: v.optional(CurrencyConversionRecordSchema),
 });
 
 export type AppSettingsInput = v.InferOutput<typeof AppSettingsSchema>;
@@ -228,6 +276,7 @@ export type AppSettingsInput = v.InferOutput<typeof AppSettingsSchema>;
 // ---------------------------------------------------------------------------
 
 const BaseEntityShape = {
+  currencyRevision: v.optional(UuidSchema),
   id: UuidSchema,
   createdAt: v.pipe(v.string(), v.isoTimestamp()),
   updatedAt: v.pipe(v.string(), v.isoTimestamp()),
@@ -267,6 +316,7 @@ export const StoredCategoryNodeSchema = v.strictObject({
   orderIndex: v.pipe(v.number(), v.integer(), v.minValue(0)),
   monthlyBudgetCapCents: v.optional(CentsSchema),
   isArchived: v.optional(v.boolean()),
+  systemKey: v.optional(v.literal("uncategorized")),
 });
 
 /** Full persisted monthly budget as found inside a snapshot. */

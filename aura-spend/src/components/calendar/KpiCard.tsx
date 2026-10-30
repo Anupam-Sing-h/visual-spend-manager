@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { ChevronDown, ChevronUp } from "lucide-react";
+import { ChevronDown, ChevronUp, Pencil } from "lucide-react";
 import {
   useLiveBudgetForMonth,
   useLiveDailySpend,
@@ -88,7 +88,7 @@ export function KpiCard({ yearMonth, todayIso }: KpiCardProps) {
     return sum;
   }, [dailySpend]);
 
-  const capCents = budget ? budget.totalBudgetCapCents : null;
+  const capCents = budget && budget.totalBudgetCapCents > 0 ? budget.totalBudgetCapCents : null;
 
   const projectedCents = useMemo(() => {
     if (spentCents === null) return null;
@@ -116,13 +116,13 @@ export function KpiCard({ yearMonth, todayIso }: KpiCardProps) {
   }, [capCents, spentCents, remainingDays]);
 
   const usedPercent =
-    spentCents !== null && capCents !== null && capCents > 0 && spentCents > 0
+    spentCents !== null && capCents !== null && capCents > 0
       ? Math.min(100, Math.round((spentCents / capCents) * 100))
       : null;
   // P2-05: the TRUE percent (unclamped) drives the overflow mark + truthful
   // aria; the track itself still fills to at most 100%.
   const usedTruePercent =
-    spentCents !== null && capCents !== null && capCents > 0 && spentCents > 0
+    spentCents !== null && capCents !== null && capCents > 0
       ? Math.round((spentCents / capCents) * 100)
       : null;
 
@@ -130,6 +130,7 @@ export function KpiCard({ yearMonth, todayIso }: KpiCardProps) {
   const leftCents =
     capCents !== null && spentCents !== null ? capCents - spentCents : null;
   const isOver = leftCents !== null && leftCents < 0;
+  const atLimit = spentStatus === "limit";
   // P1-05: totals count up instead of jumping (mount renders exact; motion
   // plays only on changes). Null-safe: the hooks always run, "—" bypasses them.
   const rolledSpent = useRollingNumber(spentCents ?? 0);
@@ -151,7 +152,7 @@ export function KpiCard({ yearMonth, todayIso }: KpiCardProps) {
         data-testid="kpi-card"
         className="flex items-center justify-between gap-3 rounded-card border border-hairline bg-card px-4 py-2.5 shadow-sm transition-all"
       >
-        <div className="flex min-w-0 items-center gap-2 text-body">
+        <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2 text-body">
           <span className="text-label uppercase text-text-secondary">Spent:</span>
           <span
             className={cn("font-bold tabular currency-sensitive", KPI_STATUS_CLASS[spentStatus])}
@@ -186,20 +187,23 @@ export function KpiCard({ yearMonth, todayIso }: KpiCardProps) {
                 data-testid="kpi-chip"
                 className={cn(
                   "rounded-full px-2 py-0.5 text-[11px] font-semibold tabular currency-sensitive",
-                  "bg-hairline text-text-secondary"
+                  atLimit ? "bg-[var(--tint-coral-bg)] text-coral" : "bg-hairline text-text-secondary"
                 )}
               >
-                <><Money cents={rolledLeft} currency={currency} precision="auto" srCents={leftCents!} /> left</>
+                {atLimit ? "At limit" : <><Money cents={rolledLeft} currency={currency} precision="auto" srCents={leftCents!} /> left</>}
               </span>
             )
           )}
         </div>
+        <button type="button" aria-label={capCents === null ? `Set ${new Date(`${yearMonth}-01T12:00:00`).toLocaleString("en-US", { month: "long" })} budget` : "Manage month budget"} data-testid="kpi-budget-edit" onClick={() => openOverspend(yearMonth)} className="flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-full px-2 text-accent">
+          {capCents === null ? <span className="text-label font-semibold">Set budget</span> : <Pencil size={16} strokeWidth={1.5} aria-hidden="true" />}
+        </button>
         <button
           type="button"
           data-testid="kpi-collapse-toggle"
           onClick={() => setCollapsed(false)}
           aria-label="Expand KPI card"
-          className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-text-secondary hover:bg-hairline hover:text-text-primary transition-colors"
+          className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-text-secondary hover:bg-hairline hover:text-text-primary transition-colors"
         >
           <ChevronDown size={16} strokeWidth={1.5} aria-hidden="true" />
         </button>
@@ -239,13 +243,13 @@ export function KpiCard({ yearMonth, todayIso }: KpiCardProps) {
               data-overflow={usedTruePercent > 100 ? "true" : "false"}
               className={cn(
                 "chart-fill-x h-full overflow-hidden rounded-full transition-[width]",
-                spentStatus === "over"
+                  spentStatus === "over" || atLimit
                   ? "bg-coral/70"
                   : spentStatus === "warn"
                     ? "bg-amber/80"
                     : "bg-mint/90"
               )}
-              style={{ width: `${Math.max(2, usedPercent)}%` }}
+              style={{ width: `${usedPercent}%` }}
             />
             {usedTruePercent > 100 && (
               <span
@@ -261,7 +265,7 @@ export function KpiCard({ yearMonth, todayIso }: KpiCardProps) {
       <dl className="mt-stack-gap grid grid-cols-2 gap-stack-gap">
         <div>
           <dt className="text-label uppercase text-text-secondary">
-            {isOver ? "Over by" : "Remaining"}
+            {isOver ? "Over by" : atLimit ? "At limit" : "Remaining"}
           </dt>
           <dd
             className={cn(
@@ -324,8 +328,11 @@ export function KpiCard({ yearMonth, todayIso }: KpiCardProps) {
             ? "No monthly budget set"
             : isOver
               ? <>{overMoney} over budget</>
-              : `${usedPercent}% of budget used`}
+              : atLimit ? "At limit" : `${usedPercent}% of budget used`}
         </p>
+        <button type="button" aria-label={capCents === null ? `Set ${new Date(`${yearMonth}-01T12:00:00`).toLocaleString("en-US", { month: "long" })} budget` : "Manage month budget"} data-testid="kpi-budget-edit" onClick={() => openOverspend(yearMonth)} className="flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-full px-2 text-accent">
+          {capCents === null ? <span className="text-label font-semibold">Set budget</span> : <Pencil size={16} strokeWidth={1.5} aria-hidden="true" />}
+        </button>
         <button
           type="button"
           data-testid="kpi-collapse-toggle"

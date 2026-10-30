@@ -18,6 +18,7 @@ interface BudgetBarProps {
 const BAND_FILL_VAR: Record<BudgetBand, string> = {
   under: "var(--tint-mint-fg)",
   near: "var(--tint-amber-fg)",
+  limit: "var(--tint-coral-fg)",
   over: "var(--tint-coral-fg)",
 };
 
@@ -54,8 +55,8 @@ export function BudgetBar({ spentCents, capCents, label, staggerIndex }: BudgetB
   return (
     <div
       role="progressbar"
-      aria-label={`${label}: ${progress.percent}% of monthly budget${
-        progress.band === "over" ? " (over budget)" : ""
+      aria-label={`${label}: ${progress.percent}% of category target${
+        progress.band === "over" ? " (over category target)" : progress.band === "limit" ? " (at limit)" : ""
       }`}
       aria-valuemin={0}
       aria-valuemax={Math.max(100, truePercent)}

@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { dismissOnboardingIfPresent, openQuickLogDrawer } from "./helpers";
+import { confirmCurrencyIfPresent, dismissOnboardingIfPresent, openQuickLogDrawer } from "./helpers";
 
 /**
  * PRD Audit #9 — Multi-Tab Consistency Smoke Suite (S07-T06).
@@ -26,7 +26,7 @@ test.describe("PRD Audit #9 — Multi-Tab Consistency (S07-T06)", () => {
 
     await expect(pageA.getByTestId("calendar-grid")).toBeVisible();
     await expect(pageB.getByTestId("calendar-grid")).toBeVisible();
-    // Onboarding sheets carry their own keypads — dismiss on both tabs so
+    // Dismiss the inline invitation on both tabs so
     // the drawer-isolation counts below observe a clean shell.
     await dismissOnboardingIfPresent(pageA);
     await dismissOnboardingIfPresent(pageB);
@@ -43,6 +43,7 @@ test.describe("PRD Audit #9 — Multi-Tab Consistency (S07-T06)", () => {
       await pageA.getByTestId("categories-create-fab").click({ force: true });
     }
     await expect(pageA.getByTestId("category-edit-drawer")).toBeVisible();
+    await confirmCurrencyIfPresent(pageA, pageA.getByTestId("drawer-name"));
     await pageA.getByTestId("drawer-name").fill("MultiTab Coffee");
     await pageA.waitForTimeout(300);
     await pageA.getByTestId("drawer-save").click({ force: true });

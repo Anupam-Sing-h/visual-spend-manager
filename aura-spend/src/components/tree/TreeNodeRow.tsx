@@ -11,6 +11,7 @@ import { budgetProgress, fillPercent } from "@/utils/budgetProgress";
 import type { CategoryTreeItem } from "@/types/models";
 import { displayCents } from "@/components/categories/displayCents";
 import { NODE_W } from "./layout";
+import { hasOverAllocation, hasOverTargetDescendant } from "@/utils/budgetPlanning";
 
 /** Badge-ring geometry (P2-06): 3px arc painted INSIDE the 34px avatar. */
 const RING_R = 14.5;
@@ -104,7 +105,7 @@ export function TreeNodeRow({
   // Budget-health tokens are mint/amber/coral; the band ladder is
   // under/near/over (same mapping as BudgetBar's fills).
   const ringColor =
-    ringBand === "over"
+    ringBand === "over" || ringBand === "limit"
       ? "var(--tint-coral-fg)"
       : ringBand === "near"
         ? "var(--tint-amber-fg)"
@@ -238,6 +239,9 @@ export function TreeNodeRow({
                 </span>
               )}
             </span>
+            {hasOverTargetDescendant(item) && <span className="block truncate text-label text-coral">Sub-category over target</span>}
+            {hasOverAllocation(item) && <span className="block truncate text-label text-amber">Over-allocated targets</span>}
+            {progress.band === "limit" && <span className="block text-label text-coral">At limit</span>}
           </span>
         </button>
         {hasChildren && (

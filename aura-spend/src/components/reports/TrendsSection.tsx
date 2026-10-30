@@ -136,7 +136,7 @@ export function TrendsSection() {
     const daysInMonth = daysInYearMonth(activeMonth);
     const elapsed = daysElapsedFor(activeMonth, currentIsoDate(), daysInMonth);
     const projected = projectEom(expenseTotal, elapsed, daysInMonth);
-    const cap = budget?.totalBudgetCapCents ?? null;
+    const cap = budget && budget.totalBudgetCapCents > 0 ? budget.totalBudgetCapCents : null;
     const buckets = computeVelocityBuckets(dailySpend, activeMonth);
     const peakDays = computePeakDays(dailySpend, 5);
 

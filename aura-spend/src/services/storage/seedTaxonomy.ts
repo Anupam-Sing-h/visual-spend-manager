@@ -82,7 +82,9 @@ export async function ensureSeedTaxonomy(
     repo.countBudgets(),
   ]);
   const fresh =
-    categories.length === 0 && transactions === 0 && budgets === 0;
+    categories.every((category) => category.systemKey !== undefined) &&
+    transactions === 0 &&
+    budgets === 0;
   // Adopt non-fresh vaults: stamp the marker, seed nothing.
   await repo.updateSettings({
     taxonomySeededAt: new Date().toISOString(),

@@ -50,7 +50,9 @@ export function deleteWithUndo(
         undone = true;
         // Field-exact resurrect: the delete-moment snapshot wins over any
         // interim mutation (last-intent-wins).
-        void repository.updateTransaction(transaction.id, snapshot);
+        void repository.updateTransaction(transaction.id, snapshot).catch((cause: unknown) => {
+          toaster.toast(cause instanceof Error ? cause.message : "Could not restore expense.");
+        });
       },
     },
   });

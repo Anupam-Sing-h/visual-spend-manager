@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useMemo } from "react";
-import { useLiveSettings } from "@/services/storage/live";
+import { useChromeSettingsStore } from "@/stores/useChromeSettingsStore";
 
 /**
  * Three-tier tactile feedback ladder (TECH §13 · I17 · S03-T07).
@@ -100,12 +100,17 @@ export interface HapticFeedback {
 }
 
 export function useHapticFeedback(): HapticFeedback {
-  const settings = useLiveSettings();
+  // Snapshot is hydrated post-mount by StorageProvider without importing the
+  // Dexie seam here (issue #5: the shell FAB is always in the initial graph).
+  const hapticFeedbackEnabled = useChromeSettingsStore(
+    (s) => s.hapticFeedbackEnabled
+  );
+  const audioTickEnabled = useChromeSettingsStore((s) => s.audioTickEnabled);
   // Settings default ON (PRD FR-SET defaults); undefined ⇒ enabled.
-  const enabled = settings?.hapticFeedbackEnabled ?? true;
+  const enabled = hapticFeedbackEnabled;
   // Tier 3 stays OFF until explicitly enabled; legacy rows without the key
   // resolve to false here (no migration needed for an opt-in).
-  const audioOn = enabled && (settings?.audioTickEnabled ?? false);
+  const audioOn = enabled && (audioTickEnabled ?? false);
   const vibrationSupported = useMemo(supportsVibration, []);
 
   const fire = useCallback(

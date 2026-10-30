@@ -47,8 +47,9 @@ import {
 /** Pace-verdict pill for the projection card (RC6-05c). Flat tints only. */
 const PACE_PILL: Record<KpiStatus, { label: string; className: string }> = {
   ok: { label: "On track", className: "bg-mint/15 text-mint" },
-  warn: { label: "Over pace", className: "bg-amber/15 text-amber" },
-  over: { label: "Over budget", className: "bg-coral/15 text-coral" },
+  warn: { label: "Nearing budget", className: "bg-amber/15 text-amber" },
+  limit: { label: "Projected at limit", className: "bg-coral/15 text-coral" },
+  over: { label: "Projected over", className: "bg-coral/15 text-coral" },
 };
 export function OverviewSection() {
   const activeMonth = useAppStore((s) => s.activeMonth);

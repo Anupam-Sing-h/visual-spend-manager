@@ -136,6 +136,7 @@ All decisions below are final unless reopened via the Sprint gates noted in §14
 | ADR-14 | Receipt media as IndexedDB Blob rows (`receiptBlobs` table) | Fix | Base64-at-rest inflates storage/sync ~33%; IDB handles Blobs natively |
 | ADR-15 | Settings as singleton row `app-settings` | Fix | Eliminates v3.1 schema/type mismatch |
 | ADR-16 | Defer `@supabase/*`, Recharts, jsPDF installs until their sprint/gate | Defer | Zero dead weight in Phase 1 bundle |
+| ADR-17 | Use `@size-limit/file` instead of `@size-limit/preset-app` for byte gates | Adopt, owner 2026-10-30 | Keep the four route gzip limits and staged script graphs. Remove the time plugin, its download-time reporting and the Puppeteer/Zod 3 chain. Remove the unused `running` option; validate identical bytes and over-limit failure behavior. |
 
 ---
 
@@ -212,7 +213,7 @@ Every ticket, in every sprint, must comply. Violations fail review regardless of
 |                              STRICT ENGINEERING INVARIANTS (v4.0)                                  |
 +-----+-------------------------------------+--------------------------------------------------------+
 | I01 | Integer Cents Rule                  | NEVER store floats in DB/state. $24.50 -> 2450.        |
-|     |                                     | Convert ONLY at display via utils/money.ts.            |
+|     |                                     | Convert ONLY via utils/money.ts (display, or the explicit owner-confirmed one-shot re-denomination of #28).            |
 | I02 | Native UUIDv4 Keys                  | Every record id = crypto.randomUUID(). NEVER           |
 |     |                                     | auto-increment; never a third-party uuid lib.          |
 | I03 | Hare-Niemeyer Allocation            | Parent budget splits MUST sum exactly to the parent.   |
@@ -290,7 +291,7 @@ export interface CategoryNode extends BaseEntity {
   colorHex: string;
   parentId: UUID | null;    // null = root
   orderIndex: number;
-  monthlyBudgetCapCents?: Cents;
+  monthlyBudgetCapCents?: Cents; // 0/missing = uncapped; own cap is subtree envelope (ADR-001)
   isArchived?: boolean;
 }
 
@@ -300,7 +301,7 @@ export interface CategoryTreeItem extends CategoryNode {
   path: string;             // "Food & Dining > Cafes & Coffee"
   children: CategoryTreeItem[];
   totalMonthlySpentCents: Cents; // bottom-up aggregated
-  totalBudgetCapCents: Cents;
+  totalBudgetCapCents: Cents; // ADR-001 envelope rollup
 }
 
 export type TransactionType = 'expense' | 'income' | 'transfer';
@@ -331,9 +332,9 @@ export interface ReceiptAttachment {
 
 export interface MonthlyBudgetConfig extends BaseEntity {
   monthYear: string;        // YYYY-MM
-  totalBudgetCapCents: Cents;
-  dailyBurnCapCents?: Cents;   // heatmap calibration; fallback = monthTotal / daysInMonth
-  paydayStartDay?: number;     // 1..31, default 1
+  totalBudgetCapCents: Cents;  // 0/missing = no month budget (ADR-001)
+  dailyBurnCapCents?: Cents;   // heatmap calibration only; fallback = monthTotal / daysInMonth
+  paydayStartDay?: number;     // 1..31, default 1; no production consumer (dormant)
 }
 
 export type ThemeMode = 'aurora-sage' | 'twilight-slate' | 'frost-light' | 'oled-black';
@@ -497,6 +498,10 @@ This keeps the repository contract promise-based and implementation-agnostic whi
   - `"42.5"` → `4250`; `"42"` → `4200`; `"0.05"` → `5`.
 - **Format (cents → display):** `Intl.NumberFormat(clientLocale, { style: 'currency', currency })`. Symbol and placement derive from `currencyCode` — no manual symbol maps. Called only inside client components (I07).
 - **CSS pairing:** every formatted value renders inside an element carrying the `tabular` utility class (I16).
+- **Re-denominate (one-shot only, issue #28 model a):** `parseCurrencyRate` folds the owner-entered rate digits into a BigInt pair (`scaled` / `scale`, up to 6 fraction digits) and `convertCents` applies half-up rounding per stored amount; both stay inside this doorway and neither uses float parsing. `DexieRepository.convertVaultCurrency` rewrites transactions (tombstones included), category caps, monthly budgets and bills in one atomic IndexedDB transaction and writes the audit to `AppSettings.lastCurrencyConversion`. No live FX exists anywhere.
+- Conversion requires an exact preview snapshot match inside the write transaction. Empty-vault switches check and write atomically. Optional `currencyRevision` fields identify denomination changes without new stores or indexes. Money forms use `withCurrencyGuard` to reject writes from older drafts, and restores assign a fresh revision. Full-row Undo snapshots cannot restore old-denomination amounts.
+- `prepareCurrencyConverter` prepares the rate arithmetic once per batch. The conversion plan reuses each computed amount for totals and persisted rows. Empty-vault checks use cursor scans that stop at the first nonzero monetary value, including tombstones and daily-only budget caps.
+- **One-time month-budget suggestion (issue #18):** `utils/budgetSuggestion.ts` owns all date, eligibility and calculation math. Calendar days are `YYYY-MM-DD` strings shifted with UTC arithmetic, so DST and leap years cannot change the sample. `suggested = ceil(max(S × D, M × 14) ÷ (14 × Q)) × Q` with `Q = 100` minor units and BigInt operands; unsafe or uneditable results return null instead of clamping. `AppSettings.budgetSuggestion` is an additive optional discriminated marker (`observing` / `offered` / `resolved`) — no new store, index or Dexie version. `claimBudgetSuggestion` atomically re-reads settings and evidence, writes `offered` once, and returns the only presentation payload. `saveSuggestedMonthlyBudget` rechecks offer identity, current target month, currency guard, competing positive budgets and an expense-evidence token before writing the month row and resolving the offer in one transaction. Amounts and drafts stay in memory.
 
 ### 8.2 Hare-Niemeyer Largest Remainder (`utils/mathAllocation.ts`)
 Given parent cents `P` and child weights `w[i]` (derived from user percentages):
@@ -509,7 +514,7 @@ Given parent cents `P` and child weights `w[i]` (derived from user percentages):
 6. **Guarantee:** `Σ alloc ≡ P` — zero-penny drift. Property tests assert this invariant across randomized inputs (I23).
 
 ### 8.3 Bottom-Up Tree Rollup
-Post-order traversal: `Spent[node] = directSpend[node] + Σ Spent[child]`; identical rule for budget caps. Powers Category Manager bars, Tree Graph rollup badges, and Report drill-downs from one shared computation in `useCategoryTree`.
+Post-order traversal: `Spent[node] = directSpend[node] + Σ Spent[child]`. Budget caps use ADR-001 envelope semantics: a node's own positive cap is its subtree cap; child caps are slices inside that cap; without an own cap, the parent total is the sum of child caps; over-allocation is flagged, never silently added. Powers Category Manager bars, Tree Graph rollup badges, and Report drill-downs from one shared computation in `useCategoryTree`.
 
 ### 8.4 Leaf Shortcut Indexer (`utils/leafShortcuts.ts`)
 Score each leaf category from the trailing 50 logs:
@@ -720,7 +725,7 @@ Master switch: `hapticFeedbackEnabled` (default ON) gates all tiers simultaneous
 
 ### 14.1 CSV (`services/export/csvExporter.ts`)
 - `Papa.unparse` over the current filtered ledger view; prepended UTF-8 BOM (`\uFEFF`) so Excel renders `₹/€/£` correctly.
-- Filename: `aura-spend-export-YYYYMMDD-HHmm.csv`. Columns mirror the ledger (date, time, type, category path, note, tags, amount in major units with 2 decimals).
+- Filename: `aura-spend-export-YYYYMMDD-HHmm.csv`. Columns mirror the ledger (date, time, type, category path, note, tags, amount in major units with 2 decimals, vault `Currency` code at export time).
 
 ### 14.2 PDF — Print Pipeline (default)
 1. Route `/print/report` (with query `?month=YYYY-MM`, defaulting to current month) renders a dedicated A4/Letter stylesheet view: header, KPI table, category breakdown, day-by-day ledger — all flat-material, tabular figures.
@@ -868,7 +873,7 @@ npm i dexie dexie-react-hooks zustand valibot date-fns \
 npm i -D vitest @vitest/coverage-v8 jsdom \
       @testing-library/react @testing-library/user-event @testing-library/jest-dom \
       fake-indexeddb @playwright/test axe-core \
-      @types/papaparse @next/bundle-analyzer size-limit @size-limit/preset-app
+      @types/papaparse @next/bundle-analyzer size-limit @size-limit/file
 
 # 4. Gated / deferred installs — run ONLY at their sprint gate
 #    Sprint 05 (if SVG kit insufficient): npm i recharts
@@ -902,6 +907,7 @@ npm run dev
 | Document | Role |
 | :--- | :--- |
 | [`alpha/PRD.md`](./PRD.md) | Product scope, functional/non-functional requirements, QA matrix |
+| [`alpha/adr/ADR-001-budget-model.md`](./adr/ADR-001-budget-model.md) | Unified budget model decision (issue #19) |
 | [`../design/UI_DESIGN_SPEC.md`](../design/UI_DESIGN_SPEC.md) | Screen layouts, component anatomy, material physics (visual truth — ACTIVE) |
 | [`../design/UI_VERIFICATION_CHECKLIST.md`](../design/UI_VERIFICATION_CHECKLIST.md) | QA audit methodology (ACTIVE) |
 | [`alpha/roadmap/00_MASTER_ROADMAP.md`](./roadmap/00_MASTER_ROADMAP.md) + sprint files | Delivery sequencing (Sprints 01–08) |
@@ -933,3 +939,9 @@ npm run dev
 - **2026-09-08 (RC6-03–RC6-08 header/design-consistency batch, branch `feat/rc6-header-unification`):** shared `PageHeader` (Title → full-width stepper → tabs) conforms Calendar/Categories/Reports with DOM-order tests; shared `SegmentedTabs` (compact metrics) unifies Month/Week, List/Tree and Overview/Categories/Trends with a cross-route equal-height E2E; steppers gain `p-1 shadow-sm` depth, Search/Export trail as twin pills, Categories search collapses behind a header icon; KPI card boots collapsed (persisted toggle), caption left + 44pt collapse bottom-right; Reports Overview gains a pace-verdict projection card; donut selection shows amount + share in the hole with the full name in an HTML caption (fixes ring overlap); week DayTimeline mirrors the drawer ledger link. Compact chevron/tab metrics per product direction. No schema changes; no new dependencies; no blurred surfaces (Two-Material audit green).
 - **2026-10-08 (Premium-UX P1 signature moments, tickets P1-01–P1-10, branch `feat/premium-ux-p1-v2`, unpushed; decisions D2/D4/D5/D7 resolved, D3 deferred — PRD A18):** `lib/motion.ts` + `--dur-*/--ease-*` tokens (guard test bans spring literals elsewhere); `<Money>` display component (`formatToParts` split, `auto` hides `.00`, `exact` in ledger/drawers, U+2212, exact-amount sr-only + `srCents` override so screen readers get final values during rolls); data-viz palette (`--viz-1…8` at equal OKLCH lightness in v2 themes only, donut rank-mapping + dimming, velocity fills) with `@media (color-gamut: p3)` oklch boost block; `--accent-ink` roles per theme × accent (contrast-tested ≥4.5:1); segmented control (neutral track + raised card thumb in v2, frozen pill in legacy), today disc + selected-day ring (v2); `useRollingNumber` (rAF integer-cent 320 ms ease-out, mount-exact) driving KPI figures; log→land receive pulse (`lastLoggedAt` store stamp, `data-just-logged`, transform-only bloom); `usePeriodNav` one-swipe model (View Transitions with CSS slide-in fallback, sync commit, month-only chevrons); heatmap bloom (`(row+col)×12 ms` mount-only stagger); 3-step onboarding (budget keypad → theme live preview → category choice) with `onboardingCompletedAt` flag, seed-once starter taxonomy (`taxonomySeededAt` marker, never reseeds deletions) and Quick-Log `prefillCategoryId`; calm `EmptyState` family (ledger true-empty, trends <3 lock with never-locked pace navigator, categories zero-spend banner, no-budget ghost card reopening onboarding, timeline icon); drawer host moved from calendar-only to the shell layout as `AppDrawers` (fixes dead "Log expense" CTAs on every route); Quick-Log polish (sentence-case two-line chips, medium keys, 120 ms digit enter/exit, invalid shake). No new dependencies. No Dexie version bump: `onboardingCompletedAt`/`taxonomySeededAt` are additive optional record fields (old rows validate untouched); `IExpenseRepository` gained `countTransactions`/`countBudgets` (Supabase seam intact). Size gate: reports ~49.5/40KB (Dexie chunk attribution, pre-existing on `main`) deferred as issue #5 with an honest CI gate (`fix(ci)` PR #6: pipefail, hermetic builds, fail-closed manifest validation); currency picker deferred to a later owner plan.
 - **2026-10-09 (P1-11 close-out + calendar budget A19, branch `feat/premium-ux-p1-v2`, unpushed):** §18 calendar initial-JS budget raised 180 KB → **215 KB** (measured 209.8 KB; PRD §8.1 + `.size-limit.mjs` + roadmap §9 updated together). Interim headroom per owner sign-off — **issue #5 stays OPEN** for the structural product fix (share Dexie into the shell baseline, option (a) in `alpha/ISSUE_05_SIZE_GATE.md`); the gate still fails loudly past the new cap. P1-11 also landed: `scripts/generate-splash.mjs` (8 iOS splashes + 2 manifest screenshots), transient `OfflinePill` (X + 10 s auto-hide), SW lie-fi guard (`networkTimeoutSeconds` 8 s navigate / 5 s static), neutral static launch chrome (`#F2F2F7`, runtime retint unchanged). D3 resolved system-only → P1-12 closed with no work. No new dependencies; no schema changes.
+- **2026-10-20 (issue #28 currency re-denomination, model a):** approved by the owner after a four-model decision memo. `AppSettings.currencyCode` remains the single vault denomination; a switch to a different code now requires an explicit owner-supplied rate, shows exact before/after counts and totals, and rewrites every amount-bearing row (transactions incl. tombstones, category caps, monthly budgets, bills) in one atomic IndexedDB transaction, recording `AppSettings.lastCurrencyConversion`. New money-doorway helpers `parseCurrencyRate`/`convertCents` use BigInt pairs and half-up rounding, never float parsing. Zero-amount vaults switch without a rate. No Dexie version bump (additive-optional audit field, I04); no new dependencies. PRD FR-SET-03 amended in place; UI in `CurrencySelectSheet`; CSV exports now carry a `Currency` column.
+- **2026-10-20 (issue #19, ADR-001 budget model):** owner accepted the month-primary ceiling model. The month budget is the only "over budget" truth; category caps are optional soft sub-envelopes, roll up as envelopes (own cap wins; child caps are slices), and zero/missing means uncapped. Over-allocation is a warning, not a block. No schema change or Dexie version bump. Docs-only here; #14 implements the semantic migration and copy/tests; #10/#12/#13/#18 are rescoped against the model.
+- **2026-10-21 (issue #14, local implementation):** category rollups now use envelopes; month and category states distinguish at-limit from actual over, and forecasts say projected over. Month management shares the lazy budget sheet. Allocation warnings use effective child/root targets without changing saved values. The optional `budgetModelNoticeDismissedAt` settings timestamp records notice dismissal and survives snapshots without an indexed-store change. Tests and gates remain unrun pending owner authorization.
+
+- **2026-10-21 (issue #13, owner-approved):** Replace the three-step first-run sheet with a calendar invitation and reuse normal QuickLog. `AppSettings.currencyConfirmedAt` is an optional validated timestamp, separate from `onboardingCompletedAt`; no store or Dexie version change. Shared currency entry gating uses the repository summary, including tombstones and all financial entity families, and the existing atomic currency picker. The first expense stamps welcome completion in its transaction. Uncapped heat bands stay neutral; the KPI opens the visible month budget editor.
+- **2026-10-21 (issue #18, local implementation; verification update 2026-10-22):** One optional month-budget suggestion per vault lifetime, offered from 14 complete local days of actual expense. `AppSettings.budgetSuggestion` is an additive optional validated marker; no store or Dexie version change. Claim, conditional save, resolution and manual-budget suppression are atomic repository operations, and restores preserve a consumed marker from either settings row (a resolved outcome from either side wins over a stale `offered` marker). A positive manual budget writes the suppression marker even before observation starts, so clearing it later cannot unlock the offer. Exact BigInt rounding in `utils/budgetSuggestion.ts`; the card is dynamically imported inside Month view, keeps amounts/drafts in memory, and confirms a successful save with haptic commit plus the standard toast. Month-view hydration restores the viewed month with day clamping; Week view keeps its selected date authoritative. The owner reports tests, build and e2e PASS after a clean rebuild; size is calendar 173.13/215 PASS, reports 51.83/40 FAIL, ledger 57.55/55 FAIL, print 5.10/20 PASS gzip kB. Independent final source review found no blockers; existing app-build-manifest has 14 entries and Playwright metadata says passed. No gates were rerun for closeout; exact run counts and committed-head runtime proof remain unavailable. Size failures are tracked in issue #5; no push or main merge.

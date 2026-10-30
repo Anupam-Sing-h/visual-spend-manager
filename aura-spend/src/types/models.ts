@@ -19,8 +19,13 @@ export type Cents = number;
 
 export type SyncStatus = "local_only" | "pending_upload" | "synced" | "conflict";
 
+/** Currencies the Phase-1 vault can be denominated in (PRD FR-SET-03). */
+export type CurrencyCode = "USD" | "EUR" | "GBP" | "INR";
+
 /** Base contract guaranteeing 1:1 Supabase replication in Phase 2. */
 export interface BaseEntity {
+  /** Denomination of a converted row; absent on rows predating conversion. */
+  currencyRevision?: UUID;
   id: UUID; // crypto.randomUUID() (I02)
   createdAt: string; // ISO 8601 UTC
   updatedAt: string; // ISO 8601 UTC
@@ -28,6 +33,9 @@ export interface BaseEntity {
   syncStatus: SyncStatus;
   version: number; // monotonic revision counter (conflict resolution)
 }
+
+/** Stable marker for categories the app owns rather than the user. */
+export type SystemCategoryKey = "uncategorized";
 
 /** Category hierarchy node. UI enforces max depth 2 (Parent -> Sub). */
 export interface CategoryNode extends BaseEntity {
@@ -38,6 +46,7 @@ export interface CategoryNode extends BaseEntity {
   orderIndex: number;
   monthlyBudgetCapCents?: Cents;
   isArchived?: boolean;
+  systemKey?: SystemCategoryKey;
 }
 
 /** In-memory hydrated tree item (computed, never persisted). */
@@ -111,6 +120,45 @@ export interface MonthlyBudgetConfig extends BaseEntity {
 }
 
 /**
+ * One-time month-budget suggestion lifecycle (issue #18).
+ *
+ * There is at most ONE suggestion per vault lifetime, so the state is a
+ * single discriminated marker instead of a table. Amounts and editable
+ * drafts are deliberately absent: evidence lives in memory only.
+ */
+export type BudgetSuggestionOutcome =
+  | "accepted"
+  | "skipped"
+  | "suppressed"
+  | "retired";
+
+/** First calendar evaluation found a saved expense dated today or earlier. */
+export interface BudgetSuggestionObservation {
+  status: "observing";
+  startedOn: string; // YYYY-MM-DD local calendar day
+}
+
+/** Atomically claimed by exactly one tab; only the claimant renders it. */
+export interface BudgetSuggestionOffer {
+  status: "offered";
+  offerId: UUID;
+  offeredAt: string; // ISO 8601 UTC
+  targetMonth: string; // YYYY-MM
+}
+
+/** Terminal state — no later offer may be made in this vault. */
+export interface BudgetSuggestionResolution {
+  status: "resolved";
+  outcome: BudgetSuggestionOutcome;
+  resolvedAt: string; // ISO 8601 UTC
+}
+
+export type BudgetSuggestionState =
+  | BudgetSuggestionObservation
+  | BudgetSuggestionOffer
+  | BudgetSuggestionResolution;
+
+/**
  * Theme primitives (S02-T01 consolidation): `models.ts` is the CANONICAL home
  * per TECH §5's single-file mandate; `types/theme.ts` re-exports for the
  * Sprint-01 theme engine consumers (decision recorded in the sprint report).
@@ -130,7 +178,11 @@ export type AccentColor = "emerald" | "violet" | "cyan" | "amber";
 export interface AppSettings {
   theme: ThemeMode;
   accentColor: AccentColor;
-  currencyCode: "USD" | "EUR" | "GBP" | "INR";
+  currencyCode: CurrencyCode;
+  /** Changes on every denomination switch, even a switch back to the same code. */
+  currencyRevision?: UUID;
+  /** First money-entry acknowledgement; absent on older settings rows. */
+  currencyConfirmedAt?: string;
   autoSnapshotEnabled: boolean;
   lastSnapshotAt?: string;
   reduceTransparency: boolean;
@@ -154,6 +206,38 @@ export interface AppSettings {
    * the marker (not table emptiness) guards reseeding.
    */
   taxonomySeededAt?: string;
+  budgetModelNoticeDismissedAt?: string;
+  /**
+   * Once-only month-budget suggestion marker (issue #18). Additive optional
+   * field on the singleton row — no new store and no Dexie version bump.
+   */
+  budgetSuggestion?: BudgetSuggestionState;
+  /**
+   * Last owner-confirmed one-shot re-denomination (issue #28, model a).
+   * The vault every OTHER stamp leaves alone; like the stamps above this is
+   * an additive-optional record field, so no Dexie version bump is needed
+   * (I04 governs store definitions, not record fields).
+   */
+  lastCurrencyConversion?: CurrencyConversionRecord;
+}
+
+/**
+ * Audit trail for the one explicit vault re-denomination allowed in Phase 1.
+ * Amounts are rewritten once at `rate`; there is no live FX anywhere.
+ */
+export interface CurrencyConversionRecord {
+  from: CurrencyCode;
+  to: CurrencyCode;
+  /** Normalized decimal text the owner entered, e.g. "83.25". */
+  rate: string;
+  convertedAt: string;
+  /** Counts include soft-deleted rows, which are converted too (sync fidelity). */
+  transactionCount: number;
+  categoryCapCount: number;
+  budgetCount: number;
+  billCount: number;
+  totalBeforeCents: Cents;
+  totalAfterCents: Cents;
 }
 
 /** Singleton row persisted under fixed id (ADR-15). */

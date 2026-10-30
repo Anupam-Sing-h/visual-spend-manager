@@ -1,5 +1,5 @@
 import { ClientOnly } from "@/components/common/ClientOnly";
-import { LedgerView } from "@/components/ledger/LedgerView";
+import { LedgerViewLoader } from "@/components/ledger/LedgerViewLoader";
 
 export default function LedgerPage() {
   // I06 — live queries + localStorage-backed filter state are client-only.
@@ -8,7 +8,7 @@ export default function LedgerPage() {
       <h1 className="text-headline text-text-primary">Transactions</h1>
       <div className="mt-stack-gap">
         <ClientOnly fallback={<div data-testid="ledger-loading" className="h-64 animate-pulse rounded-card border border-hairline bg-card" />}>
-          <LedgerView />
+          <LedgerViewLoader />
         </ClientOnly>
       </div>
     </div>

@@ -2,6 +2,7 @@
 
 import { useMemo, useState } from "react";
 import { Drawer } from "vaul";
+import { CurrencyEntryGate } from "@/components/onboarding/CurrencyEntryGate";
 import { Check } from "lucide-react";
 import { cn } from "@/lib/cn";
 import {
@@ -18,9 +19,10 @@ import type {
 import { parentOptionsFor } from "@/utils/parentOptions";
 import { parseAmountToCents, type SupportedCurrency } from "@/utils/money";
 import { useLiveSettings } from "@/services/storage/live";
-import { useRepository } from "@/components/providers/StorageProvider";
+import { useCurrencyDraftRepository } from "@/hooks/useCurrencyDraftRepository";
 import { CategoryIconBadge } from "@/components/categories/CategoryIconBadge";
 import { AllocationPanel } from "@/components/categories/AllocationPanel";
+import { CategoryTargetDetails } from "@/components/categories/CategoryTargetDetails";
 
 export interface CategoryEditorTarget {
   /** null ⇒ creating a new node. */
@@ -61,8 +63,8 @@ export function CategoryEditDrawer({
   onRequestDelete,
   onRequestMove,
 }: CategoryEditDrawerProps) {
-  const getRepository = useRepository();
   const settings = useLiveSettings();
+  const getRepository = useCurrencyDraftRepository(open, settings, onClose, true);
   const currency: SupportedCurrency = settings?.currencyCode ?? "USD";
 
   const isEdit = target.editingId !== null;
@@ -73,6 +75,7 @@ export function CategoryEditDrawer({
 
   // ---- form state -------------------------------------------------------
   const [name, setName] = useState(() => editing?.name ?? "");
+  const [editingVersion] = useState(() => editing?.version);
   const [parentId, setParentId] = useState<UUID | null>(
     () =>
       editing?.parentId ??
@@ -84,7 +87,7 @@ export function CategoryEditDrawer({
   );
   const [icon, setIcon] = useState(() => editing?.icon ?? CATEGORY_ICON_IDS[0]!);
   const [capInput, setCapInput] = useState(() =>
-    editing?.monthlyBudgetCapCents != null
+    editing?.monthlyBudgetCapCents != null && editing.monthlyBudgetCapCents > 0
       ? (editing.monthlyBudgetCapCents / 100).toFixed(2)
       : ""
   );
@@ -95,7 +98,7 @@ export function CategoryEditDrawer({
     () => (capInput.trim() === "" ? null : parseAmountToCents(capInput)),
     [capInput]
   );
-  const capInvalid = capInput.trim() !== "" && parsedCap === null;
+  const capInvalid = capInput.trim() !== "" && (parsedCap === null || parsedCap <= 0);
 
   // ---- sibling uniqueness context --------------------------------------
   const siblingNames = useMemo(() => {
@@ -133,7 +136,6 @@ export function CategoryEditDrawer({
     if (!canSave) return;
     setSaving(true);
     setError(null);
-    const repo = await getRepository();
     const trimmed = name.trim();
     const capPatch =
       parsedCap === null
@@ -141,13 +143,14 @@ export function CategoryEditDrawer({
         : { monthlyBudgetCapCents: parsedCap };
 
     try {
+      const repo = await getRepository();
       if (isEdit && editing) {
         await repo.updateCategoryNode(editing.id, {
           name: trimmed,
           colorHex,
           icon,
           ...capPatch,
-        });
+        }, editingVersion);
       } else {
         const siblingsUnderScope = flatNodes.filter(
           (n) => n.parentId === parentId
@@ -180,6 +183,11 @@ export function CategoryEditDrawer({
       <Drawer.Portal>
         <Drawer.Overlay className="fixed inset-0 z-40 bg-[var(--scrim)]" />
         <Drawer.Content
+          onEscapeKeyDown={(event) => {
+            if (event.target instanceof HTMLElement && event.target.closest("[data-escape-contained]")) {
+              event.preventDefault();
+            }
+          }}
           data-testid="category-edit-drawer"
           className="glass-material specular-top fixed inset-x-0 bottom-0 z-50 mx-auto flex max-h-[92dvh] w-full max-w-md flex-col rounded-t-[28px]"
           style={{ transform: "translateZ(0)", contain: "paint" }}
@@ -189,6 +197,8 @@ export function CategoryEditDrawer({
             <div className="h-1.5 w-12 rounded-full bg-hairline" aria-hidden="true" />
           </div>
 
+          <Drawer.Title className="sr-only">{isEdit ? "Edit Category" : "New Category"}</Drawer.Title>
+          <CurrencyEntryGate>
           {/* header */}
           <div className="flex items-center justify-between border-b border-hairline px-container-margin py-3">
             <button
@@ -198,9 +208,9 @@ export function CategoryEditDrawer({
             >
               Cancel
             </button>
-            <Drawer.Title className="text-title text-text-primary">
+            <h2 className="text-title text-text-primary">
               {isEdit ? "Edit Category" : "New Category"}
-            </Drawer.Title>
+            </h2>
             <button
               type="button"
               onClick={handleSave}
@@ -279,7 +289,7 @@ export function CategoryEditDrawer({
                   {duplicateName
                     ? "A category with this name already exists in this branch."
                     : capInvalid
-                      ? "Amount must look like 12, 12.5 or 12.55 (max 9 digits)."
+                      ? "Enter a positive amount like 12, 12.5 or 12.55 (max 9 digits), or leave empty for no own target."
                       : error}
                 </div>
               )}
@@ -361,12 +371,12 @@ export function CategoryEditDrawer({
             {/* budget cap */}
             <section aria-label="Monthly budget allocation">
               <h3 className="mb-2 ml-1 text-label uppercase text-text-secondary">
-                Budget Cap
+                Recurring category target
               </h3>
               <div className="flex flex-col gap-2 rounded-card border border-hairline bg-card p-card-padding">
                 <div className="flex items-center justify-between gap-3">
                   <label htmlFor="cat-cap" className="text-body font-medium text-text-primary">
-                    Monthly Cap
+                    Monthly target
                   </label>
                   <div className="flex items-center gap-1 rounded-xl border border-hairline bg-canvas px-3 py-1.5 focus-within:border-accent">
                     <span className="text-sm font-semibold text-text-secondary">
@@ -387,13 +397,16 @@ export function CategoryEditDrawer({
                 <p className="text-xs text-text-secondary">
                   {parsedCap !== null
                     ? `Stored exactly as ${parsedCap.toLocaleString("en-US")}¢`
-                    : "Leave empty for no specific limit on this category."}
+                    : "Leave empty for no own target; capped children still roll up."}
                 </p>
+                <p className="text-xs text-text-secondary">This recurring target covers the whole subtree. Child targets are slices inside it. It never blocks logging or changes the month budget.</p>
+                {editing && !capInvalid && <CategoryTargetDetails node={{ ...editing, monthlyBudgetCapCents: parsedCap ?? undefined }} currency={currency} />}
               </div>
             </section>
 
             {/* S04-T06 — Hare-Niemeyer distribution for parent caps */}
-            {isEdit && editing && editing.children.length > 0 && parsedCap !== null && (
+            {isEdit && editing && editing.children.length > 0 && parsedCap !== null && parsedCap > 0 && parsedCap !== editing.monthlyBudgetCapCents && <p className="text-label text-text-secondary">Save target changes before distributing to children.</p>}
+            {isEdit && editing && editing.children.length > 0 && parsedCap !== null && parsedCap > 0 && parsedCap === editing.monthlyBudgetCapCents && (
               <AllocationPanel
                 key={parsedCap}
                 parentCapCents={parsedCap}
@@ -403,7 +416,7 @@ export function CategoryEditDrawer({
                   const repo = await getRepository();
                   for (let i = 0; i < editing.children.length; i++) {
                     await repo.updateCategoryNode(editing.children[i]!.id, {
-                      monthlyBudgetCapCents: allocations[i],
+                      monthlyBudgetCapCents: (allocations[i] ?? 0) > 0 ? allocations[i] : undefined,
                     });
                   }
                 }}
@@ -457,6 +470,7 @@ export function CategoryEditDrawer({
               Live preview updates with your color and icon choice.
             </p>
           </div>
+          </CurrencyEntryGate>
         </Drawer.Content>
       </Drawer.Portal>
     </Drawer.Root>

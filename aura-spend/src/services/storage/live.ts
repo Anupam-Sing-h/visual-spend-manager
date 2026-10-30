@@ -1,4 +1,6 @@
 import { useLiveQuery } from "dexie-react-hooks";
+import { liveQuery } from "dexie";
+import type { ChromeSettingsSnapshot } from "@/stores/useChromeSettingsStore";
 import type {
   AppSettingsRecord,
   BillDefinition,
@@ -11,6 +13,20 @@ import type {
 import { getDatabase } from "./DexieDatabase";
 import { buildCategoryTree, fetchActiveCategories, fetchTransactionsByDate, fetchTransactionsByMonth, readSettingsRow, summarizeDailySpend } from "./DexieRepository";
 import { computeLeafShortcuts } from "@/utils/leafShortcuts";
+
+export function subscribeChromeSettings(
+  listener: (settings: ChromeSettingsSnapshot) => void
+): { unsubscribe: () => void } {
+  const subscription = liveQuery(async () => {
+    const row = await getDatabase().appSettings.get("app-settings");
+    return {
+      hapticFeedbackEnabled: row?.hapticFeedbackEnabled ?? true,
+      audioTickEnabled: row?.audioTickEnabled,
+      privacyShieldEnabled: row?.privacyShieldEnabled ?? false,
+    };
+  }).subscribe({ next: listener, error: () => undefined });
+  return { unsubscribe: () => subscription.unsubscribe() };
+}
 
 /**
  * Live-query seam (TECH §7, invariants I10/I11).
@@ -104,6 +120,27 @@ export function useLiveDailySpendForMonths(
     }
     return result;
   }, [key]);
+}
+
+/**
+ * Bounded existence probe for the issue-#18 observation start: stops at the
+ * first live expense dated today or earlier. Returns undefined while loading.
+ */
+export function useLiveHasExpenseThrough(
+  todayIso: string
+): boolean | undefined {
+  return useLiveQuery(async () => {
+    if (todayIso === "") return false;
+    const row = await getDatabase()
+      .transactions.where("date")
+      .belowOrEqual(todayIso)
+      .filter(
+        (transaction) =>
+          !transaction.isDeleted && transaction.type === "expense"
+      )
+      .first();
+    return row !== undefined;
+  }, [todayIso]);
 }
 
 /** Single-row-per-month budget read (heatmap/KPI calibration source). */

@@ -6,20 +6,18 @@ import type { Cents } from "@/types/models";
  * THE canonical spend-vs-cap classifier for every progress surface of the
  * taxonomy screens (manager cards, tree badges, inspector sheet):
  *   ratio >  1.00          → "over"   (coral)
+ *   ratio =  1.00          → "limit"  (coral, not over)
  *   ratio ≥  0.75          → "near"   (amber)
  *   otherwise              → "under"  (mint)
  *   cap ≤ 0 / unset        → null     ("no budget context" — never a fake 0%)
  *
- * Boundary note: exactly-at-budget (ratio = 1.0) stays "near" here because
- * UI_DESIGN_SPEC defines the bar scale's Over state as strictly >100%; the
- * calendar KPI's separate ≥100%-is-coral rule (PRD FR-CAL-05) does NOT apply
- * to category bars. Locked by boundary tests in budgetProgress.test.ts.
+ * ADR-001: exactly at the target is at limit, never an overage.
  *
  * The single float division happens at DISPLAY time only; storage inputs are
  * integer-cents-guarded (I01).
  */
 
-export type BudgetBand = "under" | "near" | "over";
+export type BudgetBand = "under" | "near" | "limit" | "over";
 
 export interface BudgetProgress {
   /** null ⇒ no budget context (cap unset or zero). */
@@ -45,7 +43,7 @@ export function budgetProgress(
   const ratio = spentCents / capCents;
   const percent = Math.round(ratio * 100);
   const band: BudgetBand =
-    ratio > 1 ? "over" : ratio >= NEAR_THRESHOLD ? "near" : "under";
+    spentCents > capCents ? "over" : spentCents === capCents ? "limit" : ratio >= NEAR_THRESHOLD ? "near" : "under";
   return { band, ratio, percent };
 }
 

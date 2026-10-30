@@ -82,7 +82,7 @@ describe("useCategoryTree / useCategoryForest (S04-T01)", () => {
     await waitFor(() =>
       expect(hook.result.current!.grandSpentCents).toBe(6_500)
     );
-    expect(hook.result.current!.grandBudgetCapCents).toBe(105_000);
+    expect(hook.result.current!.grandBudgetCapCents).toBe(100_000);
     expect(hook.result.current!.byId.size).toBe(2);
   });
 

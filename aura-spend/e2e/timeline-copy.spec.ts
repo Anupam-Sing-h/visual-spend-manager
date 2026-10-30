@@ -1,15 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
-import { dismissOnboardingIfPresent } from "./helpers";
+import { dismissOnboardingIfPresent, openQuickLogDrawer } from "./helpers";
 
-/**
- * Week timeline copy (P2-01 redirect, timeline half).
- *
- * Tap → Day Detail already covers Log-here / View-day, so only Copy ships
- * on the week timeline too: a header icon copies the day summary and every
- * row carries a pointer-only copy button (the header is the keyboard/AT
- * route). Unit tests cover the builders; this proves the wiring on real
- * layout. Clipboard access needs explicit grants.
- */
+/** Header copy and confirmed row deletion (#9). */
 test.use({
   contextOptions: {
     permissions: ["clipboard-read", "clipboard-write"],
@@ -17,7 +9,7 @@ test.use({
 });
 
 async function logOnce(page: Page) {
-  await page.getByTestId("fab").click();
+  await openQuickLogDrawer(page);
   await page.getByTestId("key-4").click();
   await page.getByTestId("key-2").click();
   await page.getByTestId("key-.").click();
@@ -61,14 +53,24 @@ test.describe("week timeline copy", () => {
     expect(pasted).toMatch(/Total spent · .*42\.50/);
   });
 
-  test("row icon copies the single transaction", async ({ page }) => {
+  test("row deletion requires confirmation and Undo restores the row", async ({ page }) => {
     await seedAndOpenWeek(page);
-
-    await page.getByTestId("timeline-copy").first().click();
-    const pasted = await page.evaluate(() =>
-      navigator.clipboard.readText()
-    );
-    // 2-tap logs carry no note: category · amount.
-    expect(pasted).toMatch(/^Groceries · .*42\.50$/);
+    const rows = page.getByTestId("timeline-row");
+    await expect(rows).toHaveCount(1);
+    await page.getByTestId("timeline-delete").click();
+    await expect(rows).toHaveCount(1);
+    await page.getByRole("button", { name: "Keep it", exact: true }).click();
+    await expect(rows).toHaveCount(1);
+    await page.getByTestId("timeline-delete").click();
+    await page.getByRole("button", { name: "Confirm delete", exact: true }).click();
+    await expect(rows).toHaveCount(0);
+    await page
+      .locator("[data-sonner-toast]")
+      .filter({ hasText: "Expense deleted" })
+      .getByRole("button", { name: "Undo", exact: true })
+      .click();
+    await expect(rows).toHaveCount(1);
+    await expect(rows.first()).toContainText("42.50");
+    await expect(page.getByTestId("timeline-copy-day")).toBeVisible();
   });
 });

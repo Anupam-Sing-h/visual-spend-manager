@@ -9,6 +9,7 @@ import type { SupportedCurrency } from "@/utils/money";
 import { Money } from "@/components/common/Money";
 import { budgetProgress } from "@/utils/budgetProgress";
 import type { CategoryTreeItem } from "@/types/models";
+import { CategoryTargetDetails } from "@/components/categories/CategoryTargetDetails";
 
 interface NodeInspectorSheetProps {
   item: CategoryTreeItem;
@@ -16,6 +17,7 @@ interface NodeInspectorSheetProps {
   onClose: () => void;
   onEdit: () => void;
   onDelete: () => void;
+  readOnly?: boolean;
 }
 
 /**
@@ -30,6 +32,7 @@ export function NodeInspectorSheet({
   onClose,
   onEdit,
   onDelete,
+  readOnly = false,
 }: NodeInspectorSheetProps) {
   const getRepository = useRepository();
   const progress = budgetProgress(
@@ -90,9 +93,9 @@ export function NodeInspectorSheet({
                   {progress.band !== null && progress.percent !== null
                     ? `${progress.percent}% of cap`
                     : "no cap set"}
-                  {progress.band === "over" && (
+                  {(progress.band === "over" || progress.band === "limit") && (
                     <span className="ml-2 rounded-full bg-[var(--tint-coral-bg)] px-2 py-0.5 text-label uppercase text-[var(--tint-coral-fg)]">
-                      Over budget
+                      {progress.band === "over" ? "Over category target" : "At limit"}
                     </span>
                   )}
                 </p>
@@ -105,6 +108,7 @@ export function NodeInspectorSheet({
               label={`tree-${item.name}`}
             />
 
+            <CategoryTargetDetails node={item} currency={currency} />
             {item.children.length > 0 && (
               <ul className="rounded-card border border-hairline bg-card p-card-padding text-body">
                 {item.children.map((child) => (
@@ -124,41 +128,47 @@ export function NodeInspectorSheet({
               </ul>
             )}
 
-            <div className="flex flex-col gap-2 pb-2">
-              <button
-                type="button"
-                onClick={onEdit}
-                data-testid="inspector-edit"
-                className="flex min-h-11 items-center justify-center gap-2 rounded-xl bg-accent px-4 py-2 text-body font-semibold text-on-accent"
-              >
-                <Pencil size={16} strokeWidth={1.5} /> Edit details
-              </button>
-              <button
-                type="button"
-                data-testid="inspector-archive"
-                onClick={() => {
-                  void (async () => {
-                    const repo = await getRepository();
-                    await repo.updateCategoryNode(item.id, {
-                      isArchived: !item.isArchived,
-                    });
-                    onClose();
-                  })();
-                }}
-                className="flex min-h-11 items-center justify-center gap-2 rounded-xl border border-hairline bg-card px-4 py-2 text-body font-medium text-text-primary"
-              >
-                <Archive size={16} strokeWidth={1.5} />
-                {item.isArchived ? "Restore from archive" : "Archive"}
-              </button>
-              <button
-                type="button"
-                onClick={onDelete}
-                data-testid="inspector-delete"
-                className="flex min-h-11 items-center justify-center gap-2 rounded-xl bg-[var(--tint-coral-bg)] px-4 py-2 text-body font-semibold text-[var(--tint-coral-fg)]"
-              >
-                <Trash2 size={16} strokeWidth={1.5} /> Delete…
-              </button>
-            </div>
+            {readOnly ? (
+              <p className="pb-2 text-center text-body text-text-secondary">
+                System category. It cannot be edited or deleted.
+              </p>
+            ) : (
+              <div className="flex flex-col gap-2 pb-2">
+                <button
+                  type="button"
+                  onClick={onEdit}
+                  data-testid="inspector-edit"
+                  className="flex min-h-11 items-center justify-center gap-2 rounded-xl bg-accent px-4 py-2 text-body font-semibold text-on-accent"
+                >
+                  <Pencil size={16} strokeWidth={1.5} /> Edit details
+                </button>
+                <button
+                  type="button"
+                  data-testid="inspector-archive"
+                  onClick={() => {
+                    void (async () => {
+                      const repo = await getRepository();
+                      await repo.updateCategoryNode(item.id, {
+                        isArchived: !item.isArchived,
+                      });
+                      onClose();
+                    })();
+                  }}
+                  className="flex min-h-11 items-center justify-center gap-2 rounded-xl border border-hairline bg-card px-4 py-2 text-body font-medium text-text-primary"
+                >
+                  <Archive size={16} strokeWidth={1.5} />
+                  {item.isArchived ? "Restore from archive" : "Archive"}
+                </button>
+                <button
+                  type="button"
+                  onClick={onDelete}
+                  data-testid="inspector-delete"
+                  className="flex min-h-11 items-center justify-center gap-2 rounded-xl bg-[var(--tint-coral-bg)] px-4 py-2 text-body font-semibold text-[var(--tint-coral-fg)]"
+                >
+                  <Trash2 size={16} strokeWidth={1.5} /> Delete…
+                </button>
+              </div>
+            )}
           </div>
         </Drawer.Content>
       </Drawer.Portal>

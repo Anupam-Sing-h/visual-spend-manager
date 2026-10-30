@@ -12,8 +12,6 @@ import {
   hydrateViewPrefs,
   useAppStore,
 } from "@/stores/useAppStore";
-import { useLiveBudgetForMonth } from "@/services/storage/live";
-import { BudgetGhostCard } from "@/components/calendar/BudgetGhostCard";
 import { ensureSeedTaxonomy } from "@/services/storage/seedTaxonomy";
 import { swipeDirection, usePeriodNav } from "@/hooks/usePeriodNav";
 
@@ -32,6 +30,15 @@ const CalendarGrid = dynamic(
 const KpiCard = dynamic(
   () => import("@/components/calendar/KpiCard").then((m) => m.KpiCard),
   { ssr: false, loading: () => <BlockSkeleton height="h-32" /> }
+);
+// Issue #18: its own chunk — the once-only suggestion never enters the route's
+// initial graph, and the component observes/claims only inside Month view.
+const BudgetSuggestionCard = dynamic(
+  () =>
+    import("@/components/calendar/BudgetSuggestionCard").then(
+      (m) => m.BudgetSuggestionCard
+    ),
+  { ssr: false }
 );
 const WeekStrip = dynamic(
   () => import("@/components/calendar/WeekStrip").then((m) => m.WeekStrip),
@@ -76,29 +83,6 @@ export default function CalendarHome() {
   const getRepository = useRepository();
   const [today, setToday] = useState<string | null>(null);
   const { goPeriod, slidePhase, slideDir, contentKey } = usePeriodNav();
-  // P1-09: no budget row for the visible month → ghost nudge. The live
-  // hook yields undefined both while loading AND when empty, so the gate
-  // reads the row directly (null = none) and refetches on live changes.
-  const liveBudget = useLiveBudgetForMonth(activeMonth ?? "");
-  const [monthBudget, setMonthBudget] = useState<
-    { found: boolean } | undefined
-  >(undefined);
-  useEffect(() => {
-    if (activeMonth === null) return;
-    let live = true;
-    getRepository()
-      .then((repo) => repo.getBudgetForMonth(activeMonth))
-      .then((row) => {
-        if (live) setMonthBudget({ found: row !== null });
-      })
-      .catch(() => {
-        if (live) setMonthBudget({ found: true });
-      });
-    return () => {
-      live = false;
-    };
-  }, [activeMonth, getRepository, liveBudget]);
-
   // Single swipe model (P1-06 · D5): one gesture, period navigation.
   const touchStartRef = useRef<{ x: number; y: number } | null>(null);
 
@@ -133,6 +117,45 @@ export default function CalendarHome() {
       .catch(() => undefined);
   }, [getRepository]);
 
+  // A resident PWA can cross midnight: keep "today" (and issue-#18 rollover)
+  // truthful without requiring a reload.
+  useEffect(() => {
+    let timer = 0;
+    let cancelled = false;
+    const refresh = () => {
+      const now = format(new Date(), "yyyy-MM-dd");
+      setToday((previous) => (previous === now ? previous : now));
+    };
+    const scheduleMidnight = () => {
+      if (cancelled) return;
+      const now = new Date();
+      const nextMidnight = new Date(
+        now.getFullYear(),
+        now.getMonth(),
+        now.getDate() + 1,
+        0,
+        0,
+        1
+      );
+      timer = window.setTimeout(() => {
+        refresh();
+        scheduleMidnight();
+      }, Math.max(1000, nextMidnight.getTime() - now.getTime()));
+    };
+    const onVisibility = () => {
+      if (document.visibilityState !== "hidden") refresh();
+    };
+    document.addEventListener("visibilitychange", onVisibility);
+    window.addEventListener("focus", onVisibility);
+    scheduleMidnight();
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
+      document.removeEventListener("visibilitychange", onVisibility);
+      window.removeEventListener("focus", onVisibility);
+    };
+  }, []);
+
   if (today === null || activeMonth === null || activeDate === null) {
     return (
       <div className="flex flex-col gap-stack-gap p-container-margin" aria-busy="true">
@@ -163,6 +186,8 @@ export default function CalendarHome() {
         tabs={<CalendarModeToggle />}
       />
 
+      <OnboardingHost />
+
       {viewMode === "week" && <WeekStrip todayIso={today} />}
 
       {viewMode === "month" ? (
@@ -174,7 +199,7 @@ export default function CalendarHome() {
           {/* P0-04: KPIs are "as of today" — never the selected day, or the
               projection/days-left jump whenever a past day is tapped. */}
           <KpiCard yearMonth={activeMonth} todayIso={today} />
-          {monthBudget !== undefined && !monthBudget.found && <BudgetGhostCard />}
+          <BudgetSuggestionCard yearMonth={activeMonth} todayIso={today} />
           <div className="vt-grid">
             <CalendarGrid yearMonth={activeMonth} todayIso={undefined} />
           </div>
@@ -191,7 +216,6 @@ export default function CalendarHome() {
         </div>
       )}
 
-      <OnboardingHost />
     </div>
   );
 }

@@ -19,6 +19,7 @@ import {
 } from "lucide-react";
 import { useLiveSettings, useLiveAllTransactions, useLiveCategories } from "@/services/storage/live";
 import { useRepository } from "@/components/providers/StorageProvider";
+import { useChromeSettingsStore } from "@/stores/useChromeSettingsStore";
 import { useThemeStore } from "@/stores/useThemeStore";
 import { usePrivacyShield } from "@/hooks/usePrivacyShield";
 import { PersistenceBanner } from "@/components/settings/PersistenceBanner";
@@ -51,9 +52,19 @@ export default function SettingsPage() {
 
   const isReduceTransparency =
     liveSettings?.reduceTransparency ?? reduceTransparency;
-  const isHapticsEnabled = liveSettings?.hapticFeedbackEnabled ?? true;
-  // Tier-3 audio tick (P2-10): default OFF, legacy rows resolve to false.
-  const isAudioTickEnabled = liveSettings?.audioTickEnabled ?? false;
+  // Haptics/audio come from the post-mount chrome snapshot so the always-on
+  // shell does not statically import the Dexie live-query seam (issue #5).
+  const isHapticsEnabled = useChromeSettingsStore(
+    (s) => s.hapticFeedbackEnabled
+  );
+  const isAudioTickEnabled =
+    useChromeSettingsStore((s) => s.audioTickEnabled) ?? false;
+  const setChromeHaptics = useChromeSettingsStore(
+    (s) => s.setHapticFeedbackEnabled
+  );
+  const setChromeAudioTick = useChromeSettingsStore(
+    (s) => s.setAudioTickEnabled
+  );
   const currentCurrency = (liveSettings?.currencyCode ?? "USD") as SupportedCurrency;
 
   const [isCurrencySheetOpen, setIsCurrencySheetOpen] = useState(false);
@@ -79,20 +90,24 @@ export default function SettingsPage() {
   };
 
   const handleToggleHaptics = async (checked: boolean) => {
+    const previous = isHapticsEnabled;
+    setChromeHaptics(checked);
     try {
       const repo = await getRepository();
       await repo.updateSettings({ hapticFeedbackEnabled: checked });
     } catch {
-      // Degrades silently
+      setChromeHaptics(previous);
     }
   };
 
   const handleToggleAudioTick = async (checked: boolean) => {
+    const previous = isAudioTickEnabled;
+    setChromeAudioTick(checked);
     try {
       const repo = await getRepository();
       await repo.updateSettings({ audioTickEnabled: checked });
     } catch {
-      // Degrades silently
+      setChromeAudioTick(previous);
     }
   };
 

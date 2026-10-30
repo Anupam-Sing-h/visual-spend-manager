@@ -1,5 +1,6 @@
 import { budgetProgress } from "@/utils/budgetProgress";
 import type { CategoryTreeItem } from "@/types/models";
+import { hasOverAllocation, hasOverTargetDescendant, isOverTarget } from "@/utils/budgetPlanning";
 
 /**
  * List-segment ordering + attention partition (P2-track List batch).
@@ -42,12 +43,12 @@ export function sortRoots(
 }
 
 /** Over-budget parents (category ladder, strictly ratio > 1). */
-export function overBudgetParents(
+export function overTargetParents(
   roots: readonly CategoryTreeItem[]
 ): CategoryTreeItem[] {
-  return roots.filter(
-    (r) =>
-      budgetProgress(r.totalMonthlySpentCents, r.totalBudgetCapCents).band ===
-      "over"
-  );
+  return roots.filter(isOverTarget);
+}
+
+export function categoryAttentionRoots(roots: readonly CategoryTreeItem[]): CategoryTreeItem[] {
+  return roots.filter((root) => isOverTarget(root) || hasOverTargetDescendant(root) || hasOverAllocation(root));
 }

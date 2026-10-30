@@ -51,6 +51,16 @@ describe("settings singleton (ADR-15 / FR-SET)", () => {
     expect(await getDatabase().appSettings.count()).toBe(1);
   });
 
+  it("persists and validates the optional budget-model notice marker without altering financial settings", async () => {
+    const before = await repo.getSettings();
+    const stamp = "2026-10-21T00:00:00.000Z";
+    await repo.updateSettings({ budgetModelNoticeDismissedAt: stamp });
+    expect(await repo.getSettings()).toEqual({ ...before, budgetModelNoticeDismissedAt: stamp });
+    await expect(repo.updateSettings({ budgetModelNoticeDismissedAt: "invalid" })).rejects.toBeInstanceOf(SchemaValidationError);
+    const snapshot = parseSnapshot(await repo.createBackupSnapshot());
+    expect(snapshot.data.settings.budgetModelNoticeDismissedAt).toBe(stamp);
+  });
+
   it("rejects contract-breaking patches (unknown currency, bad theme)", async () => {
     // hostile runtime payloads (cast past the compile-time union) must still
     // be stopped by the schema guard at the storage boundary
@@ -69,6 +79,7 @@ describe("settings singleton (ADR-15 / FR-SET)", () => {
 
 describe("vault serialization layer (TECH §5 envelope / §16 flow)", () => {
   it("createBackupSnapshot emits a parseable v4 envelope incl. base64 receipts", async () => {
+    await repo.updateSettings({ currencyCode: "EUR" });
     const cat = await repo.addCategoryNode({
       name: "Food",
       icon: "utensils",
@@ -93,7 +104,6 @@ describe("vault serialization layer (TECH §5 envelope / §16 flow)", () => {
       monthYear: "2026-08",
       totalBudgetCapCents: 300000,
     });
-    await repo.updateSettings({ currencyCode: "EUR" });
 
     const snapshot = await repo.createBackupSnapshot();
 

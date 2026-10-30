@@ -6,6 +6,7 @@ import { StorageProvider } from "@/components/providers/StorageProvider";
 import { PWAProvider } from "@/components/providers/PWAProvider";
 import { resetDatabaseForTests } from "@/services/storage/DexieDatabase";
 import { DexieRepository } from "@/services/storage/DexieRepository";
+import { useChromeSettingsStore } from "@/stores/useChromeSettingsStore";
 import { useThemeStore } from "@/stores/useThemeStore";
 
 function renderWithProviders(ui: React.ReactElement) {
@@ -21,6 +22,7 @@ function renderWithProviders(ui: React.ReactElement) {
 describe("Settings Main Screen & Toggle Wiring (S06-T01)", () => {
   beforeEach(async () => {
     await resetDatabaseForTests();
+    useChromeSettingsStore.getState().reset();
     const repo = new DexieRepository();
     await repo.getSettings();
     useThemeStore.setState({
@@ -59,19 +61,22 @@ describe("Settings Main Screen & Toggle Wiring (S06-T01)", () => {
     });
   });
 
-  it("changes currency via CurrencySelectSheet without conversion", async () => {
+  it("switches currency directly when the vault holds no amounts", async () => {
     renderWithProviders(<SettingsPage />);
 
-    expect(screen.getByTestId("settings-current-currency")).toHaveTextContent("USD ($)");
+    await waitFor(() => {
+      expect(screen.getByTestId("settings-current-currency")).toHaveTextContent(
+        "INR"
+      );
+    });
 
-    const currencyButton = screen.getByTestId("settings-currency-button");
-    fireEvent.click(currencyButton);
-
-    const inrOption = screen.getByTestId("currency-option-INR");
-    fireEvent.click(inrOption);
+    fireEvent.click(screen.getByTestId("settings-currency-button"));
+    fireEvent.click(screen.getByTestId("currency-option-USD"));
 
     await waitFor(() => {
-      expect(screen.getByTestId("settings-current-currency")).toHaveTextContent("INR (₹)");
+      expect(screen.getByTestId("settings-current-currency")).toHaveTextContent(
+        "USD ($)"
+      );
     });
   });
 

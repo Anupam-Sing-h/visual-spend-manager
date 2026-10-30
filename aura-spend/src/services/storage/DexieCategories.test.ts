@@ -399,7 +399,7 @@ describe("category tree + bottom-up rollups (TECH §8.3)", () => {
     expect(foodItem.depth).toBe(0);
     expect(foodItem.path).toBe("Food & Dining");
     expect(foodItem.totalMonthlySpentCents).toBe(1200 + 3000 + 500);
-    expect(foodItem.totalBudgetCapCents).toBe(130000);
+    expect(foodItem.totalBudgetCapCents).toBe(100000);
 
     const cafesItem = foodItem.children.find((c) => c.id === cafes.id)!;
     expect(cafesItem.depth).toBe(1);
@@ -415,8 +415,15 @@ describe("category tree + bottom-up rollups (TECH §8.3)", () => {
     const food = await addRoot({ monthlyBudgetCapCents: 80000 });
     await addChild(food.id, { monthlyBudgetCapCents: 20000 });
     const tree = await repo.getCategoryTree();
-    expect(tree[0]!.totalBudgetCapCents).toBe(100000);
+    expect(tree[0]!.totalBudgetCapCents).toBe(80000);
     expect(tree[0]!.totalMonthlySpentCents).toBe(0);
+  });
+
+  it("normalizes a legacy zero own target on the next category write", async () => {
+    const food = await addRoot({ monthlyBudgetCapCents: 0 });
+    await repo.updateCategoryNode(food.id, { name: "Updated food" });
+    const saved = (await repo.getAllCategoryNodes()).find((node) => node.id === food.id)!;
+    expect(saved.monthlyBudgetCapCents).toBeUndefined();
   });
 
   it("tombstoned transactions are excluded from rollups", async () => {

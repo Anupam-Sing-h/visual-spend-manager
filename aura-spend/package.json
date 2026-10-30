@@ -10,9 +10,11 @@
     "test": "cross-env VITE_CONFIG_NATIVE_IGNORE_WARNING=true vitest run",
     "test:watch": "vitest",
     "test:coverage": "cross-env VITE_CONFIG_NATIVE_IGNORE_WARNING=true vitest run --coverage",
+    "test:size": "node --test scripts/size-graphs.test.mjs",
     "e2e": "playwright test",
     "serve": "serve out -l 3000",
     "analyze": "cross-env ANALYZE=true next build",
+    "audit:size": "node scripts/audit-size.mjs",
     "size": "size-limit"
   },
   "dependencies": {
@@ -23,7 +25,7 @@
     "dexie-react-hooks": "^4.4.0",
     "lucide-react": "^1.33.0",
     "motion": "^13.1.1",
-    "next": "15.5.23",
+    "next": "15.5.28",
     "papaparse": "^5.6.0",
     "react": "19.1.0",
     "react-dom": "19.1.0",
@@ -36,9 +38,9 @@
   },
   "devDependencies": {
     "@eslint/eslintrc": "^3",
-    "@next/bundle-analyzer": "^15.5.23",
+    "@next/bundle-analyzer": "15.5.28",
     "@playwright/test": "^1.62.1",
-    "@size-limit/preset-app": "^11.2.0",
+    "@size-limit/file": "^11.2.0",
     "@tailwindcss/postcss": "^4",
     "@testing-library/jest-dom": "^7.0.1",
     "@testing-library/react": "^16.3.2",
@@ -52,7 +54,7 @@
     "axe-core": "^4.13.0",
     "cross-env": "^10.1.0",
     "eslint": "^9",
-    "eslint-config-next": "15.5.23",
+    "eslint-config-next": "15.5.28",
     "fake-indexeddb": "^6.2.5",
     "jsdom": "^29.1.1",
     "serve": "^14.2.6",
@@ -64,8 +66,11 @@
   "overrides": {
     "postcss": "^8.5.26",
     "nanoid": "^5.1.16",
-    "sharp": "^0.35.3",
-    "@puppeteer/browsers": "^3.2.1",
-    "browserslist": "^4.28.8"
+    "sharp": "^0.35.5",
+    "browserslist": "^4.28.8",
+    "serve": {
+      "compression": "1.8.2"
+    },
+    "zod@^4": "^4.6.6"
   }
 }

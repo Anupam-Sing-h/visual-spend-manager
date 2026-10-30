@@ -38,7 +38,10 @@ export function CategoryBrowser({
   }
 
   const roots = [...tree]
-    .filter((node) => !node.isArchived && node.depth === 0)
+    .filter(
+      (node) =>
+        !node.isArchived && node.depth === 0 && node.systemKey === undefined
+    )
     .sort((a, b) => a.orderIndex - b.orderIndex);
 
   const openParent =
@@ -89,7 +92,10 @@ export function CategoryBrowser({
           {roots.map((root) => {
             const Icon = categoryIcon(root.icon);
             const children = root.children.filter(
-              (child) => child.depth <= MAX_BROWSE_DEPTH && !child.isArchived
+              (child) =>
+                child.depth <= MAX_BROWSE_DEPTH &&
+                !child.isArchived &&
+                child.systemKey === undefined
             );
             const isEmpty = children.length === 0;
             return (
@@ -124,7 +130,12 @@ export function CategoryBrowser({
       ) : (
         <div role="group" aria-label={`Sub-categories of ${openParent.name}`} className="grid grid-cols-3 gap-2">
           {openParent.children
-            .filter((child) => child.depth <= MAX_BROWSE_DEPTH && !child.isArchived)
+            .filter(
+              (child) =>
+                child.depth <= MAX_BROWSE_DEPTH &&
+                !child.isArchived &&
+                child.systemKey === undefined
+            )
             .map((child) => {
               const Icon = categoryIcon(child.icon);
               return (
@@ -149,8 +160,12 @@ export function CategoryBrowser({
                 </button>
               );
             })}
-          {openParent.children.filter((c) => c.depth <= MAX_BROWSE_DEPTH && !c.isArchived)
-            .length === 0 && (
+          {openParent.children.filter(
+            (c) =>
+              c.depth <= MAX_BROWSE_DEPTH &&
+              !c.isArchived &&
+              c.systemKey === undefined
+          ).length === 0 && (
             <p className="col-span-3 py-4 text-center text-body text-text-secondary">
               No sub-categories here yet.
             </p>

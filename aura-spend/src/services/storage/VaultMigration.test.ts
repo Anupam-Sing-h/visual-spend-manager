@@ -115,6 +115,11 @@ describe("Vault Snapshot Migration & Restore (S06-T06)", () => {
   });
 
   it("round-trip: createBackupSnapshot -> clearAllData -> restoreFromSnapshot recovers identical dataset", async () => {
+    // #28 guard: change denomination before amounts exist, then seed data.
+    await repo.updateSettings({
+      currencyCode: "EUR",
+      theme: "twilight-slate",
+    });
     // Seed initial data
     const cat = await repo.addCategoryNode({
       name: "Transport",
@@ -137,11 +142,6 @@ describe("Vault Snapshot Migration & Restore (S06-T06)", () => {
       type: "image/jpeg",
     }) as unknown as Blob;
     await repo.attachReceipt(tx.id, blob, "image/jpeg");
-
-    await repo.updateSettings({
-      currencyCode: "EUR",
-      theme: "twilight-slate",
-    });
 
     // 1. Snapshot
     const snapshot = await repo.createBackupSnapshot();

@@ -108,6 +108,17 @@ describe("parentOptionsFor (S04-T03/T07)", () => {
     expect(canAttachTo([root, orphan, child], orphan.id, root.id)).toBe(true);
   });
 
+  it("never offers the system category as a parent", () => {
+    const system = node({ name: "Uncategorized", systemKey: "uncategorized" });
+    const food = node({ name: "Food" });
+
+    expect(parentOptionsFor([system, food]).map((o) => o.label)).toEqual([
+      "Top level (new group)",
+      "Food",
+    ]);
+    expect(canAttachTo([system, food], food.id, system.id)).toBe(false);
+  });
+
   it("canAttachTo mirrors the repository cycle guard", () => {
     const a = node({ name: "A" });
     const b = node({ name: "B", parentId: a.id });

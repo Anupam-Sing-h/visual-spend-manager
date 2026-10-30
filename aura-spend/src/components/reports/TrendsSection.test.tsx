@@ -15,6 +15,7 @@ let catId: string;
 beforeEach(async () => {
   await resetDatabaseForTests();
   repo = new DexieRepository();
+  await repo.updateSettings({ currencyCode: "USD" });
   localStorage.clear();
   useAppStore.setState({
     activeMonth: null,
@@ -42,6 +43,15 @@ async function renderTrends() {
 }
 
 describe("TrendsSection velocity buckets (S05-T07)", () => {
+  it("stored zero month budget renders no cumulative ceiling", async () => {
+    await repo.setMonthlyBudget({ monthYear: "2026-08", totalBudgetCapCents: 0 });
+    await renderTrends();
+    const user = userEvent.setup();
+    await user.click(screen.getByTestId("pace-mode-month"));
+    await screen.findByTestId("cumulative-line");
+    expect(screen.queryByTestId("cumulative-line-ceiling")).not.toBeInTheDocument();
+  });
+
   it("bucket averages proven on fixtures spanning full weeks", async () => {
     // Week Mon 2026-08-10 .. Sun 2026-08-16: Mon–Fri 5×$100, Sat–Sun 2×$200
     for (let d = 10; d <= 14; d++) {

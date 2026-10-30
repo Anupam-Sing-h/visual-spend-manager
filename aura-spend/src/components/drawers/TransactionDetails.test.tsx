@@ -23,6 +23,7 @@ beforeEach(async () => {
   vi.setSystemTime(new Date(`${TODAY}T12:00:00`));
   await resetDatabaseForTests();
   repo = new DexieRepository();
+  await repo.updateSettings({ currencyConfirmedAt: "2026-08-01T00:00:00.000Z" });
   useAppStore.setState({
     activeMonth: TODAY.slice(0, 7),
     activeDate: TODAY,

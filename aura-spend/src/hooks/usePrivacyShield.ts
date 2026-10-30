@@ -1,8 +1,8 @@
 "use client";
 
 import { useEffect, useState, useCallback } from "react";
-import { useLiveSettings } from "@/services/storage/live";
 import { createStorageAdapter } from "@/components/providers/StorageProvider";
+import { useChromeSettingsStore } from "@/stores/useChromeSettingsStore";
 import { useThemeStore } from "@/stores/useThemeStore";
 
 /**
@@ -23,12 +23,22 @@ export interface PrivacyShieldState {
 }
 
 export function usePrivacyShield(): PrivacyShieldState {
-  const liveSettings = useLiveSettings();
+  // StorageProvider hydrates this snapshot post-mount; importing
+  // `useLiveSettings` here would pull Dexie into the root layout's initial
+  // graph (issue #5). The theme store covers the pre-hydration window.
+  const hydrated = useChromeSettingsStore((s) => s.hydrated);
+  const hydratedShield = useChromeSettingsStore(
+    (s) => s.privacyShieldEnabled
+  );
+  const setHydratedShield = useChromeSettingsStore(
+    (s) => s.setPrivacyShieldEnabled
+  );
   const storeShield = useThemeStore((s) => s.privacyShield);
   const setStoreShield = useThemeStore((s) => s.setPrivacyShield);
 
-  // Settings row is authoritative; store provides immediate optimistic sync
-  const enabled = liveSettings?.privacyShieldEnabled ?? storeShield;
+  // Settings row is authoritative once hydrated; the theme store provides
+  // immediate optimistic sync before the snapshot arrives.
+  const enabled = hydrated ? hydratedShield : storeShield;
 
   const [isAppHidden, setIsAppHidden] = useState<boolean>(false);
 
@@ -66,17 +76,20 @@ export function usePrivacyShield(): PrivacyShieldState {
 
   const setEnabled = useCallback(
     async (nextEnabled: boolean) => {
+      const previous = enabled;
       setStoreShield(nextEnabled);
+      setHydratedShield(nextEnabled);
       try {
         const repo = await createStorageAdapter();
         await repo.updateSettings({ privacyShieldEnabled: nextEnabled });
       } catch (err) {
         // Rollback optimistic state if write fails
-        setStoreShield(liveSettings?.privacyShieldEnabled ?? false);
+        setStoreShield(previous);
+        setHydratedShield(previous);
         throw err;
       }
     },
-    [liveSettings?.privacyShieldEnabled, setStoreShield]
+    [enabled, setHydratedShield, setStoreShield]
   );
 
   const toggle = useCallback(async () => {

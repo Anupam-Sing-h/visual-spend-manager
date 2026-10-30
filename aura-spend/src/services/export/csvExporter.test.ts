@@ -94,17 +94,24 @@ describe("CSV Export Engine (S06-T09 · TECH §14.1 · PRD FR-RPT-01)", () => {
     expect(csv.charCodeAt(0)).toBe(0xfeff);
   });
 
+  it("stamps the vault currency on every exported row (issue #28)", () => {
+    const csv = generateCsvContent(transactions, categories, "INR");
+    expect(csv).toContain("Amount,Currency");
+    expect(csv).toContain("4.50,INR");
+    expect(csv).toContain("1500.00,INR");
+  });
+
   it("formats transactions with proper RFC-4180 escaping and skips deleted records", () => {
     const csv = generateCsvContent(transactions, categories);
 
     // Headers
-    expect(csv).toContain("Date,Time,Type,Category,Note,Tags,Amount");
+    expect(csv).toContain("Date,Time,Type,Category,Note,Tags,Amount,Currency");
 
     // Row 1: quoted note with comma
-    expect(csv).toContain('2026-08-15,09:30,expense,Food & Dining > Coffee & Cafes,"Latte, croissant & tip",breakfast; cafe,4.50');
+    expect(csv).toContain('2026-08-15,09:30,expense,Food & Dining > Coffee & Cafes,"Latte, croissant & tip",breakfast; cafe,4.50,USD');
 
     // Row 2: escaped double quotes in note
-    expect(csv).toContain('2026-08-01,,income,Food & Dining,"Salary payment with ""bonus""",,1500.00');
+    expect(csv).toContain('2026-08-01,,income,Food & Dining,"Salary payment with ""bonus""",,1500.00,USD');
 
     // Tombstoned tx should NOT be in the exported rows
     expect(csv).not.toContain("tx-deleted");

@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { ImagePlus, X } from "lucide-react";
+import { format, parseISO } from "date-fns";
+import { CalendarDays, ImagePlus, X } from "lucide-react";
 import { cn } from "@/lib/cn";
 import { isAllowedReceiptMime } from "@/utils/validation";
 
@@ -27,6 +28,72 @@ interface TransactionDetailsFieldsProps {
   onReceiptFileChange: (file: File | null) => void;
   /** Surfaced intake/validation error lines. */
   onError?: () => void;
+  /** The edit sheet keeps the date outside its optional-details disclosure. */
+  showDate?: boolean;
+}
+
+/** Date override shared by Quick-Log and the edit sheet's context strip. */
+export function TransactionDateField({
+  value,
+  onChange,
+}: {
+  value: string;
+  onChange: (date: string) => void;
+}) {
+  return (
+    <label className="flex items-center justify-between gap-2 text-body text-text-secondary">
+      Date
+      <input
+        type="date"
+        value={value}
+        onChange={(event) => {
+          if (/^\d{4}-\d{2}-\d{2}$/.test(event.target.value)) {
+            onChange(event.target.value);
+          }
+        }}
+        data-testid="details-date"
+        className="min-h-9 rounded-lg border border-hairline bg-canvas px-2 text-body tabular text-text-primary"
+      />
+    </label>
+  );
+}
+
+export function TransactionDateChip({
+  value,
+  onChange,
+}: {
+  value: string;
+  onChange: (date: string) => void;
+}) {
+  const label = /^\d{4}-\d{2}-\d{2}$/.test(value)
+    ? format(parseISO(value), "d MMM yyyy")
+    : "Pick date";
+
+  return (
+    <label className="relative flex min-h-11 shrink-0 items-center gap-1.5 rounded-full border border-hairline bg-card px-3 text-body text-text-primary transition-colors focus-within:ring-2 focus-within:ring-accent/60">
+      <CalendarDays
+        size={14}
+        strokeWidth={1.5}
+        aria-hidden="true"
+        className="text-text-secondary"
+      />
+      <span aria-hidden="true" className="tabular">
+        {label}
+      </span>
+      <input
+        type="date"
+        value={value}
+        onChange={(event) => {
+          if (/^\d{4}-\d{2}-\d{2}$/.test(event.target.value)) {
+            onChange(event.target.value);
+          }
+        }}
+        aria-label="Date"
+        data-testid="details-date"
+        className="absolute inset-0 h-full w-full cursor-pointer opacity-0"
+      />
+    </label>
+  );
 }
 
 const RECURRENCE_OPTIONS: Array<{ value: RecurrenceChoice; label: string }> = [
@@ -51,6 +118,7 @@ export function TransactionDetailsFields({
   receiptFile,
   onReceiptFileChange,
   onError,
+  showDate = true,
 }: TransactionDetailsFieldsProps) {
   const [receiptError, setReceiptError] = useState<string | null>(null);
   const [tagError, setTagError] = useState<string | null>(null);
@@ -125,20 +193,12 @@ export function TransactionDetailsFields({
   return (
     <div className="flex flex-col gap-stack-gap rounded-card border border-hairline bg-card p-card-padding">
       {/* Date override */}
-      <label className="flex items-center justify-between gap-2 text-body text-text-secondary">
-        Date
-        <input
-          type="date"
+      {showDate && (
+        <TransactionDateField
           value={state.date}
-          onChange={(event) => {
-            if (/^\d{4}-\d{2}-\d{2}$/.test(event.target.value)) {
-              onChange({ date: event.target.value });
-            }
-          }}
-          data-testid="details-date"
-          className="min-h-9 rounded-lg border border-hairline bg-canvas px-2 text-body tabular text-text-primary"
+          onChange={(date) => onChange({ date })}
         />
-      </label>
+      )}
 
       {/* Note */}
       <div>

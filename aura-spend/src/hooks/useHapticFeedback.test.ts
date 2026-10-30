@@ -1,16 +1,14 @@
 import { renderHook, act } from "@testing-library/react";
 import { describe, expect, it, vi, beforeEach, afterEach } from "vitest";
 import { useHapticFeedback } from "./useHapticFeedback";
-import { resetDatabaseForTests } from "@/services/storage/DexieDatabase";
-import * as liveModule from "@/services/storage/live";
-import type { AppSettingsRecord } from "@/types/models";
+import { useChromeSettingsStore } from "@/stores/useChromeSettingsStore";
 
 describe("useHapticFeedback — Device Degradation & Tactile Matrix (S07-T09 · Audit #6)", () => {
   const originalVibrate = navigator.vibrate;
 
-  beforeEach(async () => {
+  beforeEach(() => {
     vi.clearAllMocks();
-    await resetDatabaseForTests();
+    useChromeSettingsStore.getState().reset();
   });
 
   afterEach(() => {
@@ -25,10 +23,12 @@ describe("useHapticFeedback — Device Degradation & Tactile Matrix (S07-T09 · 
   describe("Tier 1: Hardware-Supported Devices (Android Chromium)", () => {
     beforeEach(() => {
       navigator.vibrate = vi.fn().mockReturnValue(true);
-      vi.spyOn(liveModule, "useLiveSettings").mockReturnValue({
-        id: "app-settings",
+      useChromeSettingsStore.setState({
+        hydrated: true,
         hapticFeedbackEnabled: true,
-      } as unknown as AppSettingsRecord);
+        audioTickEnabled: undefined,
+        privacyShieldEnabled: false,
+      });
     });
 
     it("reports vibrationSupported: true when navigator.vibrate exists", () => {
@@ -66,10 +66,12 @@ describe("useHapticFeedback — Device Degradation & Tactile Matrix (S07-T09 · 
     beforeEach(() => {
       // @ts-expect-error simulate iOS Safari / Desktop environment without navigator.vibrate
       delete navigator.vibrate;
-      vi.spyOn(liveModule, "useLiveSettings").mockReturnValue({
-        id: "app-settings",
+      useChromeSettingsStore.setState({
+        hydrated: true,
         hapticFeedbackEnabled: true,
-      } as unknown as AppSettingsRecord);
+        audioTickEnabled: undefined,
+        privacyShieldEnabled: false,
+      });
     });
 
     it("gracefully sets vibrationSupported: false and safely no-ops without throwing", () => {
@@ -89,10 +91,12 @@ describe("useHapticFeedback — Device Degradation & Tactile Matrix (S07-T09 · 
   describe("User Preference Switch (Disabled in Settings)", () => {
     beforeEach(() => {
       navigator.vibrate = vi.fn().mockReturnValue(true);
-      vi.spyOn(liveModule, "useLiveSettings").mockReturnValue({
-        id: "app-settings",
+      useChromeSettingsStore.setState({
+        hydrated: true,
         hapticFeedbackEnabled: false,
-      } as unknown as AppSettingsRecord);
+        audioTickEnabled: undefined,
+        privacyShieldEnabled: false,
+      });
     });
 
     it("suppresses all vibration calls when hapticFeedbackEnabled is false", () => {
@@ -192,10 +196,12 @@ describe("useHapticFeedback — Tier 3 audio tick (P2-10)", () => {
   });
 
   function mockSettings(flags: { hapticFeedbackEnabled: boolean; audioTickEnabled?: boolean }) {
-    vi.spyOn(liveModule, "useLiveSettings").mockReturnValue({
-      id: "app-settings",
-      ...flags,
-    } as unknown as AppSettingsRecord);
+    useChromeSettingsStore.setState({
+      hydrated: true,
+      hapticFeedbackEnabled: flags.hapticFeedbackEnabled,
+      audioTickEnabled: flags.audioTickEnabled,
+      privacyShieldEnabled: false,
+    });
   }
 
   it("tap fires a ≤30ms blip in the tap voice when enabled", () => {

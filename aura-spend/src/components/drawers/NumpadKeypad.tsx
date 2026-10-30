@@ -17,6 +17,7 @@ interface NumpadKeypadProps {
   onDisplayChange: (next: string) => void;
   /** Fired on rejected presses (constraint hit) so parents can shake. */
   onInvalidKey?: () => void;
+  compact?: boolean;
 }
 
 /**
@@ -28,7 +29,7 @@ interface NumpadKeypadProps {
  * (Tier 2 — always present). The display string is owned by the parent and
  * transformed ONLY through the pure input machine.
  */
-export function NumpadKeypad({ display, onDisplayChange, onInvalidKey }: NumpadKeypadProps) {
+export function NumpadKeypad({ display, onDisplayChange, onInvalidKey, compact = false }: NumpadKeypadProps) {
   const haptics = useHapticFeedback();
 
   function handleKey(key: KeypadKey) {
@@ -48,7 +49,10 @@ export function NumpadKeypad({ display, onDisplayChange, onInvalidKey }: NumpadK
       role="group"
       aria-label="Amount keypad"
       data-testid="numpad"
-      className="mx-auto grid w-full max-w-sm grid-cols-3 gap-2"
+      className={cn(
+        "mx-auto grid w-full grid-cols-3",
+        compact ? "max-w-[20rem] gap-1.5" : "max-w-sm gap-2"
+      )}
     >
       {KEY_ROWS.flatMap((row) =>
         row.map((key) => {
@@ -61,7 +65,8 @@ export function NumpadKeypad({ display, onDisplayChange, onInvalidKey }: NumpadK
               data-testid={`key-${key}`}
               onClick={() => handleKey(key)}
               className={cn(
-                "flex h-16 items-center justify-center rounded-xl border border-hairline bg-card text-currency font-medium tabular text-text-primary transition-colors active:bg-hairline",
+                "flex items-center justify-center rounded-xl border border-hairline bg-card text-currency font-medium tabular text-text-primary transition-colors active:bg-hairline",
+                compact ? "h-14" : "h-16",
                 isBackspace && "text-text-secondary"
               )}
             >

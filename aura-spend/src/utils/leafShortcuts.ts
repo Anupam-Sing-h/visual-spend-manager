@@ -52,6 +52,7 @@ export function computeLeafShortcuts(
     (category) =>
       !category.isDeleted &&
       !category.isArchived &&
+      category.systemKey === undefined &&
       !parentsOfLive.has(category.id)
   );
   if (candidates.length === 0) return [];

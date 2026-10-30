@@ -61,16 +61,16 @@ describe("BudgetBar", () => {
   it("over-budget accessible name says so explicitly", () => {
     render(<BudgetBar spentCents={65_000} capCents={50_000} label="Cafes" />);
     expect(
-      screen.getByRole("progressbar", { name: /Cafes: 130%.*over budget/i })
+      screen.getByRole("progressbar", { name: /Cafes: 130%.*over category target/i })
     ).toBeInTheDocument();
   });
 });
 
 describe("BudgetBar overflow (P2-05)", () => {
-  it("exactly-at-budget stays near with no overflow mark", () => {
+  it("exactly-at-target is at limit with no overflow mark", () => {
     render(<BudgetBar spentCents={100_000} capCents={100_000} label="Exact" />);
     const bar = screen.getByTestId("budget-bar-Exact");
-    expect(bar).toHaveAttribute("data-band", "near");
+    expect(bar).toHaveAttribute("data-band", "limit");
     expect(bar).toHaveAttribute("data-overflow", "false");
     expect(
       screen.queryByTestId("budget-bar-Exact-overflow")
