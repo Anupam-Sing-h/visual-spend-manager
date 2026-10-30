@@ -10,5 +10,4 @@ export default report.routes.map((route) => ({
   path: route.files.map((file) => staged.get(file)),
   limit: route.limit,
   gzip: true,
-  running: false,
 }));

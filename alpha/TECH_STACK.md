@@ -136,6 +136,7 @@ All decisions below are final unless reopened via the Sprint gates noted in §14
 | ADR-14 | Receipt media as IndexedDB Blob rows (`receiptBlobs` table) | Fix | Base64-at-rest inflates storage/sync ~33%; IDB handles Blobs natively |
 | ADR-15 | Settings as singleton row `app-settings` | Fix | Eliminates v3.1 schema/type mismatch |
 | ADR-16 | Defer `@supabase/*`, Recharts, jsPDF installs until their sprint/gate | Defer | Zero dead weight in Phase 1 bundle |
+| ADR-17 | Use `@size-limit/file` instead of `@size-limit/preset-app` for byte gates | Adopt, owner 2026-10-30 | Keep the four route gzip limits and staged script graphs. Remove the time plugin, its download-time reporting and the Puppeteer/Zod 3 chain. Remove the unused `running` option; validate identical bytes and over-limit failure behavior. |
 
 ---
 
@@ -872,7 +873,7 @@ npm i dexie dexie-react-hooks zustand valibot date-fns \
 npm i -D vitest @vitest/coverage-v8 jsdom \
       @testing-library/react @testing-library/user-event @testing-library/jest-dom \
       fake-indexeddb @playwright/test axe-core \
-      @types/papaparse @next/bundle-analyzer size-limit @size-limit/preset-app
+      @types/papaparse @next/bundle-analyzer size-limit @size-limit/file
 
 # 4. Gated / deferred installs — run ONLY at their sprint gate
 #    Sprint 05 (if SVG kit insufficient): npm i recharts

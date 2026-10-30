@@ -5,7 +5,7 @@ AuraSpend is a calendar-centric personal expense PWA. Phase 1 runs fully offline
 ## Start here
 
 1. Check the current branch, worktree, working changes and staged files. Preserve unrelated work. Recheck immediately before any authorized commit.
-2. For unfinished work or a new issue, read [the latest known handoff](alpha/HANDOFF_2026-10-27_ISSUE_21_ACCEPTANCE.md) and any newer relevant handoff. Verify its claims against live Git state. A next-chat prompt authorizes research and a written plan only.
+2. For unfinished work or a new issue, read [the latest known handoff](alpha/HANDOFF_2026-10-31_DEPENDENCY_READINESS.md) and any newer relevant handoff. Verify its claims against live Git state. A next-chat prompt authorizes research and a written plan only.
 3. Use the document index below to read only the references relevant to the task. Resolve product and engineering conflicts in this order: PRD, TECH_STACK, DEVOPS, sprint files, then design references. Handoffs and reports record evidence; they do not replace those specifications or grant new approval.
 4. Before implementing a feature, delegate scoped research into existing behavior, the proposal and affected dependencies. Present a written plan and obtain explicit owner approval. Surface unresolved decisions and ADR prerequisites; only the owner can rescope them.
 
@@ -99,10 +99,11 @@ Use these for visual acceptance within the approved product scope and frozen-the
 
 ### Handoffs and continuation prompts
 
-Start with the latest relevant handoff, then follow predecessors only as needed. Older next-task recommendations can be superseded. Read the current #21 handoff for acceptance evidence and remaining checks; the #5 record retains its separate browser-acceptance scope.
+Start with the latest relevant handoff, then follow predecessors only as needed. Older next-task recommendations can be superseded. Read the dependency-readiness handoff for current acceptance and publication status; the earlier #21 and #5 records preserve their historical evidence.
 
 | Topic | Handoffs and prompts |
 | --- | --- |
+| Current dependency and browser readiness | [2026-10-31 repair acceptance and publication](alpha/HANDOFF_2026-10-31_DEPENDENCY_READINESS.md) |
 | Current #21 acceptance and onboarding test | [2026-10-27 acceptance handoff](alpha/HANDOFF_2026-10-27_ISSUE_21_ACCEPTANCE.md) |
 | Issue #5, latest known app handoff | [2026-10-22 local repair, updated for 2026-10-23 integration](alpha/HANDOFF_2026-10-22_ISSUE_5_LOCAL.md) |
 | Issue #21 | [2026-10-22 local closeout](alpha/HANDOFF_2026-10-22_ISSUE_21_LOCAL.md) |

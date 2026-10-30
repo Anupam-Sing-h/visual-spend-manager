@@ -1,147 +1,110 @@
 import { expect, test } from "@playwright/test";
 import { confirmCurrencyIfPresent, dismissOnboardingIfPresent, openQuickLogDrawer } from "./helpers";
 
-/**
- * PRD Audit #4 — Offline Resilience & Airplane-Mode Journey (S07-T05).
- * Contractual Requirement:
- * 1. Airplane-mode cold boot & tab navigation with zero network requests.
- * 2. 2-Tap quick logging, category creation, and reports browsing while offline.
- * 3. Hard reload while offline — 100% data persistence in IndexedDB.
- * 4. Flappy-network chaos tolerance with zero corrupt states.
- */
-
 test.describe("PRD Audit #4 — Offline Resilience (S07-T05)", () => {
-  test("complete airplane-mode offline journey with hard reload persistence", async ({
-    context,
-    page,
-  }) => {
-    // 1. Initial boot & wait for service worker precaching to complete
-    page.on("console", (msg) => console.log("[BROWSER]", msg.type(), msg.text()));
-    page.on("pageerror", (err) => console.log("[PAGE_ERROR]", err.message));
-
+  test("complete airplane-mode offline journey with hard reload persistence", async ({ context, page }) => {
     await page.goto("/");
     await expect(page.getByTestId("calendar-grid")).toBeVisible();
     await dismissOnboardingIfPresent(page);
-
-    // Ensure all Serwist precache downloads are fully finished
     await page.waitForLoadState("networkidle");
     await page.evaluate(async () => {
-      if ("serviceWorker" in navigator) {
-        await navigator.serviceWorker.ready;
+      await navigator.serviceWorker.ready;
+      if (!navigator.serviceWorker.controller) {
+        await new Promise<void>((resolve) => {
+          navigator.serviceWorker.addEventListener("controllerchange", () => resolve(), { once: true });
+        });
       }
     });
-    await page.waitForTimeout(1000);
-
-    // 2. Go completely offline (Airplane Mode)
     await context.setOffline(true);
 
-    // 3. Offline tab navigation to Categories & create an offline category
     await page.getByTestId("tab-categories").click();
-    await page.waitForURL((url) => url.pathname === "/categories");
     await expect(page.getByTestId("manager-root")).toBeVisible();
-
-    const addCategoryBtn = page.getByTestId("categories-create-fab");
-    await expect(addCategoryBtn).toBeVisible();
-    await addCategoryBtn.click();
-
-    await expect(page.getByTestId("category-edit-drawer")).toBeVisible();
+    await page.getByTestId("categories-create-fab").click();
     await confirmCurrencyIfPresent(page, page.getByTestId("drawer-name"));
     await page.getByTestId("drawer-name").fill("Offline Coffee");
+    const parent = page.getByTestId("drawer-parent");
+    await parent.selectOption({ index: 1 });
+    const parentId = await parent.inputValue();
     await page.getByTestId("drawer-save").click();
-    await expect(page.getByTestId("category-edit-drawer")).toBeHidden({ timeout: 5000 });
+    await expect(page.getByTestId("category-edit-drawer")).toBeHidden({ timeout: 15000 });
 
-    // 4. Return to Calendar and execute 2-tap quick log
     await page.getByTestId("tab-calendar").click();
-    await page.waitForURL((url) => url.pathname === "/");
-    await expect(page.getByTestId("calendar-grid")).toBeVisible();
-
-    const fab = page.getByTestId("fab");
-    await expect(fab).toBeVisible();
     await openQuickLogDrawer(page);
-
-    // Keypad: enter 42.50
-    await page.getByTestId("key-4").click();
-    await page.getByTestId("key-2").click();
-    await page.getByTestId("key-.").click();
-    await page.getByTestId("key-5").click();
-
-    // Select category: browse taxonomy to our new category or tap leaf chip
-    const chipCount = await page.getByTestId("leaf-chip").count();
-    if (chipCount > 0) {
-      await page.getByTestId("leaf-chip").first().click();
-    } else {
-      await page.getByTestId("browse-toggle").click();
-      const parentTile = page.getByTestId("browse-parent").first();
-      if ((await parentTile.count()) > 0) {
-        await parentTile.click();
-        const leaf = page.getByTestId("browse-leaf").first();
-        await leaf.click();
-      }
+    for (const key of ["4", "2", ".", "5", "0"]) {
+      await page.getByTestId(`key-${key}`).click();
     }
+    await page.getByTestId("browse-toggle").click();
+    await page.getByTestId("browse-parent").and(page.locator(`[data-category-id="${parentId}"]`)).click();
+    await page.getByTestId("browse-leaf").filter({ hasText: "Offline Coffee" }).click();
+    await expect(page.getByTestId("sheet-content")).toBeHidden({ timeout: 15000 });
 
-    // 5. Navigate to Reports and switch sub-tabs while offline
     await page.getByTestId("tab-reports").click();
-    await page.waitForURL((url) => url.pathname === "/reports");
-    await expect(page.locator("#reports-tab-overview")).toBeVisible();
-
-    const categoriesSubTab = page.locator("#reports-tab-categories");
-    await categoriesSubTab.click();
-    await expect(categoriesSubTab).toHaveAttribute("aria-selected", "true");
-
-    const trendsSubTab = page.locator("#reports-tab-trends");
-    await trendsSubTab.click();
-    await expect(trendsSubTab).toHaveAttribute("aria-selected", "true");
-
-    // 6. Navigate to Settings while offline
+    await expect(page.getByTestId("reports-header")).toBeVisible();
+    for (const section of ["categories", "trends"]) {
+      const tab = page.locator(`#reports-tab-${section}`);
+      await tab.click();
+      await expect(tab).toHaveAttribute("aria-selected", "true");
+    }
     await page.getByTestId("tab-settings").click();
-    await page.waitForURL((url) => url.pathname === "/settings");
     await expect(page.getByTestId("settings-vault-card")).toBeVisible();
-
-    // 7. Hard reload while strictly offline
     await page.reload();
-
-    // 8. Verify shell and settings mount cleanly from IndexedDB post-reload
     await expect(page.getByTestId("settings-vault-card")).toBeVisible();
 
-    // Return to Calendar & verify grid is intact
-    await page.getByTestId("tab-calendar").click();
-    await expect(page.getByTestId("calendar-grid")).toBeVisible();
-
-    // Re-enable online state
+    await page.goto("/ledger");
+    const row = page.getByTestId("ledger-row-button");
+    await expect(row).toHaveCount(1, { timeout: 15000 });
+    await expect(row).toContainText("Offline Coffee");
+    await expect(row.getByTestId("ledger-row-amount")).toContainText("42.50");
+    await page.reload();
+    await expect(row).toHaveCount(1, { timeout: 15000 });
+    await expect(row).toContainText("Offline Coffee");
+    await expect(row.getByTestId("ledger-row-amount")).toContainText("42.50");
     await context.setOffline(false);
   });
 
-  test("flappy-network chaos variant: toggling connectivity does not corrupt state", async ({
-    context,
-    page,
-  }) => {
+  test("flappy-network chaos variant: toggling connectivity does not duplicate an expense", async ({ context, page }) => {
     await page.goto("/");
     await expect(page.getByTestId("calendar-grid")).toBeVisible();
     await dismissOnboardingIfPresent(page);
-
+    await openQuickLogDrawer(page);
+    for (const key of ["7", ".", "5", "0"]) {
+      await page.getByTestId(`key-${key}`).click();
+    }
+    await page.getByTestId("quick-log-save-button").click();
+    await expect(page.getByTestId("sheet-content")).toBeHidden({ timeout: 15000 });
     await page.waitForLoadState("networkidle");
     await page.evaluate(async () => {
-      if ("serviceWorker" in navigator) {
-        await navigator.serviceWorker.ready;
+      await navigator.serviceWorker.ready;
+      if (!navigator.serviceWorker.controller) {
+        await new Promise<void>((resolve) => {
+          navigator.serviceWorker.addEventListener("controllerchange", () => resolve(), { once: true });
+        });
       }
     });
-    await page.waitForTimeout(1000);
 
-    // Flappy cycle: toggle offline -> navigate -> toggle online -> navigate -> toggle offline
     await context.setOffline(true);
     await page.getByTestId("tab-reports").click();
-    await page.waitForURL((url) => url.pathname === "/reports");
-
-    await context.setOffline(false);
+    await expect(page.getByTestId("reports-header")).toBeVisible();
+    await Promise.all([
+      page.waitForEvent("load"),
+      context.setOffline(false),
+    ]);
     await page.getByTestId("tab-categories").click();
-    await page.waitForURL((url) => url.pathname === "/categories");
-
+    await expect(page.getByTestId("manager-root")).toBeVisible();
     await context.setOffline(true);
     await page.getByTestId("tab-calendar").click();
     await expect(page.getByTestId("calendar-grid")).toBeVisible();
+    await Promise.all([
+      page.waitForEvent("load"),
+      context.setOffline(false),
+    ]);
 
-    // Clean recovery back to online
-    await context.setOffline(false);
-    await expect(page.getByTestId("calendar-grid")).toBeVisible();
+    await page.goto("/ledger");
+    const row = page.getByTestId("ledger-row-button");
+    await expect(row).toHaveCount(1, { timeout: 15000 });
+    await expect(row.getByTestId("ledger-row-amount")).toContainText("7.50");
+    await page.reload();
+    await expect(row).toHaveCount(1, { timeout: 15000 });
+    await expect(row.getByTestId("ledger-row-amount")).toContainText("7.50");
   });
 });
