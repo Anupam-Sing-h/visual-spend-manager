@@ -63,4 +63,4 @@ Visual specs are `e2e/visual-baseline.spec.ts` and `e2e/greyscale.spec.ts`. Run 
 
 Record commands, tested revision, counts, failures, retries and observed runtime behavior. State which results were read directly and which the owner reported. Keep scoped reruns separate from full-suite evidence. Do not rerun an already-green full suite unless later edits or unresolved failures justify it.
 
-The issue #21 assertions passed on the local repair, but ledger browser acceptance remains incomplete. Issue #5 browser acceptance is also inconclusive. Verify the current handoff and Git state before continuing.
+Read the [current issue #21 handoff](HANDOFF_2026-10-27_ISSUE_21_ACCEPTANCE.md) for acceptance evidence and remaining checks. Issue #5 has a separate browser-acceptance scope. Verify the current handoff and Git state before continuing.

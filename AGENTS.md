@@ -99,7 +99,7 @@ Use these for visual acceptance within the approved product scope and frozen-the
 
 ### Handoffs and continuation prompts
 
-Start with the latest relevant handoff, then follow predecessors only as needed. Older next-task recommendations can be superseded. The #21 assertions pass on the local repair, but browser acceptance remains incomplete; the #5 record also leaves browser acceptance inconclusive.
+Start with the latest relevant handoff, then follow predecessors only as needed. Older next-task recommendations can be superseded. Read the current #21 handoff for acceptance evidence and remaining checks; the #5 record retains its separate browser-acceptance scope.
 
 | Topic | Handoffs and prompts |
 | --- | --- |
