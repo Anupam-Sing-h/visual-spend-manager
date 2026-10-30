@@ -43,6 +43,29 @@ async function addCategory(monthlyBudgetCapCents?: number) {
   });
 }
 
+function delaySettingsReloadAfterSwitch() {
+  const readPersistedSettings = repo.getSettings.bind(repo);
+  const switchCurrency = repo.switchEmptyVaultCurrency.bind(repo);
+  let switched = false;
+  let release!: () => void;
+  let fail!: (reason: Error) => void;
+  const pending = new Promise<void>((resolve, reject) => { release = resolve; fail = reject; });
+  const started = vi.fn();
+  const read = vi.spyOn(repo, "getSettings").mockImplementation(async () => {
+    if (switched) {
+      started();
+      await pending;
+    }
+    return readPersistedSettings();
+  });
+  vi.spyOn(repo, "switchEmptyVaultCurrency").mockImplementation(async (...args) => {
+    const result = await switchCurrency(...args);
+    if (result) switched = true;
+    return result;
+  });
+  return { read, readPersistedSettings, started, release, fail };
+}
+
 describe("first money-entry currency confirmation", () => {
   it("keeps a confirmation click intact when live settings arrive between pointer events", async () => {
     const user = userEvent.setup();
@@ -97,6 +120,68 @@ describe("first money-entry currency confirmation", () => {
     await user.click(screen.getByTestId("currency-confirm"));
     await waitFor(() => expect(screen.getByRole("button", { name: "Save amount" })).toBeInTheDocument(), poll);
     expect((await repo.getSettings()).currencyCode).toBe("USD");
+  });
+
+  it("waits for the complete currency revision after selection before enabling confirmation", async () => {
+    const user = userEvent.setup();
+    const opening = await repo.getSettings();
+    const reload = delaySettingsReloadAfterSwitch();
+    renderGate();
+    await expectConfirmation();
+    await user.click(screen.getByTestId("currency-change"));
+    try {
+      await user.click(await screen.findByTestId("currency-option-USD", {}, poll));
+      await waitFor(() => expect(reload.started).toHaveBeenCalled(), poll);
+      expect(screen.queryByTestId("currency-confirm")).not.toBeInTheDocument();
+      expect(screen.getByRole("status")).toHaveTextContent("Checking your currency");
+      expect(screen.queryByRole("button", { name: "Save amount" })).not.toBeInTheDocument();
+      const switched = await reload.readPersistedSettings();
+      expect(switched.currencyCode).toBe("USD");
+      expect(switched.currencyRevision).not.toBe(opening.currencyRevision);
+      expect(switched.currencyConfirmedAt).toBeUndefined();
+
+      await act(async () => { reload.release(); });
+      await expectConfirmation("USD");
+      await user.click(screen.getByTestId("currency-confirm"));
+      await waitFor(() => expect(screen.getByRole("button", { name: "Save amount" })).toBeInTheDocument(), poll);
+      expect(await reload.readPersistedSettings()).toMatchObject({
+        currencyCode: "USD", currencyRevision: switched.currencyRevision,
+        currencyConfirmedAt: expect.any(String),
+      });
+      expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    } finally {
+      await act(async () => { reload.release(); });
+      reload.read.mockRestore();
+    }
+  });
+
+  it("keeps confirmation unavailable after a picker settings reload fails and allows Retry", async () => {
+    const user = userEvent.setup();
+    const reload = delaySettingsReloadAfterSwitch();
+    renderGate();
+    await expectConfirmation();
+    await user.click(screen.getByTestId("currency-change"));
+    try {
+      await user.click(await screen.findByTestId("currency-option-USD", {}, poll));
+      await waitFor(() => expect(reload.started).toHaveBeenCalled(), poll);
+      await act(async () => { reload.fail(new Error("settings reload failed")); });
+      expect(await screen.findByRole("alert", {}, poll)).toHaveTextContent("Could not check your currency");
+      expect(screen.queryByTestId("currency-confirm")).not.toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: "Save amount" })).not.toBeInTheDocument();
+      expect((await reload.readPersistedSettings()).currencyConfirmedAt).toBeUndefined();
+
+      reload.read.mockRestore();
+      await user.click(screen.getByRole("button", { name: "Retry" }));
+      await expectConfirmation("USD");
+      await user.click(screen.getByTestId("currency-confirm"));
+      await waitFor(() => expect(screen.getByRole("button", { name: "Save amount" })).toBeInTheDocument(), poll);
+      expect(await reload.readPersistedSettings()).toMatchObject({
+        currencyCode: "USD", currencyConfirmedAt: expect.any(String),
+      });
+    } finally {
+      await act(async () => { reload.release(); });
+      reload.read.mockRestore();
+    }
   });
 
   it("returns to confirmation when the picker is closed", async () => {

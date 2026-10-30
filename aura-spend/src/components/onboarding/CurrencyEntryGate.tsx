@@ -153,8 +153,10 @@ export function CurrencyEntryGate({ children, active = true }: CurrencyEntryGate
         <Suspense fallback={<p role="status" className="text-body text-text-secondary">Loading currencies…</p>}>
           <CurrencySelectSheet isOpen embedded currentCurrency={settings.currencyCode}
             onClose={() => setPickerOpen(false)}
-            onSelect={(currencyCode) => {
-              setSettings((current) => current ? { ...current, currencyCode } : current);
+            onSelect={() => {
+              // Reload the persisted code and revision together before confirmation.
+              setPhase("loading");
+              setError(null);
               setRetry((value) => value + 1);
             }} />
         </Suspense>
