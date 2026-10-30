@@ -285,6 +285,26 @@ describe("one-time month-budget suggestion (issue #18)", () => {
     expect(saved.status).toBe("saved");
   });
 
+  it("retires an offer when its supporting expenses are deleted without creating a budget", async () => {
+    const claim = await claimSeededOffer();
+    const expenses = await repo.getTransactionsByMonth(TARGET_MONTH);
+    expect(expenses).toHaveLength(2);
+    for (const expense of expenses) {
+      await repo.deleteTransaction(expense.id);
+    }
+
+    await expect(repo.refreshBudgetSuggestion({
+      offerId: claim.offerId,
+      todayIso: TODAY,
+    })).resolves.toEqual({ status: "gone", outcome: "retired" });
+
+    expect((await repo.getSettings()).budgetSuggestion).toMatchObject({
+      status: "resolved",
+      outcome: "retired",
+    });
+    await expect(repo.getBudgetForMonth(TARGET_MONTH)).resolves.toBeNull();
+  });
+
   it("suppresses on a competing manual budget and refuses the stale offer", async () => {
     const claim = await claimSeededOffer();
 
