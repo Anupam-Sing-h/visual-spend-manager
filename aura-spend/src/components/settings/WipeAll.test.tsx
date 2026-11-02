@@ -107,6 +107,8 @@ describe("Wipe-All Danger Zone (S06-T07 · PRD FR-VLT-04)", () => {
 
   it("haptics (P0-12): wipe-confirm warns", async () => {
     const vibrate = vi.fn().mockReturnValue(true);
+    const handleSuccess = vi.fn();
+    const handleClose = vi.fn();
     const original = navigator.vibrate;
     navigator.vibrate = vibrate;
     try {
@@ -114,8 +116,8 @@ describe("Wipe-All Danger Zone (S06-T07 · PRD FR-VLT-04)", () => {
         <StorageProvider>
           <WipeAllConfirmModal
             isOpen={true}
-            onClose={vi.fn()}
-            onSuccess={vi.fn()}
+            onClose={handleClose}
+            onSuccess={handleSuccess}
           />
         </StorageProvider>
       );
@@ -126,6 +128,14 @@ describe("Wipe-All Danger Zone (S06-T07 · PRD FR-VLT-04)", () => {
       await waitFor(() => {
         expect(vibrate).toHaveBeenCalledWith([10, 30]);
       });
+      // The warning fires before the wipe starts. Keep the environment alive
+      // until purge, default reseeding and the final processing update finish.
+      await waitFor(() => {
+        expect(handleSuccess).toHaveBeenCalledTimes(1);
+        expect(handleClose).toHaveBeenCalledTimes(1);
+        expect(screen.getByTestId("wipe-confirm-submit")).toBeEnabled();
+      }, { timeout: 10000 });
+      expect((await getDatabase().appSettings.get("app-settings"))?.theme).toBe("frost-light");
     } finally {
       navigator.vibrate = original;
     }

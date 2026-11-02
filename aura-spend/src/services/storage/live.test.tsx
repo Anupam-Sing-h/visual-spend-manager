@@ -1,6 +1,6 @@
 import { Blob as NodeBlob } from "node:buffer";
 import { act, renderHook, waitFor } from "@testing-library/react";
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { ReceiptAttachment, Transaction } from "@/types/models";
 import {
   AuraSpendDatabase,
@@ -12,6 +12,7 @@ import {
   type RepositoryError,
 } from "@/services/storage/DexieRepository";
 import {
+  subscribeChromeSettings,
   useLiveAllTransactions,
   useLiveCategoryReferenceCount,
   useLiveCategoryTree,
@@ -44,6 +45,44 @@ async function seedCategory(
 }
 
 describe("live-query seam (I10/I11)", () => {
+  it("chrome settings subscription emits defaults without seeding and tracks persisted flags", async () => {
+    const listener = vi.fn();
+    const subscription = subscribeChromeSettings(listener);
+    try {
+      await waitFor(() => expect(listener).toHaveBeenLastCalledWith({
+        hapticFeedbackEnabled: true,
+        audioTickEnabled: undefined,
+        privacyShieldEnabled: false,
+      }), { timeout: 10000 });
+      expect(await getDatabase().appSettings.count()).toBe(0);
+
+      const repo = new DexieRepository();
+      await repo.updateSettings({
+        hapticFeedbackEnabled: false,
+        audioTickEnabled: true,
+        privacyShieldEnabled: true,
+      });
+      await waitFor(() => expect(listener).toHaveBeenLastCalledWith({
+        hapticFeedbackEnabled: false,
+        audioTickEnabled: true,
+        privacyShieldEnabled: true,
+      }), { timeout: 10000 });
+
+      await repo.updateSettings({
+        hapticFeedbackEnabled: true,
+        audioTickEnabled: false,
+        privacyShieldEnabled: false,
+      });
+      await waitFor(() => expect(listener).toHaveBeenLastCalledWith({
+        hapticFeedbackEnabled: true,
+        audioTickEnabled: false,
+        privacyShieldEnabled: false,
+      }), { timeout: 10000 });
+    } finally {
+      subscription.unsubscribe();
+    }
+  });
+
   it("useLiveSettings: seeds via repository then reacts to patches", async () => {
     const repo = new DexieRepository();
     const settings = renderHook(() => useLiveSettings());

@@ -205,10 +205,11 @@ export function CurrencySelectSheet({
 
     try {
       const repo = await getRepository();
-      if (!settings) throw new Error("Settings are loading. Please retry.");
+      // The picker can be interactive before its live subscription delivers.
+      const openingSettings = settings ?? await repo.getSettings();
       const switched = await repo.switchEmptyVaultCurrency({
         currencyCode: currentCurrency,
-        currencyRevision: settings.currencyRevision,
+        currencyRevision: openingSettings.currencyRevision,
       }, code);
       if (switched) {
         onSelect(code);
