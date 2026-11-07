@@ -122,6 +122,44 @@ describe("first money-entry currency confirmation", () => {
     expect((await repo.getSettings()).currencyCode).toBe("USD");
   });
 
+  it("selects currency before live settings arrive and still requires acknowledgement", async () => {
+    const user = userEvent.setup();
+    const opening = await repo.getSettings();
+    vi.spyOn(live, "useLiveSettings").mockReturnValue(undefined);
+    renderGate();
+    await expectConfirmation();
+    await user.click(screen.getByTestId("currency-change"));
+    await user.click(await screen.findByTestId("currency-option-USD", {}, poll));
+    await expectConfirmation("USD");
+    const switched = await repo.getSettings();
+    expect(switched.currencyCode).toBe("USD");
+    expect(switched.currencyRevision).not.toBe(opening.currencyRevision);
+    expect(switched.currencyConfirmedAt).toBeUndefined();
+    await user.click(screen.getByTestId("currency-confirm"));
+    await waitFor(async () => expect((await repo.getSettings()).currencyConfirmedAt)
+      .toEqual(expect.any(String)), poll);
+    expect(screen.getByRole("button", { name: "Save amount" })).toBeInTheDocument();
+  });
+
+  it("rejects a competing currency switch after the picker fallback read", async () => {
+    const user = userEvent.setup();
+    vi.spyOn(live, "useLiveSettings").mockReturnValue(undefined);
+    const switchCurrency = repo.switchEmptyVaultCurrency.bind(repo);
+    vi.spyOn(repo, "switchEmptyVaultCurrency").mockImplementationOnce(async (expected, to) => {
+      await switchCurrency(expected, "EUR");
+      return switchCurrency(expected, to);
+    });
+    renderGate();
+    await expectConfirmation();
+    await user.click(screen.getByTestId("currency-change"));
+    await user.click(await screen.findByTestId("currency-option-USD", {}, poll));
+    await waitFor(() => expect(screen.getByRole("alert")).toHaveTextContent(/currency/i), poll);
+    const current = await repo.getSettings();
+    expect(current.currencyCode).toBe("EUR");
+    expect(current.currencyConfirmedAt).toBeUndefined();
+    expect(screen.queryByRole("button", { name: "Save amount" })).not.toBeInTheDocument();
+  });
+
   it("waits for the complete currency revision after selection before enabling confirmation", async () => {
     const user = userEvent.setup();
     const opening = await repo.getSettings();
@@ -314,6 +352,33 @@ describe("first money-entry currency confirmation", () => {
     vi.mocked(repo.getCurrencyAmountSummary).mockRestore();
     await user.click(screen.getByRole("button", { name: "Retry" }));
     await expectConfirmation();
+  });
+
+  it("does not confirm currency when live settings arrive during a Retry click", async () => {
+    const user = userEvent.setup();
+    const settings = await repo.getSettings();
+    const liveSettings = vi.spyOn(live, "useLiveSettings").mockReturnValue(undefined);
+    const summary = vi.spyOn(repo, "getCurrencyAmountSummary")
+      .mockRejectedValue(new Error("read failed"));
+    const view = renderGate();
+    expect(await screen.findByRole("alert")).toHaveTextContent("Could not check your currency");
+    const retryButton = screen.getByRole("button", { name: "Retry" });
+    await user.pointer({ keys: "[MouseLeft>]", target: retryButton });
+
+    summary.mockRestore();
+    liveSettings.mockReturnValue(settings);
+    view.rerender(<CurrencyEntryGate>{child}</CurrencyEntryGate>);
+    await expectConfirmation();
+    await act(async () => {
+      await user.pointer({ keys: "[/MouseLeft]", target: retryButton });
+    });
+
+    await expectConfirmation();
+    expect((await repo.getSettings()).currencyConfirmedAt).toBeUndefined();
+    await user.click(screen.getByTestId("currency-confirm"));
+    await waitFor(async () => expect((await repo.getSettings()).currencyConfirmedAt)
+      .toEqual(expect.any(String)), poll);
+    expect(screen.getByRole("button", { name: "Save amount" })).toBeInTheDocument();
   });
 
   it("tracks another connection's selected currency and acknowledgement", async () => {

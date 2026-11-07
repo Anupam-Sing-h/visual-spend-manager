@@ -128,7 +128,7 @@ export function CurrencyEntryGate({ children, active = true }: CurrencyEntryGate
         {phase === "loading" ? (
           <>
             {!error && <p role="status" className="text-body text-text-secondary">Checking your currency…</p>}
-            {error && <button type="button" onClick={() => {
+            {error && <button key="currency-retry" type="button" onClick={() => {
               setError(null);
               setPhase("loading");
               setRetry((value) => value + 1);
@@ -137,7 +137,7 @@ export function CurrencyEntryGate({ children, active = true }: CurrencyEntryGate
         ) : (
           <>
             <p className="text-body text-text-secondary">Amounts you enter will use {settings!.currencyCode}.</p>
-            <button type="button" data-testid="currency-confirm" disabled={saving || pickerOpen}
+            <button key="currency-confirm" type="button" data-testid="currency-confirm" disabled={saving || pickerOpen}
               onClick={() => void confirm()}
               className="min-h-12 w-full rounded-card bg-accent px-4 font-semibold text-on-accent disabled:opacity-50">
               {saving ? "Confirming…" : `Use ${settings!.currencyCode}`}
