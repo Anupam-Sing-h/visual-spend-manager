@@ -41,6 +41,8 @@ jobs:
         run: npm run build
       - name: Install Playwright browsers
         run: npx playwright install chromium --with-deps
+      - name: Audit exported script graphs
+        run: npm run audit:size
       - name: Full Playwright suite
         run: npx playwright test
       - name: Upload Playwright report

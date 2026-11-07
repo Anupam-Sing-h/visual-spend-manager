@@ -20,16 +20,14 @@ test.describe("PRD Audit #9 — Multi-Tab Consistency (S07-T06)", () => {
     const pageA = await context.newPage();
     const pageB = await context.newPage();
 
-    // 1. Open Tab A & Tab B to Calendar
+    // Dismiss shared onboarding before B loads; A's dismissal can otherwise
+    // remove B's button between the helper's visibility check and click.
     await pageA.goto("/");
-    await pageB.goto("/");
-
     await expect(pageA.getByTestId("calendar-grid")).toBeVisible();
-    await expect(pageB.getByTestId("calendar-grid")).toBeVisible();
-    // Dismiss the inline invitation on both tabs so
-    // the drawer-isolation counts below observe a clean shell.
     await dismissOnboardingIfPresent(pageA);
-    await dismissOnboardingIfPresent(pageB);
+    await pageB.goto("/");
+    await expect(pageB.getByTestId("calendar-grid")).toBeVisible();
+    await expect(pageB.getByTestId("onboarding-flow")).toBeHidden();
 
     // 2. Tab A creates a category first so taxonomy exists
     await pageA.getByTestId("tab-categories").click({ force: true });
@@ -104,12 +102,11 @@ test.describe("PRD Audit #9 — Multi-Tab Consistency (S07-T06)", () => {
     const pageB = await context.newPage();
 
     await pageA.goto("/");
-    await pageB.goto("/");
-
     await expect(pageA.getByTestId("calendar-grid")).toBeVisible();
-    await expect(pageB.getByTestId("calendar-grid")).toBeVisible();
     await dismissOnboardingIfPresent(pageA);
-    await dismissOnboardingIfPresent(pageB);
+    await pageB.goto("/");
+    await expect(pageB.getByTestId("calendar-grid")).toBeVisible();
+    await expect(pageB.getByTestId("onboarding-flow")).toBeHidden();
 
     // Tab A opens QuickLog drawer - robust helper ensures full render
     await openQuickLogDrawer(pageA);
