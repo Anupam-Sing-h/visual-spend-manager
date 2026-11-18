@@ -31,10 +31,6 @@ export interface PWAContextValue {
 
 const PWAContext = createContext<PWAContextValue | null>(null);
 
-function readOnline(): boolean {
-  return typeof window === "undefined" ? true : window.navigator.onLine;
-}
-
 const RELOAD_GUARD_KEY = "auraspend_sw_reload_guard";
 
 /**
@@ -46,7 +42,7 @@ const RELOAD_GUARD_KEY = "auraspend_sw_reload_guard";
  * - Standalone installability & beforeinstallprompt event capture
  */
 export function PWAProvider({ children }: { children: React.ReactNode }) {
-  const [isOnline, setIsOnline] = useState<boolean>(readOnline);
+  const [isOnline, setIsOnline] = useState<boolean>(true);
   const [registration, setRegistration] = useState<ServiceWorkerRegistration | null>(null);
   const [waitingWorker, setWaitingWorker] = useState<ServiceWorker | null>(null);
   const [updateAvailable, setUpdateAvailable] = useState<boolean>(false);
@@ -55,6 +51,7 @@ export function PWAProvider({ children }: { children: React.ReactNode }) {
 
   // 1. Online / Offline listeners & Storage Persistence Bootstrap (I09) & RSC Cache Warming (I08)
   useEffect(() => {
+    setIsOnline(window.navigator.onLine);
     bootstrapStoragePersistence().catch(() => {});
 
     // Warm next-rsc-payloads cache in the background for instant offline navigation

@@ -2,6 +2,73 @@ import { expect, test } from "@playwright/test";
 import { confirmCurrencyIfPresent, dismissOnboardingIfPresent, openQuickLogDrawer } from "./helpers";
 
 test.describe("PRD Audit #4 — Offline Resilience (S07-T05)", () => {
+  test("saved expense survives offline hard navigation and reload on cached routes", async ({ context, page }) => {
+    const pageErrors: string[] = [];
+    page.on("pageerror", (error) => pageErrors.push(error.message));
+
+    await page.goto("/");
+    await expect(page.getByTestId("calendar-grid")).toBeVisible();
+    await dismissOnboardingIfPresent(page);
+    await page.getByTestId("fab").click();
+    await expect(page.getByTestId("currency-confirmation")).toBeVisible();
+    await page.getByTestId("currency-change").click();
+    await page.getByTestId("currency-option-USD").click();
+    await expect(page.getByTestId("currency-confirm")).toHaveText("Use USD");
+    await page.getByTestId("currency-confirm").click();
+    await expect(page.getByTestId("numpad")).toBeVisible();
+    for (const key of ["1", "7", ".", "8", "3"]) {
+      await page.getByTestId(`key-${key}`).click();
+    }
+    await page.getByTestId("quick-log-save-button").click();
+    await expect(page.getByTestId("sheet-content")).toBeHidden({ timeout: 15000 });
+
+    await page.goto("/ledger");
+    const row = page.getByTestId("ledger-row-button");
+    await expect(row).toHaveCount(1, { timeout: 15000 });
+    await expect(row.getByTestId("ledger-row-amount")).toContainText("17.83");
+    await page.reload();
+    await expect(row).toHaveCount(1, { timeout: 15000 });
+    await page.waitForFunction(() => navigator.serviceWorker.controller?.state === "activated");
+
+    const routes = [
+      ["/categories", "manager-root"],
+      ["/reports", "reports-header"],
+      ["/ledger", "ledger-view"],
+    ] as const;
+    for (const [route, ready] of routes) {
+      await page.goto(route);
+      await expect(page.getByTestId(ready)).toBeVisible();
+    }
+
+    await context.setOffline(true);
+    try {
+      // The pinned Chromium can reset its emulated navigator state during navigation.
+      await page.addInitScript(() => {
+        Object.defineProperty(Navigator.prototype, "onLine", {
+          configurable: true,
+          get: () => false,
+        });
+      });
+      for (const [route, ready] of routes) {
+        await page.goto(route);
+        expect(await page.evaluate(() => navigator.onLine)).toBe(false);
+        await expect(page).toHaveURL(new RegExp(`${route}$`));
+        await expect(page.getByTestId("offline-pill")).toBeVisible();
+        await expect(page.getByTestId(ready)).toBeVisible();
+        await page.reload();
+        expect(await page.evaluate(() => navigator.onLine)).toBe(false);
+        await expect(page).toHaveURL(new RegExp(`${route}$`));
+        await expect(page.getByTestId("offline-pill")).toBeVisible();
+        await expect(page.getByTestId(ready)).toBeVisible();
+      }
+      await expect(row).toHaveCount(1);
+      await expect(row.getByTestId("ledger-row-amount")).toContainText("17.83");
+      expect(pageErrors).toEqual([]);
+    } finally {
+      await context.setOffline(false);
+    }
+  });
+
   test("complete airplane-mode offline journey with hard reload persistence", async ({ context, page }) => {
     await page.goto("/");
     await expect(page.getByTestId("calendar-grid")).toBeVisible();
