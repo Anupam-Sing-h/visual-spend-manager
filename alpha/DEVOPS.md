@@ -133,12 +133,35 @@ Enforces TECH §17 pipeline order. Start minimal; expand only as sprints demand.
 | **quality** | `npm run typecheck` → `npm run lint` | any error |
 | **test** | `vitest run --coverage` → upload coverage artifact → enforce I23 thresholds | coverage below gate OR any red test |
 | **build-budget** | `next build` → `size-limit` → upload `@next/bundle-analyzer` report | budget breach (§18) OR build failure |
-| **e2e-smoke** | Playwright smoke spec (PRs only) | navigation/boot failure |
+| **e2e-smoke** | Full Chromium suite (PRs only) | any Playwright failure |
 
 Shared: npm cache, `concurrency` cancel-in-progress per ref, Node LTS matrix pinned to one version (add matrix only if a real divergence appears).
 
 ### 6.2 `nightly.yml` — scheduled evidence generator
 Full Playwright suite + offline journey + axe scans per route + Lighthouse CI (perf/PWA categories) → artifacts retained 90 days. Feeds Sprint 07 audit sign-off and regression watch between sprints.
+
+#### Issue #25 browser execution comparison
+
+Nightly's manual `e2e-mode` input selects a comparison mode. Scheduled Nightly, manual runs using `current`, and PR CI use their existing jobs. Every comparison mode runs the full Chromium suite with the current assertions, retry limits, and timeouts. The dependency audit still runs in parallel.
+
+| Mode | Browser jobs | Export |
+| :--- | :--- | :--- |
+| `serial` | One job, one worker | Built and audited in the browser job |
+| `two-workers` | One job, two workers | Built and audited in the browser job |
+| `shards-build` | Two jobs, one worker per shard | Each job builds and audits the same source revision |
+| `shards-reuse` | Two jobs, one worker per shard | Both jobs check the revision and checksum of one audited export before serving it |
+
+After approval for publication and CI dispatch, select a mode on the comparison branch with `gh workflow run nightly.yml --ref perf/issue-25-e2e-sharding -f e2e-mode=serial`. Use a fresh dispatch or rerun all jobs. Each attempt expects its own export and reports.
+
+`serial` and `shards-build` use the same digest-pinned Playwright image and Node 22 patch version. The image supplies Chromium, fonts, and system libraries. Slow Ubuntu font downloads pushed one shard's browser setup to 4m01s in the host-runner benchmark. Update the image tag and digest when the Playwright version in `aura-spend/package-lock.json` changes. [Matched shard log](https://github.com/Anupam-Sing-h/visual-spend-manager/actions/runs/44512221357/job/135519077107)
+
+The script-graph audit trusts only the checked-out workspace for that command. GitHub mounts the checkout under a different owner inside the browser container. [Initial container pilot](https://github.com/Anupam-Sing-h/visual-spend-manager/actions/runs/44534418752/job/135595960314)
+
+For the image pilot, dispatch `serial` and `shards-build` once each on the same commit. Include image pull, runner queue, setup, build, and report completion in wall time. Record total runner minutes, retries, and artifacts. Repeat the comparison only if the pilot clears the 20% wall-time target with full coverage and reports. Treat PR timings separately because the PR budget build overlaps browser execution.
+
+The comparison publishes each job's JSON results and generated files for 90 days. Shards also upload Playwright blobs with retry traces. The report job merges available blobs after test failures and checks that the results account for every test in the unsharded inventory exactly once. Missing reports, omitted tests, and unexpected outcomes fail the comparison. The summary counts retries separately from tests that passed on retry.
+
+Use `current` to run the regular Nightly job during the comparison. To remove the comparison, revert its Nightly input and caller together with the reusable workflow and report-checking script. A later switch to a faster default requires the paired evidence and an independent review.
 
 ### 6.3 `release.yml` — on `v*` tags
 Build → size report attached → GitHub Release with notes assembled from Conventional Commits since previous tag (ticket IDs render automatically).
@@ -160,7 +183,7 @@ Do NOT hand-roll deploy workflows: hosting platforms' native Git integrations (V
 
 | Phase | Decision |
 | :--- | :--- |
-| Phase 1 | **No Docker.** Static export deploys to CDN; a container adds nothing. |
+| Phase 1 | Deploy the static export directly to the CDN. The pinned Playwright image for the manual Issue #25 `serial` and `shards-build` runs is the only approved Phase 1 Docker use. See §6.2 for the reason and measurement plan. |
 | Kubernetes | **Permanently rejected** — single stateless SPA + managed Postgres is the anti-K8s shape. Revisit only if this becomes a multi-service platform. |
 | Sprint 08 (local testing) | `supabase start` runs via Docker — this is the sanctioned use: real local Postgres for sync/RLS integration tests instead of mocks. |
 | Sprint 08 (self-host optionality) | If S08-T01 selects a VPS host instead of Vercel, adopt a slim multi-stage Node image (`node:22-alpine` build → `standalone` output runtime). Record the decision as an ADR row either way. |

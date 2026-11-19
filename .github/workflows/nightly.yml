@@ -10,7 +10,18 @@ name: Nightly
 on:
   schedule:
     - cron: '30 2 * * *' # 02:30 UTC daily
-  workflow_dispatch: {} # manual trigger for on-demand validation
+  workflow_dispatch:
+    inputs:
+      e2e-mode:
+        description: Browser execution mode
+        type: choice
+        default: current
+        options:
+          - current
+          - serial
+          - two-workers
+          - shards-build
+          - shards-reuse
 
 permissions:
   contents: read
@@ -25,6 +36,7 @@ defaults:
 
 jobs:
   full-e2e:
+    if: github.event_name != 'workflow_dispatch' || inputs.e2e-mode == 'current'
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
@@ -53,6 +65,12 @@ jobs:
           path: aura-spend/playwright-report/
           retention-days: 90
           if-no-files-found: warn
+
+  e2e-comparison:
+    if: github.event_name == 'workflow_dispatch' && inputs.e2e-mode != 'current'
+    uses: ./.github/workflows/e2e-comparison.yml
+    with:
+      mode: ${{ inputs.e2e-mode }}
 
   dependency-audit:
     runs-on: ubuntu-latest
