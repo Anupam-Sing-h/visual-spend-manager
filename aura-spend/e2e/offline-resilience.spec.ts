@@ -1,8 +1,21 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
 import { confirmCurrencyIfPresent, dismissOnboardingIfPresent, openQuickLogDrawer } from "./helpers";
+
+// Offline emulation can fire a spurious `online` event while a navigation is
+// in flight. Serwist's reloadOnOnline handler answers it with location.reload(),
+// which races the navigation and can leave the previous route loaded. The init
+// script registers this listener before app scripts, so stopImmediatePropagation
+// runs first. Use only in tests that navigate while offline; the flappy-network
+// test waits for the reload itself.
+async function blockSpuriousOnlineEvents(page: Page): Promise<void> {
+  await page.addInitScript(() => {
+    window.addEventListener("online", (event) => event.stopImmediatePropagation(), true);
+  });
+}
 
 test.describe("PRD Audit #4 — Offline Resilience (S07-T05)", () => {
   test("saved expense survives offline hard navigation and reload on cached routes", async ({ context, page }) => {
+    await blockSpuriousOnlineEvents(page);
     const pageErrors: string[] = [];
     page.on("pageerror", (error) => pageErrors.push(error.message));
 
@@ -70,6 +83,7 @@ test.describe("PRD Audit #4 — Offline Resilience (S07-T05)", () => {
   });
 
   test("complete airplane-mode offline journey with hard reload persistence", async ({ context, page }) => {
+    await blockSpuriousOnlineEvents(page);
     await page.goto("/");
     await expect(page.getByTestId("calendar-grid")).toBeVisible();
     await dismissOnboardingIfPresent(page);
