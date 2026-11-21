@@ -115,4 +115,5 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Require all browser shards
+        working-directory: ${{ github.workspace }}
         run: test "${{ needs.browser.result }}" = success
