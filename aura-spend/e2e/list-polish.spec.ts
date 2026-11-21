@@ -115,7 +115,7 @@ test.describe("list polish", () => {
 
     await page.getByTestId("list-sort").click();
     await expect(page.getByTestId("list-sort")).toContainText("Spend");
-    expect(await cards.first().textContent()).toBe(spendLeader);
+    await expect.poll(() => cards.first().textContent()).toBe(spendLeader);
   });
 
   test("expand reveals subs; collapse exits before pruning", async ({
