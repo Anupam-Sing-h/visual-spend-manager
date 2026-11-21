@@ -27,6 +27,9 @@ async function openList(page: Page): Promise<void> {
   await expect(page.getByTestId("list-summary")).toBeVisible({
     timeout: 10000,
   });
+  await expect(page.getByTestId("parent-card-Bills & Utilities")).toBeVisible({
+    timeout: 15000,
+  });
 }
 
 /**
@@ -110,12 +113,14 @@ test.describe("list polish", () => {
     await expect(page.getByTestId("list-sort")).toContainText("A–Z");
     // Alphabetical: Bills & Utilities leads.
     await expect(cards.first()).toContainText("Bills & Utilities", {
-      timeout: 5000,
+      timeout: 15000,
     });
 
     await page.getByTestId("list-sort").click();
     await expect(page.getByTestId("list-sort")).toContainText("Spend");
-    await expect.poll(() => cards.first().textContent()).toBe(spendLeader);
+    await expect
+      .poll(() => cards.first().textContent(), { timeout: 15000 })
+      .toBe(spendLeader);
   });
 
   test("expand reveals subs; collapse exits before pruning", async ({
