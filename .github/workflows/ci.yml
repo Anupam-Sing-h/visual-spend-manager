@@ -3,7 +3,7 @@ name: CI
 # AuraSpend CI — DEVOPS §6.1 · pipeline order TECH §17:
 #   quality (typecheck → lint) → test (vitest+coverage) →
 #   build-budget (next build → size-limit → analyzer artifact) →
-#   e2e-smoke (Playwright, PRs only)
+#   e2e-smoke (Playwright, two shards, PRs only)
 
 on:
   push:
@@ -101,34 +101,18 @@ jobs:
           retention-days: 30
           if-no-files-found: warn
 
-  e2e-smoke:
-    runs-on: ubuntu-latest
+  browser:
     needs: test
     if: github.event_name == 'pull_request'
+    uses: ./.github/workflows/e2e-comparison.yml
+    with:
+      mode: sharded
+      retention-days: 30
+
+  e2e-smoke:
+    needs: browser
+    if: always() && github.event_name == 'pull_request' && needs.browser.result != 'skipped'
+    runs-on: ubuntu-latest
     steps:
-      - name: Checkout
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-      - name: Setup Node
-        uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7
-        with:
-          node-version: 22
-          cache: npm
-          cache-dependency-path: aura-spend/package-lock.json
-      - name: Install dependencies
-        run: npm ci
-      - name: Build (static export)
-        run: npm run build
-      - name: Install Playwright browsers
-        run: npx playwright install chromium --with-deps
-      - name: Audit exported script graphs
-        run: npm run audit:size
-      - name: Playwright smoke suite
-        run: npm run e2e
-      - name: Upload Playwright report
-        if: always()
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
-        with:
-          name: playwright-report
-          path: aura-spend/playwright-report/
-          retention-days: 30
-          if-no-files-found: warn
+      - name: Require all browser shards
+        run: test "${{ needs.browser.result }}" = success

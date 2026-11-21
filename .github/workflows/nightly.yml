@@ -2,7 +2,7 @@ name: Nightly
 
 # AuraSpend Nightly — DEVOPS §6.2 (scheduled evidence generator).
 # Complements ci.yml (push/PR gates) with the heavy, slow checks:
-#   - FULL Playwright suite (not just PR smoke) incl. offline journeys
+#   - FULL Playwright suite across two shards (not just PR smoke) incl. offline journeys
 #   - Dependency audit watch (Sprint-01 deviation #7: accepted-risk advisories)
 # Artifacts feed the Sprint-07 QA sign-off and catch rot between sprints.
 # Lighthouse CI joins here at Sprint 07 (needs lhci config — deferred by design).
@@ -13,7 +13,7 @@ on:
   workflow_dispatch:
     inputs:
       e2e-mode:
-        description: Browser execution mode
+        description: Browser execution mode (current = two shards)
         type: choice
         default: current
         options:
@@ -35,42 +35,19 @@ defaults:
     working-directory: aura-spend
 
 jobs:
-  full-e2e:
+  browser:
     if: github.event_name != 'workflow_dispatch' || inputs.e2e-mode == 'current'
-    runs-on: ubuntu-latest
-    steps:
-      - name: Checkout
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-      - name: Setup Node
-        uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7
-        with:
-          node-version: 22
-          cache: npm
-          cache-dependency-path: aura-spend/package-lock.json
-      - name: Install dependencies
-        run: npm ci
-      - name: Build (static export)
-        run: npm run build
-      - name: Install Playwright browsers
-        run: npx playwright install chromium --with-deps
-      - name: Audit exported script graphs
-        run: npm run audit:size
-      - name: Full Playwright suite
-        run: npx playwright test
-      - name: Upload Playwright report
-        if: always()
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
-        with:
-          name: nightly-playwright-report
-          path: aura-spend/playwright-report/
-          retention-days: 90
-          if-no-files-found: warn
+    uses: ./.github/workflows/e2e-comparison.yml
+    with:
+      mode: sharded
+      retention-days: 90
 
   e2e-comparison:
     if: github.event_name == 'workflow_dispatch' && inputs.e2e-mode != 'current'
     uses: ./.github/workflows/e2e-comparison.yml
     with:
       mode: ${{ inputs.e2e-mode }}
+      retention-days: 90
 
   dependency-audit:
     runs-on: ubuntu-latest
