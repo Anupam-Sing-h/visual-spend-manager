@@ -1,6 +1,14 @@
 # Issue #5 — Reports size gate red at ~49.46KB (budget 40KB)
 
-## Current local repair (2026-10-22)
+## Latest integration and verification (2026-10-31)
+
+The attribution repair and dependency/file-plugin follow-ups are merged in [PR 29](https://github.com/Anupam-Sing-h/visual-spend-manager/pull/29) as main `533e4449ee632d2d3736b1317b5f616c811d672c`. Its file tree exactly matches tested head `4fa4731`. The successful [PR CI run 41129366897](https://github.com/Anupam-Sing-h/visual-spend-manager/actions/runs/41129366897) passed all 15 graph tests, a 14-entry manifest audit and all four gzip gates: Calendar 190.81/215, Reports 5.80/40, Ledger 1.49/55, Print 5.25/20 kB. The real checker also rejected a deliberate 1 B Calendar limit during the earlier plugin comparison.
+
+The PR passed 131 files and 1388 tests with coverage gates met; browser results were 88 passed and one category-sort case passed on retry. Native Vercel deployment reports completion. Issue 5 remains open. A separate [main CI run 41133826660](https://github.com/Anupam-Sing-h/visual-spend-manager/actions/runs/41133826660) then failed one currency-gate initial-history Retry case, with 1387 tests passing; main build-budget was skipped, so the PR measurements are not a fresh passing main build. The cause remains unclassified.
+
+Use the [current handoff](HANDOFF_2026-10-31_DEPENDENCY_READINESS.md) and [continuation prompt](NEXT_CHAT_CURRENCY_GATE_CI_PROMPT.md) for the next investigation. The sections below preserve historical measurements and acceptance states at their recorded revisions.
+
+## Historical local repair (2026-10-22)
 
 The owner approved implementation and verification on `fix/issue-5-size-attribution`, based on local `codex/issue-9@249cc79`. Both Reports and Ledger are in scope. The reported issue #18 measurements remain 51.83/40 and 57.55/55 gzip kB. They are not measurements of this repair.
 
