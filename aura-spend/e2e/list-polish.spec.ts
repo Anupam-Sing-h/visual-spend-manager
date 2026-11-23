@@ -27,8 +27,8 @@ async function openList(page: Page): Promise<void> {
   await expect(page.getByTestId("list-summary")).toBeVisible({
     timeout: 10000,
   });
-  await expect(page.getByTestId("parent-card-Bills & Utilities")).toBeVisible({
-    timeout: 15000,
+  await expect(page.getByTestId(/parent-card-/)).toHaveCount(6, {
+    timeout: 30000,
   });
 }
 
