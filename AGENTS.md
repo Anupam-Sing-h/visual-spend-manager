@@ -99,7 +99,7 @@ Use these for visual acceptance within the approved product scope and frozen-the
 
 ### Handoffs and continuation prompts
 
-Start with the latest relevant handoff, then follow predecessors only as needed. Older next-task recommendations can be superseded. Read the e2e sharding closeout for the latest acceptance, then the reliability closeout for earlier integration and dependency work; the earlier #21 and #5 records preserve their historical evidence.
+Start with the latest relevant handoff, then follow predecessors only as needed. Older next-task recommendations can be superseded. Read the e2e sharding closeout for the latest acceptance, then the earlier offline and reliability records as needed; the earlier #21 and #5 records preserve their historical evidence.
 
 | Topic | Handoffs and prompts |
 | --- | --- |
@@ -112,7 +112,7 @@ Start with the latest relevant handoff, then follow predecessors only as needed.
 | PR #29 integration and original main CI failure | [2026-10-31 merged repair and main CI status](alpha/HANDOFF_2026-10-31_DEPENDENCY_READINESS.md) |
 | Post-merge currency-gate Retry CI failure | [Ordered continuation prompt](alpha/NEXT_CHAT_CURRENCY_GATE_CI_PROMPT.md) |
 | Current #21 acceptance and onboarding test | [2026-10-27 acceptance handoff](alpha/HANDOFF_2026-10-27_ISSUE_21_ACCEPTANCE.md) |
-| Issue #5, latest known app handoff | [2026-10-22 local repair, updated for 2026-10-23 integration](alpha/HANDOFF_2026-10-22_ISSUE_5_LOCAL.md) |
+| Issue #5 local repair and integration | [2026-10-22 local repair, updated for 2026-10-23 integration](alpha/HANDOFF_2026-10-22_ISSUE_5_LOCAL.md) |
 | Issue #21 | [2026-10-22 local closeout](alpha/HANDOFF_2026-10-22_ISSUE_21_LOCAL.md) |
 | Issue #18 | [2026-10-22 local handoff](alpha/HANDOFF_2026-10-22_ISSUE_18_LOCAL.md), [research prompt](alpha/NEXT_CHAT_ISSUE_18_PROMPT.md) |
 | Issue #13 | [2026-10-21 local handoff](alpha/HANDOFF_2026-10-21_ISSUE_13_LOCAL.md), [research prompt](alpha/NEXT_CHAT_ISSUE_13_PROMPT.md) |
