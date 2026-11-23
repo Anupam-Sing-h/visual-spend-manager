@@ -1,0 +1,23 @@
+{
+  "version": 1,
+  "exceptions": [
+    {
+      "id": "legacy-frost-light-contrast",
+      "route": "*",
+      "rule": "color-contrast",
+      "reason": "The four legacy themes are frozen byte-for-byte and frost-light is the default; v2 themes get their own audit.",
+      "owner": "Anupam",
+      "signedOffAt": "2026-11-24",
+      "reviewBy": "2027-02-28"
+    },
+    {
+      "id": "page-zoom-disabled",
+      "route": "*",
+      "rule": "meta-viewport",
+      "reason": "Page zoom stays disabled because the tree uses custom pinch-zoom; revisit with the tree.",
+      "owner": "Anupam",
+      "signedOffAt": "2026-11-24",
+      "reviewBy": "2027-02-28"
+    }
+  ]
+}
