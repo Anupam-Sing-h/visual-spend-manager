@@ -204,8 +204,7 @@ export function CategoriesSection() {
             );
           })()}
         {segments.length > 0 ? (
-          <div
-            role="list"
+          <ul
             aria-label="Category legend"
             data-testid="donut-legend"
             className="mt-4 grid grid-cols-2 gap-2"
@@ -213,37 +212,37 @@ export function CategoriesSection() {
             {ranked.map((row) => {
               const isActive = activeSegmentId === row.categoryId;
               return (
-                <button
-                  key={row.categoryId}
-                  type="button"
-                  role="listitem"
-                  aria-current={isActive ? "true" : undefined}
-                  data-testid={`donut-legend-${row.categoryId}`}
-                  data-active={isActive ? "true" : "false"}
-                  onClick={() =>
-                    setActiveSegment(isActive ? null : row.categoryId)
-                  }
-                  className={`flex min-h-9 items-center justify-between gap-1.5 rounded-full border px-3 py-1.5 text-[12px] font-medium transition-all ${
-                    isActive
-                      ? "border-accent bg-accent text-on-accent shadow-sm ring-1 ring-accent"
-                      : "border-hairline bg-card/60 text-text-secondary hover:text-text-primary hover:border-hairline/80"
-                  }`}
-                >
-                  <div className="flex items-center gap-1.5 min-w-0">
-                    <span
-                      aria-hidden="true"
-                      className="h-2.5 w-2.5 rounded-full shrink-0"
-                      style={{ backgroundColor: row.colorHex }}
-                    />
-                    <span className="truncate">{row.name}</span>
-                  </div>
-                  <span className="tabular text-[11px] font-semibold shrink-0 opacity-90 ml-1">
-                    {row.shareBp === null ? "—" : `${(row.shareBp / 100).toFixed(1)}%`}
-                  </span>
-                </button>
+                <li key={row.categoryId} className="min-w-0">
+                  <button
+                    type="button"
+                    aria-current={isActive ? "true" : undefined}
+                    data-testid={`donut-legend-${row.categoryId}`}
+                    data-active={isActive ? "true" : "false"}
+                    onClick={() =>
+                      setActiveSegment(isActive ? null : row.categoryId)
+                    }
+                    className={`flex w-full min-h-11 items-center justify-between gap-1.5 rounded-full border px-3 py-1.5 text-[12px] font-medium transition-all ${
+                      isActive
+                        ? "border-accent bg-accent text-on-accent shadow-sm ring-1 ring-accent"
+                        : "border-hairline bg-card/60 text-text-secondary hover:text-text-primary hover:border-hairline/80"
+                    }`}
+                  >
+                    <div className="flex items-center gap-1.5 min-w-0">
+                      <span
+                        aria-hidden="true"
+                        className="h-2.5 w-2.5 rounded-full shrink-0"
+                        style={{ backgroundColor: row.colorHex }}
+                      />
+                      <span className="truncate">{row.name}</span>
+                    </div>
+                    <span className="tabular text-[11px] font-semibold shrink-0 opacity-90 ml-1">
+                      {row.shareBp === null ? "—" : `${(row.shareBp / 100).toFixed(1)}%`}
+                    </span>
+                  </button>
+                </li>
               );
             })}
-          </div>
+          </ul>
         ) : null}
       </section>
 

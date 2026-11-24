@@ -98,7 +98,7 @@ export function DonutChart({
   return (
     <>
       <svg
-        role="img"
+        role="group"
         aria-label={a11ySummary}
         data-testid={testId}
         viewBox={`0 0 ${SIZE} ${SIZE}`}

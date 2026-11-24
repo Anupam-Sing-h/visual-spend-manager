@@ -180,17 +180,29 @@ function collectTargets(): Target[] {
     )
     .map((element) => {
       const rect = element.getBoundingClientRect();
+      const labels =
+        "labels" in element && (element as HTMLInputElement).labels
+          ? (element as HTMLInputElement).labels!
+          : null;
+      const label = labels && labels.length > 0 ? labels[0] : null;
+      const labelRect = label?.getBoundingClientRect() ?? null;
+      const useLabel =
+        labelRect !== null &&
+        labelRect.width >= 44 &&
+        labelRect.height >= 44;
+      const target = useLabel ? label! : element;
+      const targetRect = useLabel ? labelRect! : rect;
       const box = {
-        width: Math.round(rect.width * 10) / 10,
-        height: Math.round(rect.height * 10) / 10,
+        width: Math.round(targetRect.width * 10) / 10,
+        height: Math.round(targetRect.height * 10) / 10,
       };
       const name = accessibleName(element);
       const sizePass = box.width >= 44 && box.height >= 44;
 
       let probe = 0;
-      if (!sizePass && rect.width > 0 && rect.height > 0) {
-        const cx = rect.left + rect.width / 2;
-        const cy = rect.top + rect.height / 2;
+      if (!sizePass && targetRect.width > 0 && targetRect.height > 0) {
+        const cx = targetRect.left + targetRect.width / 2;
+        const cy = targetRect.top + targetRect.height / 2;
         const xs = [cx - 22, cx, cx + 22];
         const ys = [cy - 22, cy, cy + 22];
         for (const x of xs) {
@@ -198,7 +210,8 @@ function collectTargets(): Target[] {
             if (x < 0 || y < 0 || x > window.innerWidth || y > window.innerHeight) {
               continue;
             }
-            if (document.elementFromPoint(x, y) === element) probe += 1;
+            const hit = document.elementFromPoint(x, y);
+            if (hit !== null && target.contains(hit)) probe += 1;
           }
         }
       }

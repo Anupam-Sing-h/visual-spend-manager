@@ -3,6 +3,7 @@ import {
   PUBLIC_ROUTES,
   REPORT_ONLY,
   applyExceptions,
+  collectUsedExceptions,
   expectClean,
   gotoRoute,
   loadExceptions,
@@ -18,9 +19,10 @@ test.describe("Issue #24 axe route audit", () => {
     test(`${route.name}: no unexcepted violations`, async ({ page }) => {
       await gotoRoute(page, route);
       const violations = await runAxe(page, route);
-      const { unexcepted, stale } = applyExceptions(
+      const { unexcepted, stale, used } = applyExceptions(
         violations,
         loadExceptions(),
+        route.name,
       );
       writeA11yReport(`axe-${route.name}.json`, {
         route: route.name,
@@ -29,6 +31,7 @@ test.describe("Issue #24 axe route audit", () => {
         violations,
         unexcepted,
         stale,
+        used,
       });
       if (REPORT_ONLY) {
         test.info().annotations.push({
@@ -103,11 +106,33 @@ test.describe("Issue #24 axe route audit", () => {
       ready: "manager-root",
     });
   });
+
+  test("accepted exceptions are all still used", async () => {
+    if (REPORT_ONLY) {
+      test.info().annotations.push({
+        type: "a11y",
+        description: "global stale check skipped in report-only",
+      });
+      return;
+    }
+    const used = collectUsedExceptions();
+    const stale = loadExceptions().filter(
+      (exception) => !used.has(exception.id),
+    );
+    expect(
+      stale.map((exception) => exception.id),
+      "stale accepted exceptions",
+    ).toEqual([]);
+  });
 });
 
 async function auditSurface(page: Page, route: RouteSpec): Promise<void> {
   const violations = await runAxe(page, route);
-  const { unexcepted, stale } = applyExceptions(violations, loadExceptions());
+  const { unexcepted, stale, used } = applyExceptions(
+    violations,
+    loadExceptions(),
+    route.name,
+  );
   writeA11yReport(`axe-${route.name}.json`, {
     route: route.name,
     path: route.path,
@@ -115,6 +140,7 @@ async function auditSurface(page: Page, route: RouteSpec): Promise<void> {
     violations,
     unexcepted,
     stale,
+    used,
   });
   if (REPORT_ONLY) {
     test.info().annotations.push({

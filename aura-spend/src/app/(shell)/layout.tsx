@@ -12,7 +12,7 @@ export default function ShellLayout({
         (tab bar, FAB host, drawer host) — survives across all child route
         changes; only the page slot below swaps.
       */}
-      <main id="shell-content" role="tabpanel" className="pb-28">
+      <main id="shell-content" className="pb-28">
         {children}
       </main>
       <FloatingActionButton />

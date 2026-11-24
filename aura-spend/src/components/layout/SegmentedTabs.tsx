@@ -34,7 +34,7 @@ interface SegmentedTabsProps<T extends string> {
  * Every view switcher (Calendar Month/Week, Categories List/Tree, Reports
  * section tabs) shares ONE set of metrics — equal thickness by
  * construction, rendered in the PageHeader tabs slot (row 3) on all
- * screens: `min-h-10` container + `min-h-9` buttons (44pt floor), `p-1`
+ * screens: `min-h-10` container + `min-h-11` buttons (44pt floor), `p-1`
  * inset, sliding thumb. Behavior stays per-screen: selection,
  * testids, roving-tabindex/panel wiring and tablist key handling are all
  * caller-owned props. Flat material only (I18); no blurred surfaces.
@@ -83,7 +83,7 @@ export function SegmentedTabs<T extends string>({
             data-testid={option.testId}
             onClick={() => onChange(option.value)}
             className={cn(
-              "relative z-10 flex min-h-9 flex-1 items-center justify-center rounded-full px-4 text-body font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent",
+              "relative z-10 flex min-h-11 flex-1 items-center justify-center rounded-full px-4 text-body font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent",
               v2
                 ? active
                   ? "text-accent-ink font-semibold"

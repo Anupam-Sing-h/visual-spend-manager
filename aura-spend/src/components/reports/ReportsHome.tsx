@@ -215,7 +215,7 @@ export function ReportsHome() {
                 activeMonth || new Date().toISOString().slice(0, 7);
               openPrintReport(targetMonth);
             }}
-            className="flex min-h-10 shrink-0 items-center gap-1.5 rounded-full border border-hairline bg-card px-3.5 text-body font-medium text-accent shadow-sm hover:bg-hairline/40 transition-colors"
+            className="flex min-h-11 shrink-0 items-center gap-1.5 rounded-full border border-hairline bg-card px-3.5 text-body font-medium text-accent shadow-sm hover:bg-hairline/40 transition-colors"
           >
             <Download size={15} strokeWidth={1.5} aria-hidden="true" />
             Export

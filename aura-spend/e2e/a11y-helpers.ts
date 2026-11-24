@@ -181,7 +181,8 @@ export function loadExceptions(): AcceptedException[] {
 export function applyExceptions(
   violations: FlatViolation[],
   exceptions: AcceptedException[],
-): { unexcepted: FlatViolation[]; stale: AcceptedException[] } {
+  routeName: string,
+): { unexcepted: FlatViolation[]; stale: AcceptedException[]; used: string[] } {
   const used = new Set<string>();
   const unexcepted = violations.filter((violation) => {
     const match = exceptions.find((exception) => {
@@ -204,8 +205,32 @@ export function applyExceptions(
   });
   return {
     unexcepted,
-    stale: exceptions.filter((exception) => !used.has(exception.id)),
+    stale: exceptions.filter(
+      (exception) =>
+        exception.route !== "*" &&
+        exception.route === routeName &&
+        !used.has(exception.id),
+    ),
+    used: [...used],
   };
+}
+
+/**
+ * Union of exception ids used by every route report. The final audit test
+ * uses this for the global stale check.
+ */
+export function collectUsedExceptions(): Set<string> {
+  const dir = path.join(process.cwd(), "..", "qa-evidence", "a11y");
+  if (!fs.existsSync(dir)) return new Set();
+  const used = new Set<string>();
+  for (const file of fs.readdirSync(dir)) {
+    if (!file.startsWith("axe-") || !file.endsWith(".json")) continue;
+    const parsed = JSON.parse(
+      fs.readFileSync(path.join(dir, file), "utf8"),
+    ) as { used?: string[] };
+    for (const id of parsed.used ?? []) used.add(id);
+  }
+  return used;
 }
 
 export function writeA11yReport(name: string, data: unknown): string {

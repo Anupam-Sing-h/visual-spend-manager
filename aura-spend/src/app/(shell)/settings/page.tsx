@@ -213,13 +213,16 @@ export default function SettingsPage() {
             </Link>
 
             {/* Reduce Transparency Toggle */}
-            <div className="flex items-center justify-between p-4">
+            <label className="flex items-center justify-between p-4 cursor-pointer">
               <div className="flex items-center gap-3">
                 <div className="w-8 h-8 rounded-lg bg-canvas text-text-primary border border-hairline flex items-center justify-center">
                   <Eye size={18} />
                 </div>
                 <div>
-                  <span className="block text-body font-medium text-text-primary">
+                  <span
+                    id="settings-transparency-label"
+                    className="block text-body font-medium text-text-primary"
+                  >
                     Reduce Transparency
                   </span>
                   <span className="block text-[12px] text-text-secondary">
@@ -227,17 +230,18 @@ export default function SettingsPage() {
                   </span>
                 </div>
               </div>
-              <label className="relative inline-flex items-center cursor-pointer">
+              <span className="relative inline-flex items-center shrink-0">
                 <input
                   type="checkbox"
                   data-testid="settings-transparency-toggle"
+                  aria-labelledby="settings-transparency-label"
                   checked={isReduceTransparency}
                   onChange={(e) => handleToggleTransparency(e.target.checked)}
                   className="sr-only peer"
                 />
-                <div className="w-11 h-6 bg-hairline peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-accent" />
-              </label>
-            </div>
+                <span className="block w-11 h-6 bg-hairline peer-focus:outline-none peer-focus-visible:ring-2 peer-focus-visible:ring-accent peer-focus-visible:ring-offset-2 rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-accent" />
+              </span>
+            </label>
           </div>
         </section>
 
@@ -320,13 +324,16 @@ export default function SettingsPage() {
             </button>
 
             {/* Privacy Shield Toggle */}
-            <div className="flex items-center justify-between p-4">
+            <label className="flex items-center justify-between p-4 cursor-pointer">
               <div className="flex items-center gap-3 pr-2">
                 <div className="w-8 h-8 rounded-lg bg-accent/10 text-accent flex items-center justify-center shrink-0">
                   <Shield size={18} />
                 </div>
                 <div>
-                  <span className="block text-body font-medium text-text-primary">
+                  <span
+                    id="settings-privacy-shield-label"
+                    className="block text-body font-medium text-text-primary"
+                  >
                     Privacy Shield
                   </span>
                   <span className="block text-[12px] text-text-secondary">
@@ -334,26 +341,30 @@ export default function SettingsPage() {
                   </span>
                 </div>
               </div>
-              <label className="relative inline-flex items-center cursor-pointer shrink-0">
+              <span className="relative inline-flex items-center cursor-pointer shrink-0">
                 <input
                   type="checkbox"
                   data-testid="settings-privacy-shield-toggle"
+                  aria-labelledby="settings-privacy-shield-label"
                   checked={isPrivacyShield}
                   onChange={(e) => handleTogglePrivacyShield(e.target.checked)}
                   className="sr-only peer"
                 />
-                <div className="w-11 h-6 bg-hairline peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-accent" />
-              </label>
-            </div>
+                <span className="block w-11 h-6 bg-hairline peer-focus:outline-none peer-focus-visible:ring-2 peer-focus-visible:ring-accent peer-focus-visible:ring-offset-2 rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-accent" />
+              </span>
+            </label>
 
             {/* Haptics Master Toggle */}
-            <div className="flex items-center justify-between p-4">
+            <label className="flex items-center justify-between p-4 cursor-pointer">
               <div className="flex items-center gap-3 pr-2">
                 <div className="w-8 h-8 rounded-lg bg-canvas text-text-primary border border-hairline flex items-center justify-center shrink-0">
                   <Vibrate size={18} />
                 </div>
                 <div>
-                  <span className="block text-body font-medium text-text-primary">
+                  <span
+                    id="settings-haptics-label"
+                    className="block text-body font-medium text-text-primary"
+                  >
                     Haptic Feedback
                   </span>
                   <span className="block text-[12px] text-text-secondary">
@@ -361,27 +372,31 @@ export default function SettingsPage() {
                   </span>
                 </div>
               </div>
-              <label className="relative inline-flex items-center cursor-pointer shrink-0">
+              <span className="relative inline-flex items-center cursor-pointer shrink-0">
                 <input
                   type="checkbox"
                   data-testid="settings-haptics-toggle"
+                  aria-labelledby="settings-haptics-label"
                   checked={isHapticsEnabled}
                   onChange={(e) => handleToggleHaptics(e.target.checked)}
                   className="sr-only peer"
                 />
-                <div className="w-11 h-6 bg-hairline peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-accent" />
-              </label>
-            </div>
+                <span className="block w-11 h-6 bg-hairline peer-focus:outline-none peer-focus-visible:ring-2 peer-focus-visible:ring-accent peer-focus-visible:ring-offset-2 rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-accent" />
+              </span>
+            </label>
 
             {/* Tier-3 audio tick (P2-10): the only tactile channel iOS gets.
                 Nested under the master — OFF while the master is OFF. */}
-            <div className="flex items-center justify-between p-4">
+            <label className="flex items-center justify-between p-4 cursor-pointer">
               <div className="flex items-center gap-3 pr-2">
                 <div className="w-8 h-8 rounded-lg bg-canvas text-text-primary border border-hairline flex items-center justify-center shrink-0">
                   <Volume2 size={18} />
                 </div>
                 <div>
-                  <span className="block text-body font-medium text-text-primary">
+                  <span
+                    id="settings-audio-tick-label"
+                    className="block text-body font-medium text-text-primary"
+                  >
                     Sound Tick
                   </span>
                   <span className="block text-[12px] text-text-secondary">
@@ -389,18 +404,19 @@ export default function SettingsPage() {
                   </span>
                 </div>
               </div>
-              <label className="relative inline-flex items-center cursor-pointer shrink-0">
+              <span className="relative inline-flex items-center cursor-pointer shrink-0">
                 <input
                   type="checkbox"
                   data-testid="settings-audio-tick-toggle"
+                  aria-labelledby="settings-audio-tick-label"
                   checked={isAudioTickEnabled}
                   disabled={!isHapticsEnabled}
                   onChange={(e) => handleToggleAudioTick(e.target.checked)}
                   className="sr-only peer"
                 />
-                <div className="w-11 h-6 bg-hairline peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-accent peer-disabled:opacity-40" />
-              </label>
-            </div>
+                <span className="block w-11 h-6 bg-hairline peer-focus:outline-none peer-focus-visible:ring-2 peer-focus-visible:ring-accent peer-focus-visible:ring-offset-2 rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-accent peer-disabled:opacity-40" />
+              </span>
+            </label>
           </div>
         </section>
 
