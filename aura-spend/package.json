@@ -12,10 +12,12 @@
     "test:coverage": "cross-env VITE_CONFIG_NATIVE_IGNORE_WARNING=true vitest run --coverage",
     "test:size": "node --test scripts/size-graphs.test.mjs",
     "e2e": "playwright test",
+    "e2e:a11y": "playwright test -c playwright.a11y.config.ts",
     "serve": "serve out -l 3000",
     "analyze": "cross-env ANALYZE=true next build",
     "audit:size": "node scripts/audit-size.mjs",
-    "size": "size-limit"
+    "size": "size-limit",
+    "a11y:report": "node scripts/a11y-report.mjs"
   },
   "dependencies": {
     "@serwist/next": "^9.5.12",

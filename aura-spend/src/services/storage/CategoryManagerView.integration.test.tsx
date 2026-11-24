@@ -335,14 +335,14 @@ describe("CategoryManagerView (S04-T02)", () => {
 
     const toggle = await screen.findByTestId(`toggle-Food & Dining`);
     expect(toggle.className).toMatch(/min-h-11/);
-    // Compact tab metrics (min-h-9 buttons) per product direction.
+    // 44pt tab metrics (min-h-11 buttons).
     for (const id of ["segment-list", "segment-tree"]) {
-      expect(screen.getByTestId(id).className).toMatch(/min-h-9/);
+      expect(screen.getByTestId(id).className).toMatch(/min-h-11/);
     }
     // Page-owned create FAB is 56pt (h-14) — exceeds the 44pt floor on its own.
     expect(screen.getByTestId("categories-create-fab").className).toMatch(/h-14/);
     // Search toggle mirrors the Reports Export pill metrics (RC6-07b).
-    expect(screen.getByTestId("categories-search-toggle").className).toMatch(/min-h-10/);
+    expect(screen.getByTestId("categories-search-toggle").className).toMatch(/min-h-11/);
   });
 
   it("create FAB opens a fresh editor sheet (FR-CAT-01 entry point)", async () => {

@@ -122,7 +122,7 @@ export default function ThemeSettingsPage() {
         <Link
           href="/settings"
           data-testid="theme-back-button"
-          className="flex items-center gap-1 text-accent text-body font-medium hover:opacity-80 transition-opacity"
+          className="flex min-h-11 items-center gap-1 text-accent text-body font-medium hover:opacity-80 transition-opacity"
         >
           <ChevronLeft size={20} strokeWidth={2} />
           Settings
@@ -219,26 +219,30 @@ export default function ThemeSettingsPage() {
 
           <div className="rounded-hero border border-hairline bg-card divide-y divide-hairline overflow-hidden">
             {/* Reduce Transparency Toggle */}
-            <div className="flex items-center justify-between p-4">
+            <label className="flex items-center justify-between p-4 cursor-pointer">
               <div className="pr-4">
-                <span className="block text-body font-medium text-text-primary">
+                <span
+                  id="theme-reduce-transparency-label"
+                  className="block text-body font-medium text-text-primary"
+                >
                   Reduce Transparency
                 </span>
                 <span className="block text-[12px] text-text-secondary mt-0.5">
                   Replace glass materials with solid surfaces for higher contrast
                 </span>
               </div>
-              <label className="relative inline-flex items-center cursor-pointer shrink-0">
+              <span className="relative inline-flex items-center cursor-pointer shrink-0">
                 <input
                   type="checkbox"
                   data-testid="reduce-transparency-toggle"
+                  aria-labelledby="theme-reduce-transparency-label"
                   checked={isReduceTransparency}
                   onChange={(e) => handleTransparencyToggle(e.target.checked)}
                   className="sr-only peer"
                 />
-                <div className="w-11 h-6 bg-hairline peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-accent" />
-              </label>
-            </div>
+                <span className="block w-11 h-6 bg-hairline peer-focus:outline-none peer-focus-visible:ring-2 peer-focus-visible:ring-accent peer-focus-visible:ring-offset-2 rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-accent" />
+              </span>
+            </label>
           </div>
         </section>
       </div>

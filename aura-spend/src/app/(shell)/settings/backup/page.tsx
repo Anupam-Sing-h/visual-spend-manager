@@ -71,7 +71,7 @@ export default function BackupVaultPage() {
         <Link
           href="/settings"
           data-testid="backup-back-button"
-          className="flex items-center gap-1 text-accent text-body font-medium hover:opacity-80 transition-opacity"
+          className="flex min-h-11 items-center gap-1 text-accent text-body font-medium hover:opacity-80 transition-opacity"
         >
           <ChevronLeft size={20} strokeWidth={2} />
           Settings

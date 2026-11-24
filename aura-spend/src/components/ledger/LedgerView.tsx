@@ -302,7 +302,7 @@ export function LedgerView() {
             type="button"
             data-testid="preset-this-month"
             onClick={() => handlePresetDate("this-month")}
-            className="rounded-full border border-hairline bg-card/60 px-2.5 py-1 text-[12px] font-medium text-text-secondary hover:border-accent hover:text-accent transition-colors shrink-0"
+            className="min-h-11 rounded-full border border-hairline bg-card/60 px-2.5 py-1 text-[12px] font-medium text-text-secondary hover:border-accent hover:text-accent transition-colors shrink-0"
           >
             This Month
           </button>
@@ -310,7 +310,7 @@ export function LedgerView() {
             type="button"
             data-testid="preset-last-30"
             onClick={() => handlePresetDate("last-30")}
-            className="rounded-full border border-hairline bg-card/60 px-2.5 py-1 text-[12px] font-medium text-text-secondary hover:border-accent hover:text-accent transition-colors shrink-0"
+            className="min-h-11 rounded-full border border-hairline bg-card/60 px-2.5 py-1 text-[12px] font-medium text-text-secondary hover:border-accent hover:text-accent transition-colors shrink-0"
           >
             Last 30 Days
           </button>
@@ -318,7 +318,7 @@ export function LedgerView() {
             type="button"
             data-testid="preset-all-time"
             onClick={() => handlePresetDate("all-time")}
-            className="rounded-full border border-hairline bg-card/60 px-2.5 py-1 text-[12px] font-medium text-text-secondary hover:border-accent hover:text-accent transition-colors shrink-0"
+            className="min-h-11 rounded-full border border-hairline bg-card/60 px-2.5 py-1 text-[12px] font-medium text-text-secondary hover:border-accent hover:text-accent transition-colors shrink-0"
           >
             All Time
           </button>
@@ -346,7 +346,7 @@ export function LedgerView() {
               onClick={() =>
                 setOpenMenu((m) => (m === "type" ? null : "type"))
               }
-              className="flex min-h-9 items-center gap-2 rounded-full border border-hairline bg-card px-3 text-[13px] text-text-primary focus:border-accent focus:outline-none"
+              className="flex min-h-11 items-center gap-2 rounded-full border border-hairline bg-card px-3 text-[13px] text-text-primary focus:border-accent focus:outline-none"
             >
               <span className="truncate">
                 {type === "all"
@@ -408,7 +408,7 @@ export function LedgerView() {
               aria-haspopup="listbox"
               aria-expanded={openMenu === "cat"}
               onClick={() => setOpenMenu((m) => (m === "cat" ? null : "cat"))}
-              className="flex min-h-9 max-w-[180px] items-center gap-2 rounded-full border border-hairline bg-card px-3 text-[13px] text-text-primary focus:border-accent focus:outline-none"
+              className="flex min-h-11 max-w-[180px] items-center gap-2 rounded-full border border-hairline bg-card px-3 text-[13px] text-text-primary focus:border-accent focus:outline-none"
             >
               {subtreeFilterId !== null ? (
                 <span
@@ -495,7 +495,7 @@ export function LedgerView() {
               value={dateFrom ?? ""}
               onChange={(e) => setDateFrom(e.target.value || null)}
               data-testid="ledger-date-from"
-              className="min-h-9 rounded-full border border-hairline bg-card px-2.5 text-[12px] text-text-primary focus:border-accent focus:outline-none"
+              className="min-h-11 rounded-full border border-hairline bg-card px-2.5 text-[12px] text-text-primary focus:border-accent focus:outline-none"
             />
             <span className="text-text-secondary text-[12px]">→</span>
             <input
@@ -504,7 +504,7 @@ export function LedgerView() {
               value={dateTo ?? ""}
               onChange={(e) => setDateTo(e.target.value || null)}
               data-testid="ledger-date-to"
-              className="min-h-9 rounded-full border border-hairline bg-card px-2.5 text-[12px] text-text-primary focus:border-accent focus:outline-none"
+              className="min-h-11 rounded-full border border-hairline bg-card px-2.5 text-[12px] text-text-primary focus:border-accent focus:outline-none"
             />
           </div>
         </div>
@@ -625,7 +625,7 @@ export function LedgerView() {
           onClick={handleExportPdf}
           disabled={filtered.length === 0}
           aria-label="Export filtered view as PDF"
-          className="flex min-h-9 shrink-0 items-center gap-1.5 rounded-full border border-hairline bg-card px-3 text-[13px] font-medium text-accent transition-colors hover:bg-hairline/40 disabled:opacity-40"
+          className="flex min-h-11 shrink-0 items-center gap-1.5 rounded-full border border-hairline bg-card px-3 text-[13px] font-medium text-accent transition-colors hover:bg-hairline/40 disabled:opacity-40"
         >
           <Download size={14} strokeWidth={1.75} aria-hidden="true" />
           Export

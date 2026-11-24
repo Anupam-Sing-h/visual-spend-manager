@@ -115,7 +115,7 @@ export function PersistenceBanner() {
             onClick={handleDismissPersistence}
             aria-label="Dismiss persistence warning"
             data-testid="dismiss-persistence-banner"
-            className="p-1 text-text-secondary hover:text-text-primary"
+            className="flex h-11 w-11 shrink-0 items-center justify-center text-text-secondary hover:text-text-primary"
           >
             <X size={16} />
           </button>
@@ -142,7 +142,7 @@ export function PersistenceBanner() {
                   href="/settings/backup"
                   prefetch={false}
                   data-testid="reminder-backup-link"
-                  className="inline-flex items-center text-xs font-semibold text-accent hover:underline"
+                  className="inline-flex min-h-11 items-center text-xs font-semibold text-accent hover:underline"
                 >
                   Create Backup Now →
                 </Link>
@@ -150,7 +150,7 @@ export function PersistenceBanner() {
                   type="button"
                   onClick={handleSnoozeReminder}
                   data-testid="reminder-snooze-button"
-                  className="text-xs text-text-secondary hover:text-text-primary underline"
+                  className="inline-flex min-h-11 items-center text-xs text-text-secondary hover:text-text-primary underline"
                 >
                   Snooze 7 days
                 </button>
@@ -161,7 +161,7 @@ export function PersistenceBanner() {
             type="button"
             onClick={handleSnoozeReminder}
             aria-label="Dismiss reminder"
-            className="p-1 text-text-secondary hover:text-text-primary"
+            className="flex h-11 w-11 shrink-0 items-center justify-center text-text-secondary hover:text-text-primary"
           >
             <X size={16} />
           </button>

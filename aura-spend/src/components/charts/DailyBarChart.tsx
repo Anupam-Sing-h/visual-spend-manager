@@ -115,7 +115,7 @@ export function DailyBarChart({
       onTouchEnd={(e) => e.stopPropagation()}
     >
       <svg
-        role="img"
+        role="group"
         aria-label={a11ySummary}
         viewBox={`0 0 ${WIDTH} ${HEIGHT}`}
         className="mx-auto block w-full text-text-secondary cursor-pointer"

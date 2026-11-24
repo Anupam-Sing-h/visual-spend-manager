@@ -167,7 +167,7 @@ export function PrintReportView({ month: propMonth }: PrintReportViewProps) {
           type="button"
           onClick={() => router.back()}
           data-testid="print-back-button"
-          className="flex items-center gap-2 text-sm font-medium text-neutral-600 hover:text-neutral-900 transition-colors"
+          className="flex min-h-11 items-center gap-2 text-sm font-medium text-neutral-600 hover:text-neutral-900 transition-colors"
         >
           <ArrowLeft size={18} />
           Back to Reports
@@ -181,7 +181,7 @@ export function PrintReportView({ month: propMonth }: PrintReportViewProps) {
             type="button"
             onClick={handlePrint}
             data-testid="print-trigger-button"
-            className="flex items-center gap-2 bg-neutral-900 text-white px-4 py-2 rounded-lg text-sm font-semibold hover:bg-neutral-800 transition-colors shadow-sm"
+            className="flex min-h-11 items-center gap-2 bg-neutral-900 text-white px-4 py-2 rounded-lg text-sm font-semibold hover:bg-neutral-800 transition-colors shadow-sm"
           >
             <Printer size={16} />
             Print Statement / Save PDF

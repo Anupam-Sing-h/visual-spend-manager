@@ -381,7 +381,7 @@ export function TrendsSection() {
                 onClick={handlePrevWeek}
                 aria-label="Previous week"
                 data-testid="pace-prev-week"
-                className="flex h-7 w-7 items-center justify-center rounded-full text-text-secondary hover:bg-card hover:text-text-primary active:scale-(--press-scale) transition-all"
+                className="flex h-11 w-11 items-center justify-center rounded-full text-text-secondary hover:bg-card hover:text-text-primary active:scale-(--press-scale) transition-all"
               >
                 <ChevronLeft size={16} />
               </button>
@@ -393,7 +393,7 @@ export function TrendsSection() {
                 onClick={handleNextWeek}
                 aria-label="Next week"
                 data-testid="pace-next-week"
-                className="flex h-7 w-7 items-center justify-center rounded-full text-text-secondary hover:bg-card hover:text-text-primary active:scale-(--press-scale) transition-all"
+                className="flex h-11 w-11 items-center justify-center rounded-full text-text-secondary hover:bg-card hover:text-text-primary active:scale-(--press-scale) transition-all"
               >
                 <ChevronRight size={16} />
               </button>
@@ -405,7 +405,7 @@ export function TrendsSection() {
                 onClick={() => activeMonth && setActiveMonth(shiftYearMonth(activeMonth, -1))}
                 aria-label="Previous month"
                 data-testid="pace-prev-month"
-                className="flex h-7 w-7 items-center justify-center rounded-full text-text-secondary hover:bg-card hover:text-text-primary active:scale-(--press-scale) transition-all"
+                className="flex h-11 w-11 items-center justify-center rounded-full text-text-secondary hover:bg-card hover:text-text-primary active:scale-(--press-scale) transition-all"
               >
                 <ChevronLeft size={16} />
               </button>
@@ -417,7 +417,7 @@ export function TrendsSection() {
                 onClick={() => activeMonth && setActiveMonth(shiftYearMonth(activeMonth, 1))}
                 aria-label="Next month"
                 data-testid="pace-next-month"
-                className="flex h-7 w-7 items-center justify-center rounded-full text-text-secondary hover:bg-card hover:text-text-primary active:scale-(--press-scale) transition-all"
+                className="flex h-11 w-11 items-center justify-center rounded-full text-text-secondary hover:bg-card hover:text-text-primary active:scale-(--press-scale) transition-all"
               >
                 <ChevronRight size={16} />
               </button>

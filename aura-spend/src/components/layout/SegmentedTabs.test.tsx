@@ -37,7 +37,7 @@ describe("SegmentedTabs canonical metrics (RC6-06)", () => {
     expect(onChange).toHaveBeenCalledWith("week");
   });
 
-  it("uses the compact tab metrics (container min-h-10, buttons min-h-9)", () => {
+  it("uses the compact tab metrics (container min-h-10, buttons min-h-11)", () => {
     const { container } = render(
       <SegmentedTabs
         options={OPTIONS}
@@ -52,7 +52,7 @@ describe("SegmentedTabs canonical metrics (RC6-06)", () => {
     const tablist = container.querySelector('[data-testid="mode-toggle"]');
     expect(tablist?.className).toContain("min-h-10");
     for (const tab of screen.getAllByRole("tab")) {
-      expect(tab.className).toContain("min-h-9");
+      expect(tab.className).toContain("min-h-11");
     }
   });
 
