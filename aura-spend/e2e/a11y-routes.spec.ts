@@ -30,7 +30,6 @@ test.describe("Issue #24 axe route audit", () => {
         generatedAt: new Date().toISOString(),
         violations,
         unexcepted,
-        stale,
         used,
       });
       if (REPORT_ONLY) {
@@ -107,11 +106,15 @@ test.describe("Issue #24 axe route audit", () => {
     });
   });
 
-  test("accepted exceptions are all still used", async () => {
+  test("accepted exceptions are used and not overdue", async () => {
+    const today = new Date().toISOString().slice(0, 10);
+    const overdue = loadExceptions().filter(
+      (exception) => exception.reviewBy && exception.reviewBy < today,
+    );
     if (REPORT_ONLY) {
       test.info().annotations.push({
         type: "a11y",
-        description: "global stale check skipped in report-only",
+        description: `stale check skipped in report-only; overdue=${overdue.length}`,
       });
       return;
     }
@@ -119,6 +122,10 @@ test.describe("Issue #24 axe route audit", () => {
     const stale = loadExceptions().filter(
       (exception) => !used.has(exception.id),
     );
+    expect(
+      overdue.map((exception) => exception.id),
+      "accepted exceptions past reviewBy",
+    ).toEqual([]);
     expect(
       stale.map((exception) => exception.id),
       "stale accepted exceptions",
@@ -139,7 +146,6 @@ async function auditSurface(page: Page, route: RouteSpec): Promise<void> {
     generatedAt: new Date().toISOString(),
     violations,
     unexcepted,
-    stale,
     used,
   });
   if (REPORT_ONLY) {

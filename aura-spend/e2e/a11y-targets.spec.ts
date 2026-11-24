@@ -6,6 +6,7 @@ import {
   waitForRoute,
   writeA11yReport,
 } from "./a11y-helpers";
+import { confirmCurrencyIfPresent, openQuickLogDrawer } from "./helpers";
 
 const VIEWPORTS = [320, 360, 390, 414, 768] as const;
 const HEIGHT = 844;
@@ -35,7 +36,7 @@ for (const width of VIEWPORTS) {
     for (const route of PUBLIC_ROUTES) {
       await page.goto(route.path);
       await waitForRoute(page, route);
-      const targets = await page.evaluate(collectTargets);
+      const targets = await page.evaluate(collectTargets, undefined);
       routes.push({ route: route.name, path: route.path, targets });
     }
 
@@ -49,19 +50,105 @@ for (const width of VIEWPORTS) {
     await expect(page.getByTestId("donut-legend")).toBeVisible({
       timeout: 15000,
     });
+    const categoriesTargets = await page.evaluate(collectTargets, undefined);
+    expect(
+      categoriesTargets.some((target) =>
+        target.testid?.startsWith("donut-legend-"),
+      ),
+    ).toBe(true);
     routes.push({
       route: "reports-categories",
       path: "/reports#categories",
-      targets: await page.evaluate(collectTargets),
+      targets: categoriesTargets,
     });
     await page.locator("#reports-tab-trends").click();
     await expect(page.getByTestId("trends-section")).toBeVisible({
       timeout: 15000,
     });
+    const trendsTargets = await page.evaluate(collectTargets, undefined);
+    expect(
+      trendsTargets.some((target) => target.testid?.startsWith("pace-")),
+    ).toBe(true);
     routes.push({
       route: "reports-trends",
       path: "/reports#trends",
-      targets: await page.evaluate(collectTargets),
+      targets: trendsTargets,
+    });
+
+    await page.goto("/");
+    await expect(page.getByTestId("calendar-grid")).toBeVisible({
+      timeout: 20000,
+    });
+    await openQuickLogDrawer(page);
+    const quickLogTargets = await page.evaluate(
+      collectTargets,
+      '[data-testid="sheet-content"]',
+    );
+    expect(
+      quickLogTargets.some((target) => target.testid === "browse-toggle"),
+    ).toBe(true);
+    routes.push({
+      route: "drawer-quicklog",
+      path: "/",
+      targets: quickLogTargets,
+    });
+
+    await page.goto("/categories");
+    await expect(page.getByTestId("manager-root")).toBeVisible({
+      timeout: 20000,
+    });
+    await page.getByTestId("categories-create-fab").click();
+    await confirmCurrencyIfPresent(page, page.getByTestId("drawer-name"));
+    await expect(page.getByTestId("category-edit-drawer")).toBeVisible({
+      timeout: 15000,
+    });
+    const categoryTargets = await page.evaluate(
+      collectTargets,
+      '[data-testid="category-edit-drawer"]',
+    );
+    expect(
+      categoryTargets.some((target) => target.testid === "drawer-cap"),
+    ).toBe(true);
+    routes.push({
+      route: "drawer-category",
+      path: "/categories",
+      targets: categoryTargets,
+    });
+
+    await page.goto("/ledger");
+    await expect(page.getByTestId("ledger-view")).toBeVisible({
+      timeout: 20000,
+    });
+    await page.getByTestId("ledger-search").fill("4");
+    await page.getByTestId("ledger-type-trigger").click();
+    await page.getByTestId("ledger-type-expense").click();
+    await page.getByTestId("ledger-category-trigger").click();
+    await page.locator('[data-testid^="ledger-cat-"]').nth(1).click();
+    await page.getByTestId("preset-this-month").click();
+    await expect(page.getByTestId("ledger-active-filters")).toBeVisible({
+      timeout: 5000,
+    });
+    await expect(page.getByTestId("ledger-clear-all")).toBeVisible();
+    await expect(
+      page.getByRole("button", { name: "Clear search" }),
+    ).toBeVisible();
+    await expect(
+      page.getByRole("button", { name: "Clear type filter" }),
+    ).toBeVisible();
+    await expect(
+      page.getByRole("button", { name: "Clear category filter" }),
+    ).toBeVisible();
+    await expect(
+      page.getByRole("button", { name: "Clear date filter" }),
+    ).toBeVisible();
+    const ledgerTargets = await page.evaluate(collectTargets, undefined);
+    expect(
+      ledgerTargets.some((target) => target.testid === "ledger-clear-all"),
+    ).toBe(true);
+    routes.push({
+      route: "ledger-filtered",
+      path: "/ledger (search, type, category, date)",
+      targets: ledgerTargets,
     });
 
     writeA11yReport(`targets-${width}.json`, {
@@ -96,7 +183,7 @@ for (const width of VIEWPORTS) {
   });
 }
 
-function collectTargets(): Target[] {
+function collectTargets(rootSelector?: string): Target[] {
   const SELECTOR = [
     "a[href]",
     "button",
@@ -144,13 +231,21 @@ function collectTargets(): Target[] {
             .map((label) => label.textContent ?? "")
             .join(" ")
         : "";
+    const text = Array.from(element.childNodes)
+      .filter(
+        (node) =>
+          !(node instanceof Element && node.closest('[aria-hidden="true"]')),
+      )
+      .map((node) => node.textContent ?? "")
+      .join("")
+      .trim();
     return [
       element.getAttribute("aria-label") ?? "",
       labelledText,
       labels,
       element.getAttribute("alt") ?? "",
       element.getAttribute("title") ?? "",
-      (element.textContent ?? "").trim(),
+      text,
     ]
       .filter(Boolean)
       .join(" ")
@@ -171,7 +266,12 @@ function collectTargets(): Target[] {
     );
   };
 
-  return Array.from(document.querySelectorAll<HTMLElement>(SELECTOR))
+  const root = rootSelector
+    ? document.querySelector<HTMLElement>(rootSelector)
+    : document;
+  if (!root) return [];
+
+  return Array.from(root.querySelectorAll<HTMLElement>(SELECTOR))
     .filter(visible)
     .filter(
       (element) =>
@@ -193,11 +293,11 @@ function collectTargets(): Target[] {
       const target = useLabel ? label! : element;
       const targetRect = useLabel ? labelRect! : rect;
       const box = {
-        width: Math.round(targetRect.width * 10) / 10,
-        height: Math.round(targetRect.height * 10) / 10,
+        width: Math.round(targetRect.width * 100) / 100,
+        height: Math.round(targetRect.height * 100) / 100,
       };
       const name = accessibleName(element);
-      const sizePass = box.width >= 44 && box.height >= 44;
+      const sizePass = targetRect.width >= 44 && targetRect.height >= 44;
 
       let probe = 0;
       if (!sizePass && targetRect.width > 0 && targetRect.height > 0) {

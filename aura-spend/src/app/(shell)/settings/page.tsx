@@ -225,7 +225,7 @@ export default function SettingsPage() {
                   >
                     Reduce Transparency
                   </span>
-                  <span className="block text-[12px] text-text-secondary">
+                  <span className="block text-[12px] text-text-secondary" id="settings-transparency-desc">
                     Solid background materials
                   </span>
                 </div>
@@ -235,6 +235,7 @@ export default function SettingsPage() {
                   type="checkbox"
                   data-testid="settings-transparency-toggle"
                   aria-labelledby="settings-transparency-label"
+                  aria-describedby="settings-transparency-desc"
                   checked={isReduceTransparency}
                   onChange={(e) => handleToggleTransparency(e.target.checked)}
                   className="sr-only peer"
@@ -336,7 +337,7 @@ export default function SettingsPage() {
                   >
                     Privacy Shield
                   </span>
-                  <span className="block text-[12px] text-text-secondary">
+                  <span className="block text-[12px] text-text-secondary" id="settings-privacy-shield-desc">
                     Blur money values + protect app-switcher previews
                   </span>
                 </div>
@@ -346,6 +347,7 @@ export default function SettingsPage() {
                   type="checkbox"
                   data-testid="settings-privacy-shield-toggle"
                   aria-labelledby="settings-privacy-shield-label"
+                  aria-describedby="settings-privacy-shield-desc"
                   checked={isPrivacyShield}
                   onChange={(e) => handleTogglePrivacyShield(e.target.checked)}
                   className="sr-only peer"
@@ -367,7 +369,7 @@ export default function SettingsPage() {
                   >
                     Haptic Feedback
                   </span>
-                  <span className="block text-[12px] text-text-secondary">
+                  <span className="block text-[12px] text-text-secondary" id="settings-haptics-desc">
                     Tactile response on taps and interactions
                   </span>
                 </div>
@@ -377,6 +379,7 @@ export default function SettingsPage() {
                   type="checkbox"
                   data-testid="settings-haptics-toggle"
                   aria-labelledby="settings-haptics-label"
+                  aria-describedby="settings-haptics-desc"
                   checked={isHapticsEnabled}
                   onChange={(e) => handleToggleHaptics(e.target.checked)}
                   className="sr-only peer"
@@ -399,7 +402,7 @@ export default function SettingsPage() {
                   >
                     Sound Tick
                   </span>
-                  <span className="block text-[12px] text-text-secondary">
+                  <span className="block text-[12px] text-text-secondary" id="settings-audio-tick-desc">
                     Short tick on taps · plays even in silent mode
                   </span>
                 </div>
@@ -409,6 +412,7 @@ export default function SettingsPage() {
                   type="checkbox"
                   data-testid="settings-audio-tick-toggle"
                   aria-labelledby="settings-audio-tick-label"
+                  aria-describedby="settings-audio-tick-desc"
                   checked={isAudioTickEnabled}
                   disabled={!isHapticsEnabled}
                   onChange={(e) => handleToggleAudioTick(e.target.checked)}

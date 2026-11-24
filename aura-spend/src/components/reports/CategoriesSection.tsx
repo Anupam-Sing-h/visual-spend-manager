@@ -215,7 +215,7 @@ export function CategoriesSection() {
                 <li key={row.categoryId} className="min-w-0">
                   <button
                     type="button"
-                    aria-current={isActive ? "true" : undefined}
+                    aria-pressed={isActive}
                     data-testid={`donut-legend-${row.categoryId}`}
                     data-active={isActive ? "true" : "false"}
                     onClick={() =>

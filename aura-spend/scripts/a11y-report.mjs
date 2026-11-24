@@ -24,7 +24,23 @@ const violations = axe.flatMap((run) =>
   })),
 );
 const unexcepted = axe.flatMap((run) => run.unexcepted ?? []);
-const stale = axe.flatMap((run) => run.stale ?? []);
+const used = new Set(axe.flatMap((run) => run.used ?? []));
+const exceptionsFile = path.join(
+  process.cwd(),
+  "a11y",
+  "accepted-exceptions.json",
+);
+const exceptions = fs.existsSync(exceptionsFile)
+  ? (JSON.parse(fs.readFileSync(exceptionsFile, "utf8")).exceptions ?? [])
+  : [];
+const today = new Date().toISOString().slice(0, 10);
+const stale =
+  axe.length === 0
+    ? []
+    : exceptions.filter((exception) => !used.has(exception.id));
+const overdue = exceptions.filter(
+  (exception) => exception.reviewBy && exception.reviewBy < today,
+);
 
 const countBy = (items, key) => {
   const map = new Map();
@@ -66,6 +82,9 @@ const lines = [
   `- Total violations: ${violations.length}`,
   `- Unexcepted: ${unexcepted.length}`,
   `- Stale exceptions: ${stale.length}`,
+  `- Stale ids: ${stale.map((exception) => exception.id).join(", ") || "none"}`,
+  `- Overdue exceptions: ${overdue.length}`,
+  `- Overdue ids: ${overdue.map((exception) => exception.id).join(", ") || "none"}`,
   "",
   "### By impact",
   "",

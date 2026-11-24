@@ -153,7 +153,7 @@ test.describe("Issue #24 reduced-motion surface audit", () => {
     await expect(page.getByTestId("donut-legend")).toBeVisible({
       timeout: 15000,
     });
-    await record(page, "reports-chart", '[data-testid="donut-legend"]');
+    await record(page, "reports-chart", '[data-testid="categories-donut-card"]');
   });
 
   test("period navigation", async ({ page }) => {

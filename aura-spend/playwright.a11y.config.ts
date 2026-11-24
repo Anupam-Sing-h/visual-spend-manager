@@ -9,5 +9,6 @@ export default defineConfig({
   ...base,
   testIgnore: [],
   testMatch: ["a11y-*.spec.ts"],
+  globalSetup: "./e2e/a11y-global-setup.ts",
   retries: 0,
 });

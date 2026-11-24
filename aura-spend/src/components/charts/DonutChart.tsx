@@ -143,6 +143,7 @@ export function DonutChart({
                   strokeDashoffset={-entry.acc}
                   role="button"
                   tabIndex={0}
+                  aria-pressed={isActive}
                   aria-label={`${entry.seg.name} ${entry.sharePct}%`}
                   data-testid={`donut-segment-${entry.seg.id}`}
                   data-share-frac={entry.frac}

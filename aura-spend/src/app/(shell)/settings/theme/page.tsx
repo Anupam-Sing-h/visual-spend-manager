@@ -227,7 +227,7 @@ export default function ThemeSettingsPage() {
                 >
                   Reduce Transparency
                 </span>
-                <span className="block text-[12px] text-text-secondary mt-0.5">
+                <span className="block text-[12px] text-text-secondary mt-0.5" id="theme-reduce-transparency-desc">
                   Replace glass materials with solid surfaces for higher contrast
                 </span>
               </div>
@@ -236,6 +236,7 @@ export default function ThemeSettingsPage() {
                   type="checkbox"
                   data-testid="reduce-transparency-toggle"
                   aria-labelledby="theme-reduce-transparency-label"
+                  aria-describedby="theme-reduce-transparency-desc"
                   checked={isReduceTransparency}
                   onChange={(e) => handleTransparencyToggle(e.target.checked)}
                   className="sr-only peer"
