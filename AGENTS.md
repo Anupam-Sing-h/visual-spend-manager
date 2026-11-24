@@ -67,6 +67,7 @@ Choose references by task. A link makes a document discoverable; it does not req
 | --- | --- |
 | Writing a handoff or continuation prompt | [Handoff writing rulebook](alpha/HANDOFF_RULEBOOK.md) |
 | Dispatching checks or changing fixtures | [Agent verification guidance](alpha/AGENT_VERIFICATION.md) |
+| Auditing accessibility or updating exceptions | [Accessibility audit harness and exceptions](aura-spend/a11y/README.md) |
 | Investigating bundle limits | [Issue #5 size-gate record](alpha/ISSUE_05_SIZE_GATE.md) |
 | Recording device acceptance | [Device gate template](alpha/DEVICE_GATE_TEMPLATE.md) |
 | Checking shared storage across tabs | [Multi-tab smoke checklist](aura-spend/docs/MULTI_TAB_SMOKE_CHECKLIST.md) |

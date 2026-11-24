@@ -399,7 +399,7 @@ export function QuickLogDrawer() {
           }}
           aria-pressed={browseOpen}
           className={cn(
-            "mx-auto flex min-h-9 items-center gap-1.5 rounded-full border border-hairline px-3 text-[12px] font-semibold transition-colors",
+            "mx-auto flex min-h-11 items-center gap-1.5 rounded-full border border-hairline px-3 text-[12px] font-semibold transition-colors",
             browseOpen
               ? "border-accent text-accent"
               : "text-text-secondary hover:text-text-primary"
@@ -419,7 +419,7 @@ export function QuickLogDrawer() {
             invalidateDraft();
             setDetailsOpen((value) => !value);
           }}
-          className="mx-auto flex min-h-9 items-center gap-1 text-[12px] font-semibold text-text-secondary transition-colors hover:text-text-primary"
+          className="mx-auto flex min-h-11 items-center gap-1 text-[12px] font-semibold text-text-secondary transition-colors hover:text-text-primary"
         >
           <ChevronDown
             size={14}

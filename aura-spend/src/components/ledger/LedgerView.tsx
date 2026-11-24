@@ -536,7 +536,7 @@ export function LedgerView() {
                 type="button"
                 aria-label="Clear search"
                 onClick={() => setQuery("")}
-                className="rounded-full p-1"
+                className="flex h-11 w-11 items-center justify-center rounded-full"
               >
                 <X size={14} aria-hidden="true" />
               </button>
@@ -552,7 +552,7 @@ export function LedgerView() {
                 type="button"
                 aria-label="Clear type filter"
                 onClick={() => setType("all")}
-                className="rounded-full p-1"
+                className="flex h-11 w-11 items-center justify-center rounded-full"
               >
                 <X size={14} aria-hidden="true" />
               </button>
@@ -568,7 +568,7 @@ export function LedgerView() {
                 type="button"
                 aria-label="Clear category filter"
                 onClick={() => setSubtreeFilter(null)}
-                className="rounded-full p-1"
+                className="flex h-11 w-11 items-center justify-center rounded-full"
               >
                 <X size={14} aria-hidden="true" />
               </button>
@@ -587,7 +587,7 @@ export function LedgerView() {
                   setDateFrom(null);
                   setDateTo(null);
                 }}
-                className="rounded-full p-1"
+                className="flex h-11 w-11 items-center justify-center rounded-full"
               >
                 <X size={14} aria-hidden="true" />
               </button>
@@ -597,7 +597,7 @@ export function LedgerView() {
             type="button"
             onClick={clearAll}
             data-testid="ledger-clear-all"
-            className="min-h-8 rounded-full bg-accent px-3 text-body text-on-accent"
+            className="min-h-11 rounded-full bg-accent px-3 text-body text-on-accent"
           >
             Clear all
           </button>

@@ -304,7 +304,7 @@ export function CategoryEditDrawer({
                 role="radiogroup"
                 aria-label="Accent color"
                 data-testid="palette-group"
-                className="grid grid-cols-6 gap-2 rounded-card border border-hairline bg-card p-3"
+                className="grid grid-cols-4 gap-2 rounded-card border border-hairline bg-card p-3 sm:grid-cols-6"
               >
                 {CATEGORY_PALETTE.map((swatch) => {
                   const selected = swatch.hex.toUpperCase() === colorHex.toUpperCase();
@@ -318,7 +318,7 @@ export function CategoryEditDrawer({
                       onClick={() => setColorHex(swatch.hex)}
                       data-testid={`swatch-${swatch.id}`}
                       className={cn(
-                        "relative mx-auto flex h-10 w-10 items-center justify-center rounded-full transition-transform",
+                        "relative mx-auto flex h-11 w-11 items-center justify-center rounded-full transition-transform",
                         selected && "scale-110 ring-2 ring-accent ring-offset-2 ring-offset-card"
                       )}
                       style={{ backgroundColor: swatch.hex }}
@@ -340,7 +340,7 @@ export function CategoryEditDrawer({
               <div
                 role="radiogroup"
                 aria-label="Icon"
-                className="grid grid-cols-5 gap-3 rounded-card border border-hairline bg-card p-4"
+                className="grid grid-cols-4 gap-3 rounded-card border border-hairline bg-card p-4 sm:grid-cols-5"
               >
                 {CATEGORY_ICON_IDS.map((id) => {
                   const Icon = resolveCategoryIcon(id);
@@ -390,7 +390,7 @@ export function CategoryEditDrawer({
                       placeholder="0.00"
                       data-testid="drawer-cap"
                       aria-invalid={capInvalid || undefined}
-                      className="h-8 w-24 border-none bg-transparent text-right text-body font-semibold tabular text-text-primary focus:outline-none"
+                      className="h-11 w-24 border-none bg-transparent text-right text-body font-semibold tabular text-text-primary focus:outline-none"
                     />
                   </div>
                 </div>

@@ -3,6 +3,7 @@ import {
   PUBLIC_ROUTES,
   REPORT_ONLY,
   applyExceptions,
+  clearAxeReports,
   collectUsedExceptions,
   expectClean,
   gotoRoute,
@@ -13,6 +14,10 @@ import {
   type RouteSpec,
 } from "./a11y-helpers";
 import { confirmCurrencyIfPresent, openQuickLogDrawer } from "./helpers";
+
+test.beforeAll(() => {
+  clearAxeReports();
+});
 
 test.describe("Issue #24 axe route audit", () => {
   for (const route of PUBLIC_ROUTES) {
@@ -119,6 +124,14 @@ test.describe("Issue #24 axe route audit", () => {
     const stale = loadExceptions().filter(
       (exception) => !used.has(exception.id),
     );
+    const today = new Date().toISOString().slice(0, 10);
+    const overdue = loadExceptions().filter(
+      (exception) => exception.reviewBy && exception.reviewBy < today,
+    );
+    expect(
+      overdue.map((exception) => exception.id),
+      "accepted exceptions past reviewBy",
+    ).toEqual([]);
     expect(
       stale.map((exception) => exception.id),
       "stale accepted exceptions",
