@@ -94,6 +94,14 @@ describe("CategoriesSection tri-sync (S05-T04)", () => {
       )
     );
     expect(screen.getByTestId(`ranked-row-${housingId}`)).toHaveAttribute(
+      "aria-pressed",
+      "true"
+    );
+    expect(screen.getByTestId(`donut-segment-${housingId}`)).toHaveAttribute(
+      "aria-pressed",
+      "true"
+    );
+    expect(screen.getByTestId(`ranked-row-${housingId}`)).toHaveAttribute(
       "data-active",
       "true"
     );
@@ -103,6 +111,10 @@ describe("CategoriesSection tri-sync (S05-T04)", () => {
 
     // Siblings stay inactive.
     expect(screen.getByTestId(`donut-legend-${foodId}`)).toHaveAttribute(
+      "aria-pressed",
+      "false"
+    );
+    expect(screen.getByTestId(`donut-segment-${foodId}`)).toHaveAttribute(
       "aria-pressed",
       "false"
     );
@@ -158,6 +170,14 @@ describe("CategoriesSection tri-sync (S05-T04)", () => {
       ).toMatch(/translate\(/)
     );
     expect(screen.getByTestId(`donut-legend-${foodId}`)).toHaveAttribute(
+      "aria-pressed",
+      "true"
+    );
+    expect(screen.getByTestId(`ranked-row-${foodId}`)).toHaveAttribute(
+      "aria-pressed",
+      "true"
+    );
+    expect(screen.getByTestId(`donut-segment-${foodId}`)).toHaveAttribute(
       "aria-pressed",
       "true"
     );

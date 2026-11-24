@@ -6,7 +6,7 @@ export default function globalSetup(): void {
   const dir = path.join(process.cwd(), "..", "qa-evidence", "a11y");
   if (!fs.existsSync(dir)) return;
   for (const file of fs.readdirSync(dir)) {
-    if (file.endsWith(".json")) {
+    if (file === "summary.md" || file.endsWith(".json")) {
       fs.unlinkSync(path.join(dir, file));
     }
   }
