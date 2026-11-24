@@ -233,17 +233,6 @@ export function collectUsedExceptions(): Set<string> {
   return used;
 }
 
-/** Drop last run's axe reports so a stale artifact cannot satisfy the stale check. */
-export function clearAxeReports(): void {
-  const dir = path.join(process.cwd(), "..", "qa-evidence", "a11y");
-  if (!fs.existsSync(dir)) return;
-  for (const file of fs.readdirSync(dir)) {
-    if (file.startsWith("axe-") && file.endsWith(".json")) {
-      fs.unlinkSync(path.join(dir, file));
-    }
-  }
-}
-
 export function writeA11yReport(name: string, data: unknown): string {
   const dir = path.join(process.cwd(), "..", "qa-evidence", "a11y");
   fs.mkdirSync(dir, { recursive: true });

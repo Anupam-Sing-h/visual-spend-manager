@@ -59,7 +59,7 @@ export function RankedCategoryList({
           <li key={row.id} className="border-t border-hairline first:border-t-0">
             <button
               type="button"
-              aria-current={isActive ? "true" : undefined}
+              aria-pressed={isActive}
               data-testid={`ranked-row-${row.id}`}
               data-active={isActive ? "true" : "false"}
               onClick={() => onSelect(isActive ? null : row.id)}

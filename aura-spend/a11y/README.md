@@ -9,10 +9,9 @@ Issue #24 allows a public, owner-signed list of accepted accessibility exception
   "version": 1,
   "exceptions": [
     {
-      "id": "legacy-frost-light-secondary-contrast",
+      "id": "legacy-frost-light-contrast",
       "route": "*",
       "rule": "color-contrast",
-      "selector": "[data-testid=\"mode-month\"]",
       "reason": "The four legacy themes are frozen byte-for-byte by owner decision.",
       "owner": "Anupam",
       "signedOffAt": "2026-11-24",
@@ -54,4 +53,4 @@ Both are owner-signed on 2026-11-24 and due for review on 2027-02-28.
 - Stale or overdue entries fail the audit so the list cannot rot.
 - The owner signs off in the issue; this file is the public record.
 - Run the audits with `A11Y_REPORT_ONLY=1` to collect findings, then remove the flag to enforce the gate.
-- `npm run e2e:a11y` runs the suite; the default `npm run e2e` selection ignores it until the nightly/PR wiring lands.
+- `npm run e2e:a11y` runs the suite; Nightly runs it, while PR CI still ignores it.

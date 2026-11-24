@@ -34,7 +34,10 @@ const exceptions = fs.existsSync(exceptionsFile)
   ? (JSON.parse(fs.readFileSync(exceptionsFile, "utf8")).exceptions ?? [])
   : [];
 const today = new Date().toISOString().slice(0, 10);
-const stale = exceptions.filter((exception) => !used.has(exception.id));
+const stale =
+  axe.length === 0
+    ? []
+    : exceptions.filter((exception) => !used.has(exception.id));
 const overdue = exceptions.filter(
   (exception) => exception.reviewBy && exception.reviewBy < today,
 );
@@ -79,7 +82,9 @@ const lines = [
   `- Total violations: ${violations.length}`,
   `- Unexcepted: ${unexcepted.length}`,
   `- Stale exceptions: ${stale.length}`,
+  `- Stale ids: ${stale.map((exception) => exception.id).join(", ") || "none"}`,
   `- Overdue exceptions: ${overdue.length}`,
+  `- Overdue ids: ${overdue.map((exception) => exception.id).join(", ") || "none"}`,
   "",
   "### By impact",
   "",

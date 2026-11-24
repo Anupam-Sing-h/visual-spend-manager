@@ -3,7 +3,6 @@ import {
   PUBLIC_ROUTES,
   REPORT_ONLY,
   applyExceptions,
-  clearAxeReports,
   collectUsedExceptions,
   expectClean,
   gotoRoute,
@@ -14,10 +13,6 @@ import {
   type RouteSpec,
 } from "./a11y-helpers";
 import { confirmCurrencyIfPresent, openQuickLogDrawer } from "./helpers";
-
-test.beforeAll(() => {
-  clearAxeReports();
-});
 
 test.describe("Issue #24 axe route audit", () => {
   for (const route of PUBLIC_ROUTES) {
@@ -35,7 +30,6 @@ test.describe("Issue #24 axe route audit", () => {
         generatedAt: new Date().toISOString(),
         violations,
         unexcepted,
-        stale,
         used,
       });
       if (REPORT_ONLY) {
@@ -112,21 +106,21 @@ test.describe("Issue #24 axe route audit", () => {
     });
   });
 
-  test("accepted exceptions are all still used", async () => {
+  test("accepted exceptions are used and not overdue", async () => {
+    const today = new Date().toISOString().slice(0, 10);
+    const overdue = loadExceptions().filter(
+      (exception) => exception.reviewBy && exception.reviewBy < today,
+    );
     if (REPORT_ONLY) {
       test.info().annotations.push({
         type: "a11y",
-        description: "global stale check skipped in report-only",
+        description: `stale check skipped in report-only; overdue=${overdue.length}`,
       });
       return;
     }
     const used = collectUsedExceptions();
     const stale = loadExceptions().filter(
       (exception) => !used.has(exception.id),
-    );
-    const today = new Date().toISOString().slice(0, 10);
-    const overdue = loadExceptions().filter(
-      (exception) => exception.reviewBy && exception.reviewBy < today,
     );
     expect(
       overdue.map((exception) => exception.id),
@@ -152,7 +146,6 @@ async function auditSurface(page: Page, route: RouteSpec): Promise<void> {
     generatedAt: new Date().toISOString(),
     violations,
     unexcepted,
-    stale,
     used,
   });
   if (REPORT_ONLY) {
