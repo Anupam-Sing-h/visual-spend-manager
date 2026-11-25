@@ -77,6 +77,16 @@ describe("v2 themes — strict WCAG AA (P0-01/02)", () => {
         }
       });
 
+      it("sub-count chip ink reads on the hairline wash (#42)", () => {
+        // The .chip-hairline remap in globals.css resolves --text-secondary
+        // to the on-heat ink inside v2 hairline chips; light-palette secondary
+        // misses AA there (porcelain 4.28:1).
+        expect(
+          contrast(t["--text-secondary-on-heat"]!, t["--hairline"]!, card),
+          "on-heat ink/hairline",
+        ).toBeGreaterThanOrEqual(4.5);
+      });
+
       for (const accent of ACCENTS) {
         it(`${accent}: fill ≥ 3:1 on canvas, as text ≥ 4.5:1, on-accent ≥ 4.5:1`, () => {
           const a = resolveTokens(theme, accent);

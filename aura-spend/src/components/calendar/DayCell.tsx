@@ -103,7 +103,10 @@ export const DayCell = memo(function DayCell({
         // ~46px square on a 390pt viewport — comfortably ≥44pt (PRD §8.4).
         "heat-bloom relative flex aspect-square min-h-11 min-w-11 flex-col items-stretch justify-between rounded-lg p-1 text-left transition-colors",
         heatClassName,
-        !inMonth && "opacity-40",
+        // #42: v2 palettes cannot dim the cell below AA (porcelain secondary
+        // holds only 4.69:1 on canvas at full ink), so the out-month recessed
+        // cue is the number's weight, not 40% opacity. Legacy stays frozen.
+        !inMonth && !v2 && "opacity-40",
         v2 && selected && "ring-1 ring-hairline ring-offset-0 outline-none",
         v2 && "focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-0",
         !v2 &&
@@ -113,7 +116,8 @@ export const DayCell = memo(function DayCell({
     >
       <span
         className={cn(
-          "text-[11px] font-bold leading-none",
+          "text-[11px] leading-none",
+          v2 && !inMonth && !isToday ? "font-medium" : "font-bold",
           showDisc
             ? "flex h-6 w-6 items-center justify-center rounded-full bg-accent font-semibold text-on-accent"
             : isToday

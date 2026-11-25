@@ -49,28 +49,54 @@ The nightly artifact contains the 13 axe reports, five target reports, six motio
 
 | Id | Rule | Scope | Reason | Signed | Review |
 | --- | --- | --- | --- | --- | --- |
-| `legacy-frost-light-contrast` | `color-contrast` | Every surface | The four legacy themes are frozen byte-for-byte and `frost-light` is the default; v2 themes get their own audit. | 2026-11-24 | 2027-02-28 |
+| `legacy-frost-light-contrast` | `color-contrast` | Every surface at the `frost-light` boot | The four legacy themes are frozen byte-for-byte and `frost-light` is the default; v2 themes are gated per theme by the contrast sweep. | 2026-11-24; narrowed 2026-11-26 in #42 | 2027-02-28 |
 | `page-zoom-disabled` | `meta-viewport` | Every surface | Page zoom stays disabled because the tree uses custom pinch-zoom. | 2026-11-24 | 2027-02-28 |
 
-The contrast waiver is intentionally rule-wide. It currently covers whichever theme the audit runs; the v2-theme contrast audit is a follow-up.
+The contrast waiver is scoped to the `frost-light` default boot (owner sign-off 2026-11-26, [#42](https://github.com/Anupam-Sing-h/visual-spend-manager/issues/42)). The other three legacy themes are frozen byte-for-byte and not audited; the v2 palettes are gated contrast-clean per theme, so the waiver can never mask a v2 finding.
 
 ## Limits and deferred scope
 
 - No physical iOS Safari, installed-PWA or Android Chrome pass, and no VoiceOver/TalkBack session. The device-width evidence is Chromium viewport emulation.
 - The target sweep is bounding-box based; painted arcs and pointer-only chart marks can be measured by their box or skipped.
 - Axe and motion run at the Playwright default 1280x720; only the target sweep sets 320/360/390/414/768.
+- The v2-theme sweep runs at the default accent only; accent-role AA for every v2 theme × accent pair is unit-gated in `src/test/theme-contrast.test.ts` against the real tokens. The sweep's Chromium run also renders the sRGB fallbacks, not the P3/OKLCH wide-gamut overrides.
 - The following states are not in the gate: day-detail drawer controls, expanded QuickLog tag/receipt remove, modal close buttons (restore, currency, iOS install, password reveal), filter-menu option rows and `PeakDaysList` pressed-state semantics.
 - PR CI still skips `e2e:a11y`; enforcement is nightly-only, so a regression can sit for up to a day.
-- The signed contrast waiver means the contrast gate is effectively closed until the v2-theme audit lands.
 
 ## Follow-ups
 
 1. Physical-device accessibility spot-check using `alpha/DEVICE_GATE_TEMPLATE.md`; a prepared checklist is at `aura-spend/qa-evidence/gate-24-a11y-2026-11-25.md` (gitignored; not filled).
-2. v2-theme contrast audit and a narrower contrast waiver where possible.
+2. v2-theme contrast audit and a narrower contrast waiver where possible. → SHIPPED (owner 2026-11-26): `e2e/a11y-theme-contrast.spec.ts` gates all four v2 palettes × 13 surfaces; the waiver is narrowed to the frost-light boot, see the follow-up record below.
 3. Run `e2e:a11y` on PRs or add it to the required check set.
 4. Bottom navigation: remove the nested `role="tablist"`/`role="tab"` semantics (it already renders `<nav aria-label="Primary">` with `aria-current="page"`); reconcile `PeakDaysList` pressed state.
 5. A real text equivalent for the daily bar values beyond the average.
 6. Branch and worktree cleanup for the merged a11y branches.
+
+## Follow-up 1 record — v2-theme contrast audit (#42)
+
+Owner decisions, 2026-11-26 ([#42](https://github.com/Anupam-Sing-h/visual-spend-manager/issues/42)): narrow the contrast waiver with a `theme` field on the exception schema; the sweep boots the app default accent and never touches accent storage; the `docs/a11y-audit-24` branch was verified byte-identical to main (PR #41) and needed no separate merge.
+
+What shipped on `test/a11y-v2-theme-contrast` (base `e8a0908`):
+
+- `e2e/a11y-theme-contrast.spec.ts`: 52 tests — porcelain, sandstone, evergreen, midnight × the 13 audited surfaces, booted through the app's own theme persistence, contrast-only axe scan, per-theme reports `axe-theme-<theme>-<surface>.json`. No exception can match a v2-theme run.
+- `e2e/a11y-helpers.ts`: `theme` on the exception schema and in `applyExceptions`; every audit records its observed boot theme; shared `auditSurface`; contrast-only scan option; the audit now waits for the mount animations to settle before scanning (see the race note below).
+- `a11y/accepted-exceptions.json` + `a11y/README.md`: `legacy-frost-light-contrast` narrowed to `"theme": "frost-light"`, sign-off 2026-11-26.
+- `scripts/a11y-report.mjs`: separate theme-contrast summary section.
+- Four v2-only contrast fixes (legacy rendering byte-identical): `DayCell` out-month cells keep full-contrast ink with a weight cue instead of 40% opacity; a `.chip-hairline` ink remap for the categories sub-count pill; the reports legend share drops its 90% dim; `PersistenceBanner` renders flat hairline cards with an `accent-ink` action link. `src/test/theme-contrast.test.ts` gained the chip-pair row (64 tests).
+- Harness race found and fixed: cells fade in on a ~350ms mount stagger, and the old wait (fonts + 150ms) let axe scan mid-animation, producing nondeterministic phantom contrast findings on whichever cells were still fading. The default audit never saw this because the frost-light waiver absorbed it; the unwaived sweep surfaced it. The audit now waits for `document.getAnimations()` to empty.
+
+Verification (agent-observed, `e8a0908` + the working changeset, 2026-11-26):
+
+| Check | Result |
+| --- | --- |
+| typecheck, lint | PASS; lint exits 0 with 2 pre-existing warnings |
+| Affected unit files (serial) | PASS: theme-contrast 64, CalendarGrid 10, WeekView 20, CalendarHeatmap 3, CategoriesSection 8, CategoryManagerView.integration 26, SettingsMain 6, BackupScreen 3 |
+| Static export | PASS; 34.5 s, 14 manifest page entries |
+| `npm run e2e:a11y`, gate on | PASS 77/77 (25 default + 52 sweep), 246.3 s |
+| Per-theme reports | PASS: 52 files, 0 violations, 0 unexcepted across all four themes |
+| Default audit with narrowed waiver | PASS: 13 reports, 24 violations all accepted, 0 unexcepted, 0 stale, 0 overdue |
+
+Deferred: the post-merge Nightly a11y runtime read-back (expect roughly +3–4 min over the previous 3m34s job) and the PR CI run both happen after publication approval.
 
 ## Closeout
 

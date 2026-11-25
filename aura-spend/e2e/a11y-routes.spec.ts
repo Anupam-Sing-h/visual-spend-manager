@@ -1,16 +1,12 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test } from "@playwright/test";
 import {
   PUBLIC_ROUTES,
   REPORT_ONLY,
-  applyExceptions,
+  auditSurface,
   collectUsedExceptions,
-  expectClean,
   gotoRoute,
   loadExceptions,
-  runAxe,
   seedExpense,
-  writeA11yReport,
-  type RouteSpec,
 } from "./a11y-helpers";
 import { confirmCurrencyIfPresent, openQuickLogDrawer } from "./helpers";
 
@@ -18,27 +14,7 @@ test.describe("Issue #24 axe route audit", () => {
   for (const route of PUBLIC_ROUTES) {
     test(`${route.name}: no unexcepted violations`, async ({ page }) => {
       await gotoRoute(page, route);
-      const violations = await runAxe(page, route);
-      const { unexcepted, stale, used } = applyExceptions(
-        violations,
-        loadExceptions(),
-        route.name,
-      );
-      writeA11yReport(`axe-${route.name}.json`, {
-        route: route.name,
-        path: route.path,
-        generatedAt: new Date().toISOString(),
-        violations,
-        unexcepted,
-        used,
-      });
-      if (REPORT_ONLY) {
-        test.info().annotations.push({
-          type: "a11y",
-          description: `${route.name}: ${violations.length} total, ${unexcepted.length} unexcepted`,
-        });
-      }
-      expectClean(route.name, unexcepted, stale);
+      await auditSurface(page, route);
     });
   }
 
@@ -132,27 +108,3 @@ test.describe("Issue #24 axe route audit", () => {
     ).toEqual([]);
   });
 });
-
-async function auditSurface(page: Page, route: RouteSpec): Promise<void> {
-  const violations = await runAxe(page, route);
-  const { unexcepted, stale, used } = applyExceptions(
-    violations,
-    loadExceptions(),
-    route.name,
-  );
-  writeA11yReport(`axe-${route.name}.json`, {
-    route: route.name,
-    path: route.path,
-    generatedAt: new Date().toISOString(),
-    violations,
-    unexcepted,
-    used,
-  });
-  if (REPORT_ONLY) {
-    test.info().annotations.push({
-      type: "a11y",
-      description: `${route.name}: ${violations.length} total, ${unexcepted.length} unexcepted`,
-    });
-  }
-  expectClean(route.name, unexcepted, stale);
-}

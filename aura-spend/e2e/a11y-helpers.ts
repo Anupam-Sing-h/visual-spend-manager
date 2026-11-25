@@ -1,4 +1,4 @@
-import { expect, type Page } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
 import fs from "node:fs";
 import path from "node:path";
 import { dismissOnboardingIfPresent, openQuickLogDrawer } from "./helpers";
@@ -21,6 +21,23 @@ export const PUBLIC_ROUTES: RouteSpec[] = [
   { name: "print-report", path: "/print/report", ready: "printable-statement" },
   { name: "not-found", path: "/__a11y_not_found__", ready: "not-found" },
 ];
+
+/**
+ * v2 palettes only, mirroring V2_THEMES in src/lib/theme-config.ts. The
+ * theme sweep never audits a legacy theme: those are frozen byte-for-byte
+ * and covered by the frost-light-scoped contrast waiver.
+ */
+export const V2_THEMES = [
+  "porcelain",
+  "sandstone",
+  "evergreen",
+  "midnight",
+] as const;
+
+export type V2Theme = (typeof V2_THEMES)[number];
+
+/** Contrast-only scan for the theme sweep (issue #42 follow-up 1). */
+export const CONTRAST_ONLY = ["color-contrast"];
 
 export interface AxeNode {
   target: Array<string | string[]>;
@@ -52,6 +69,8 @@ export interface AcceptedException {
   route: string;
   rule: string;
   selector?: string;
+  /** Boot theme this exception covers; omit when it applies to any theme. */
+  theme?: string;
   reason: string;
   owner: string;
   signedOffAt: string;
@@ -126,13 +145,19 @@ export async function injectAxe(page: Page): Promise<void> {
   await page.addScriptTag({ path: axePath });
 }
 
+export interface AxeRunOptions {
+  /** Restrict the scan to specific axe rule ids, for example contrast-only. */
+  rules?: string[];
+}
+
 export async function runAxe(
   page: Page,
   route: RouteSpec,
+  options: AxeRunOptions = {},
 ): Promise<FlatViolation[]> {
   await injectAxe(page);
   const result = await page.evaluate(
-    async (tags) => {
+    async ({ tags, rules }) => {
       const w = window as unknown as {
         axe: {
           run: (
@@ -141,9 +166,12 @@ export async function runAxe(
           ) => Promise<{ violations: unknown[] }>;
         };
       };
-      return w.axe.run(document, { runOnly: { type: "tag", values: tags } });
+      const runOnly = rules
+        ? { type: "rule", values: rules }
+        : { type: "tag", values: tags };
+      return w.axe.run(document, { runOnly });
     },
-    [...WCAG_TAGS],
+    { tags: [...WCAG_TAGS], rules: options.rules ?? null },
   );
   const violations = (result.violations ?? []) as AxeViolation[];
   return violations
@@ -182,6 +210,7 @@ export function applyExceptions(
   violations: FlatViolation[],
   exceptions: AcceptedException[],
   routeName: string,
+  theme?: string,
 ): { unexcepted: FlatViolation[]; stale: AcceptedException[]; used: string[] } {
   const used = new Set<string>();
   const unexcepted = violations.filter((violation) => {
@@ -190,6 +219,7 @@ export function applyExceptions(
       if (exception.route !== "*" && exception.route !== violation.route) {
         return false;
       }
+      if (exception.theme && exception.theme !== theme) return false;
       if (
         exception.selector &&
         !violation.selectors.some((selector) =>
@@ -261,4 +291,91 @@ export function expectClean(
     ),
     `${label}: unexcepted a11y violations`,
   ).toEqual([]);
+}
+
+/**
+ * Boot the app in a theme the way a returning user experiences it: write the
+ * persisted key ("auraspend-theme", shared with the inline bootstrap in
+ * src/app/layout.tsx via src/lib/theme-config.ts) before first paint, so
+ * the pre-paint script applies it and the store hydrates from the DOM.
+ * Must run before the first navigation of the page.
+ */
+export async function bootTheme(page: Page, theme: V2Theme): Promise<void> {
+  await page.addInitScript(
+    (themeName: string) => {
+      window.localStorage.setItem("auraspend-theme", themeName);
+    },
+    theme,
+  );
+}
+
+/** Observed boot theme, read back from the DOM after the route is ready. */
+export async function readTheme(page: Page): Promise<string | undefined> {
+  return page.evaluate(() => document.documentElement.dataset.theme);
+}
+
+export interface AuditSurfaceOptions {
+  /** Expected boot theme; also switches the report to the theme sweep naming. */
+  expectedTheme?: V2Theme;
+  /** Restrict the scan to specific axe rule ids (contrast-only sweep). */
+  rules?: string[];
+}
+
+/**
+ * Audit one rendered surface: run axe, apply exceptions against the
+ * observed boot theme, write the report and enforce the gate. Default runs
+ * (no expectedTheme) boot the app default and write axe-<route>.json;
+ * theme sweep runs assert the boot theme and write
+ * axe-theme-<theme>-<route>.json.
+ */
+export async function auditSurface(
+  page: Page,
+  route: RouteSpec,
+  options: AuditSurfaceOptions = {},
+): Promise<void> {
+  const theme = await readTheme(page);
+  if (options.expectedTheme) {
+    expect(theme, `${route.name}: boot theme`).toBe(options.expectedTheme);
+  }
+  // Heat-bloom and chart staggers fade cells in from opacity 0 for up to
+  // ~350ms after mount; scanning mid-animation yields phantom contrast
+  // findings on whichever cells happen to be mid-flight. Wait for the
+  // animation set to settle (bounded; best-effort if one never ends).
+  await page
+    .waitForFunction(
+      () => document.getAnimations().length === 0,
+      null,
+      { timeout: 1000 },
+    )
+    .catch(() => undefined);
+  const violations = await runAxe(page, route, { rules: options.rules });
+  const { unexcepted, stale, used } = applyExceptions(
+    violations,
+    loadExceptions(),
+    route.name,
+    theme,
+  );
+  const reportName = options.expectedTheme
+    ? `axe-theme-${theme}-${route.name}.json`
+    : `axe-${route.name}.json`;
+  writeA11yReport(reportName, {
+    route: route.name,
+    path: route.path,
+    theme,
+    generatedAt: new Date().toISOString(),
+    violations,
+    unexcepted,
+    used,
+  });
+  if (REPORT_ONLY) {
+    test.info().annotations.push({
+      type: "a11y",
+      description: `${theme ?? "unknown"}/${route.name}: ${violations.length} total, ${unexcepted.length} unexcepted`,
+    });
+  }
+  expectClean(
+    options.expectedTheme ? `${theme}/${route.name}` : route.name,
+    unexcepted,
+    stale,
+  );
 }

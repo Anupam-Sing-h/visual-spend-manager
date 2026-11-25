@@ -18,6 +18,9 @@ import {
 import { DonutChart, type DonutSegment } from "@/components/charts/DonutChart";
 import { RankedCategoryList } from "./RankedCategoryList";
 import { collectSubtreeIds } from "@/utils/categoryTree";
+import { cn } from "@/lib/cn";
+import { isV2Theme } from "@/lib/theme-config";
+import { useThemeStore } from "@/stores/useThemeStore";
 
 /**
  * Categories sub-tab — interactive donut ⇄ legend ⇄ ranked list tri-sync
@@ -37,6 +40,9 @@ export function CategoriesSection() {
   const activeSegmentId = useAppStore((s) => s.reportsSegmentId);
   const setActiveSegment = useAppStore((s) => s.setReportsSegment);
   const setSubtreeFilter = useAppStore((s) => s.setSubtreeFilter);
+  // #42 a11y sweep: v2 palettes drop the 90% dim on the legend share —
+  // porcelain secondary at 90% over the chip misses AA. Legacy keeps it.
+  const v2 = isV2Theme(useThemeStore((s) => s.theme));
   // Next's App Router throws outside its provider (e.g., jsdom unit tests that
   // render this section through ReportsHome without a router mock). The
   // fallback keeps those tests green; real navigation still uses the router.
@@ -235,7 +241,12 @@ export function CategoriesSection() {
                       />
                       <span className="truncate">{row.name}</span>
                     </div>
-                    <span className="tabular text-[11px] font-semibold shrink-0 opacity-90 ml-1">
+                    <span
+                      className={cn(
+                        "tabular text-[11px] font-semibold shrink-0 ml-1",
+                        !v2 && "opacity-90",
+                      )}
+                    >
                       {row.shareBp === null ? "—" : `${(row.shareBp / 100).toFixed(1)}%`}
                     </span>
                   </button>

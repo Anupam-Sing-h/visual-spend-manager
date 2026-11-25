@@ -955,7 +955,7 @@ function ParentCard({
           {node.children.length > 0 && (
             <span
               data-testid={`list-count-${node.name}`}
-              className="rounded-full bg-hairline px-1.5 py-px text-[11px] tabular text-text-secondary"
+              className="chip-hairline rounded-full bg-hairline px-1.5 py-px text-[11px] tabular text-text-secondary"
             >
               {node.children.length} sub
             </span>
