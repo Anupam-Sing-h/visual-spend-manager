@@ -78,7 +78,7 @@ Owner decisions, 2026-11-26 ([#42](https://github.com/Anupam-Sing-h/visual-spend
 
 What shipped on `test/a11y-v2-theme-contrast` (base `e8a0908`):
 
-- `e2e/a11y-theme-contrast.spec.ts`: 52 tests — porcelain, sandstone, evergreen, midnight × the 13 audited surfaces, booted through the app's own theme persistence, contrast-only axe scan, per-theme reports `axe-theme-<theme>-<surface>.json`. No exception can match a v2-theme run.
+- `e2e/a11y-theme-contrast.spec.ts`: 52 tests — porcelain, sandstone, evergreen, midnight × the 13 audited surfaces, booted through the app's own theme persistence, contrast-only axe scan, per-theme reports `axe-theme-<theme>-<surface>.json`. No signed exception currently matches a v2-theme run, and the frost-light-scoped waiver structurally cannot; adding a new unscoped exception is an owner sign-off recorded in the issue.
 - `e2e/a11y-helpers.ts`: `theme` on the exception schema and in `applyExceptions`; every audit records its observed boot theme; shared `auditSurface`; contrast-only scan option; the audit now waits for the mount animations to settle before scanning (see the race note below).
 - `a11y/accepted-exceptions.json` + `a11y/README.md`: `legacy-frost-light-contrast` narrowed to `"theme": "frost-light"`, sign-off 2026-11-26.
 - `scripts/a11y-report.mjs`: separate theme-contrast summary section.

@@ -239,6 +239,9 @@ export function applyExceptions(
       (exception) =>
         exception.route !== "*" &&
         exception.route === routeName &&
+        // A theme-scoped route exception is only judgeable by a run of its
+        // own theme; other-theme runs of the same route must not flag it.
+        (exception.theme === undefined || exception.theme === theme) &&
         !used.has(exception.id),
     ),
     used: [...used],
@@ -294,10 +297,12 @@ export function expectClean(
 }
 
 /**
- * Boot the app in a theme the way a returning user experiences it: write the
- * persisted key ("auraspend-theme", shared with the inline bootstrap in
- * src/app/layout.tsx via src/lib/theme-config.ts) before first paint, so
- * the pre-paint script applies it and the store hydrates from the DOM.
+ * Boot the app in a theme the way a returning user experiences it: write
+ * the persisted key ("auraspend-theme", THEME_STORAGE_KEY in
+ * src/lib/theme-config.ts) before first paint, so the inline bootstrap in
+ * src/app/layout.tsx applies it and the store hydrates from the DOM.
+ * The key is hard-coded because e2e specs do not import src modules; the
+ * expectedTheme assertion in auditSurface fails loudly if the two drift.
  * Must run before the first navigation of the page.
  */
 export async function bootTheme(page: Page, theme: V2Theme): Promise<void> {
@@ -339,11 +344,19 @@ export async function auditSurface(
   }
   // Heat-bloom and chart staggers fade cells in from opacity 0 for up to
   // ~350ms after mount; scanning mid-animation yields phantom contrast
-  // findings on whichever cells happen to be mid-flight. Wait for the
-  // animation set to settle (bounded; best-effort if one never ends).
+  // findings on whichever cells happen to be mid-flight. Wait for every
+  // finite animation to finish; infinite animations (spinners) count as
+  // settled so the wait cannot burn its timeout on them.
   await page
     .waitForFunction(
-      () => document.getAnimations().length === 0,
+      () =>
+        document
+          .getAnimations()
+          .every(
+            (animation) =>
+              animation.playState === "finished" ||
+              (animation.effect?.getTiming().iterations ?? 0) === Infinity,
+          ),
       null,
       { timeout: 1000 },
     )

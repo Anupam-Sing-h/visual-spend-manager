@@ -713,7 +713,7 @@ body {
 }
 
 /* v2 themes only (#42 a11y sweep): the sub-count chip sits on a hairline
-   wash where the light-palette secondary ink misses AA (porcelain 4.28:1);
+   wash where the light-palette secondary ink misses AA (porcelain 4.16:1);
    carry the on-heat ink instead. Legacy themes keep the frozen ink. */
 :root:is([data-theme="porcelain"], [data-theme="sandstone"], [data-theme="evergreen"], [data-theme="midnight"])
   .chip-hairline {

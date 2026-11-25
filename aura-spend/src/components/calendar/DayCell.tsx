@@ -59,9 +59,10 @@ interface DayCellProps {
  * One calendar cell (PRD FR-CAL-01/02 · stitch screen 1).
  *
  * Material rule (I18): flat surface — solid tint fills + hairline focus only,
- * never glass. Out-month context days render at 40% opacity yet remain
- * fully interactive: tapping ALWAYS targets their true date, never the
- * visual position.
+ * never glass. Out-month context days stay fully interactive: tapping ALWAYS
+ * targets their true date, never the visual position. Legacy themes dim them
+ * at 40% opacity; v2 palettes keep full-contrast ink with a weight cue (#42
+ * a11y sweep — dimmed secondary misses AA on the light palettes).
  *
  * P1-04 (F20 · v2 themes only): today is a filled accent disc behind the
  * number (Apple Calendar pattern) instead of an accent ring that competes
