@@ -142,6 +142,7 @@ Read these when tracing a past implementation, gate or claimed result. They prov
 | Sprint 07 performance | [Original report](alpha/roadmap/reports/SPRINT_07_PERF_REPORT.md), [v2 report](alpha/roadmap/reports/SPRINT_07_PERF_REPORT_v2.md) |
 | Sprint 07 haptics | [Original matrix](alpha/roadmap/reports/SPRINT_07_HAPTIC_MATRIX.md), [v2 matrix](alpha/roadmap/reports/SPRINT_07_HAPTIC_MATRIX_v2.md) |
 | Post-Sprint 07 review | [Unplanned-work review](alpha/roadmap/reports/REVIEW_POST_S07_UNPLANNED_WORK.md) |
+| Issue #24 accessibility audit | [A11Y audit and closeout](alpha/A11Y_AUDIT_24.md) |
 
 ### Historical session records
 
