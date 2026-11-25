@@ -9,7 +9,7 @@ Merged work: PR [#39](https://github.com/Anupam-Sing-h/visual-spend-manager/pull
 
 Issue #24 asked for one dedicated accessibility pass: axe coverage on all routes, every interactive element reachable and named, 44pt targets verified at device widths, reduced-motion verified per surface, and findings fixed or explicitly accepted.
 
-The owner accepted the automated device-width audit as the acceptance evidence on 2026-11-26. The sweep covers 320, 360, 390, 414 and 768 CSS px, which satisfies the issue's "device-width target audit" wording. A physical iOS/Android pass with VoiceOver/TalkBack was not run and is deferred to a separate follow-up.
+The owner accepted the automated device-width audit as the acceptance evidence on 2026-11-26. The sweep covers 320, 360, 390, 414 and 768 CSS px, which meets the automated reading of the issue's "device-width target audit" wording. A physical iOS/Android pass with VoiceOver/TalkBack was not run and is deferred to a separate follow-up.
 
 ## What shipped
 
@@ -40,8 +40,8 @@ The owner accepted the automated device-width audit as the acceptance evidence o
 | PR #40 CI | PASS: [`45478748349`](https://github.com/Anupam-Sing-h/visual-spend-manager/actions/runs/45478748349) | GitHub Actions |
 | Post-merge main CI | PASS: [`45483631984`](https://github.com/Anupam-Sing-h/visual-spend-manager/actions/runs/45483631984) | GitHub Actions |
 | PR #39 CI | PASS: [`45354673196`](https://github.com/Anupam-Sing-h/visual-spend-manager/actions/runs/45354673196) | GitHub Actions |
-| Size gates | PASS: Calendar 190.82/215, Reports 5.80/40, Ledger 1.50/55, Print 5.26/20 kB gzip | PR #40 CI |
-| Unit | PASS for the affected files; full serial run 1391/1392 with one environmental heatmap hook timeout that passes 3/3 in isolation | Local |
+| Size gates | PASS: Calendar 190.80/215, Reports 5.80/40, Ledger 1.49/55, Print 5.26/20 kB gzip | PR #40 CI |
+| Unit | PASS: 131 files / 1392 tests | Main CI [`45483631984`](https://github.com/Anupam-Sing-h/visual-spend-manager/actions/runs/45483631984) |
 
 The nightly artifact contains the 13 axe reports, five target reports, six motion reports and `summary.md`; its expiry was read back on 2026-11-24.
 
@@ -58,19 +58,20 @@ The contrast waiver is intentionally rule-wide. It currently covers whichever th
 
 - No physical iOS Safari, installed-PWA or Android Chrome pass, and no VoiceOver/TalkBack session. The device-width evidence is Chromium viewport emulation.
 - The target sweep is bounding-box based; painted arcs and pointer-only chart marks can be measured by their box or skipped.
+- Axe and motion run at the Playwright default 1280x720; only the target sweep sets 320/360/390/414/768.
 - The following states are not in the gate: day-detail drawer controls, expanded QuickLog tag/receipt remove, modal close buttons (restore, currency, iOS install, password reveal), filter-menu option rows and `PeakDaysList` pressed-state semantics.
 - PR CI still skips `e2e:a11y`; enforcement is nightly-only, so a regression can sit for up to a day.
 - The signed contrast waiver means the contrast gate is effectively closed until the v2-theme audit lands.
 
 ## Follow-ups
 
-1. Physical-device accessibility spot-check using `alpha/DEVICE_GATE_TEMPLATE.md`; a local filled checklist was prepared at `aura-spend/qa-evidence/gate-24-a11y-2026-11-25.md` (gitignored).
+1. Physical-device accessibility spot-check using `alpha/DEVICE_GATE_TEMPLATE.md`; a prepared checklist is at `aura-spend/qa-evidence/gate-24-a11y-2026-11-25.md` (gitignored; not filled).
 2. v2-theme contrast audit and a narrower contrast waiver where possible.
 3. Run `e2e:a11y` on PRs or add it to the required check set.
-4. Bottom navigation from tab roles to `nav` + `aria-current`; reconcile `PeakDaysList` pressed state.
+4. Bottom navigation: remove the nested `role="tablist"`/`role="tab"` semantics (it already renders `<nav aria-label="Primary">` with `aria-current="page"`); reconcile `PeakDaysList` pressed state.
 5. A real text equivalent for the daily bar values beyond the average.
 6. Branch and worktree cleanup for the merged a11y branches.
 
 ## Closeout
 
-#24 is closed on 2026-11-26 on the automated evidence above. The physical-device spot-check is tracked as a follow-up and does not block P3.
+This document records the 2026-11-26 owner acceptance. #24 is ready to close on the automated evidence above; the physical-device spot-check is a follow-up and does not block P3.
