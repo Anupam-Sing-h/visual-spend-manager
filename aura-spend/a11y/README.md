@@ -55,4 +55,4 @@ Both are owner-signed and due for review on 2027-02-28.
 - Stale or overdue entries fail the audit so the list cannot rot.
 - The owner signs off in the issue; this file is the public record.
 - Run the audits with `A11Y_REPORT_ONLY=1` to collect findings, then remove the flag to enforce the gate.
-- `npm run e2e:a11y` runs the suite; Nightly runs it, while PR CI still ignores it.
+- `npm run e2e:a11y` runs the suite. Nightly runs it, and the PR `a11y` job runs it on every PR (advisory check; DEVOPS §6.1).

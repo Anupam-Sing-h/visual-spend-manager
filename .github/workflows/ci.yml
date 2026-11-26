@@ -4,6 +4,8 @@ name: CI
 #   quality (typecheck → lint) → test (vitest+coverage) →
 #   build-budget (next build → size-limit → analyzer artifact) →
 #   e2e-smoke (Playwright, two shards, PRs only)
+#   a11y (accessibility gate, PRs only, parallel with build-budget
+#   and the browser shards — DEVOPS §6.1)
 
 on:
   push:
@@ -108,6 +110,44 @@ jobs:
     with:
       mode: sharded
       retention-days: 30
+
+  # PR twin of the Nightly a11y job (DEVOPS §6.1): the full accessibility
+  # gate — axe routes, the #42 v2 theme sweep, 44pt targets and reduced
+  # motion — on every PR, so a regression cannot wait for Nightly. The
+  # default `npm run e2e` selection is unchanged; this job runs the a11y
+  # config only. Advisory check by owner decision 2026-11-26 (#42).
+  a11y:
+    needs: test
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - name: Setup Node
+        uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: aura-spend/package-lock.json
+      - name: Install dependencies
+        run: npm ci
+      - name: Install Playwright Chromium
+        run: npx playwright install chromium --with-deps
+      - name: Build (static export)
+        run: npm run build
+      - name: Run accessibility audit
+        run: npm run e2e:a11y
+      - name: Summarize accessibility evidence
+        if: always()
+        run: npm run a11y:report
+      - name: Upload accessibility evidence
+        if: always()
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
+        with:
+          name: pr-a11y
+          path: qa-evidence/a11y
+          retention-days: 30
+          if-no-files-found: warn
 
   e2e-smoke:
     needs: browser

@@ -67,7 +67,7 @@ The contrast waiver is scoped to the `frost-light` default boot (owner sign-off 
 
 1. Physical-device accessibility spot-check using `alpha/DEVICE_GATE_TEMPLATE.md`; a prepared checklist is at `aura-spend/qa-evidence/gate-24-a11y-2026-11-25.md` (gitignored; not filled).
 2. v2-theme contrast audit and a narrower contrast waiver where possible. → SHIPPED (owner 2026-11-26): `e2e/a11y-theme-contrast.spec.ts` gates all four v2 palettes × 13 surfaces; the waiver is narrowed to the frost-light boot, see the follow-up record below.
-3. Run `e2e:a11y` on PRs or add it to the required check set.
+3. Run `e2e:a11y` on PRs or add it to the required check set. → SHIPPED (owner 2026-11-26): the PR `a11y` job in `.github/workflows/ci.yml` runs the full 77-test gate on every PR as an advisory check; nightly enforcement is unchanged (DEVOPS §6.1).
 4. Bottom navigation: remove the nested `role="tablist"`/`role="tab"` semantics (it already renders `<nav aria-label="Primary">` with `aria-current="page"`); reconcile `PeakDaysList` pressed state.
 5. A real text equivalent for the daily bar values beyond the average.
 6. Branch and worktree cleanup for the merged a11y branches.
@@ -96,7 +96,7 @@ Verification (agent-observed, `e8a0908` + the working changeset, 2026-11-26):
 | Per-theme reports | PASS: 52 files, 0 violations, 0 unexcepted across all four themes |
 | Default audit with narrowed waiver | PASS: 13 reports, 24 violations all accepted, 0 unexcepted, 0 stale, 0 overdue |
 
-Deferred: the post-merge Nightly a11y runtime read-back (expect roughly +3–4 min over the previous 3m34s job) and the PR CI run both happen after publication approval.
+Post-merge evidence (2026-11-26): PR #43 CI was green on head `0c3cd2e` ([run 45798098513](https://github.com/Anupam-Sing-h/visual-spend-manager/actions/runs/45798098513)), and the Nightly on merged main ran the 77-test a11y gate in 6m48s ([run 45810203564](https://github.com/Anupam-Sing-h/visual-spend-manager/actions/runs/45810203564)) — +3m14s over the pre-sweep 3m34s job, inside the estimated range. The PR-side a11y job measurement is recorded in DEVOPS §6.1.
 
 ## Closeout
 

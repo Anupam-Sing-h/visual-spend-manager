@@ -33,3 +33,5 @@ AuraSpend.md
 qa-evidence/
 AuraSpend-qa-evidence/
 AGENTS.md
+.proof/
+opencode.json
