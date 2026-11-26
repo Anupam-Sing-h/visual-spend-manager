@@ -57,7 +57,7 @@ describe("PeakDaysList semantics (#42)", () => {
     expect(other).not.toHaveAttribute("aria-current");
   });
 
-  it("clicking the active row clears the toggle through onSelect", () => {
+  it("clicking rows toggles the highlight through onSelect", () => {
     const onSelect = vi.fn();
     render(
       <PeakDaysList
@@ -68,6 +68,11 @@ describe("PeakDaysList semantics (#42)", () => {
       />
     );
 
+    // Select branch: clicking an inactive row reports its date.
+    fireEvent.click(screen.getByTestId(`peak-days-row-${days[1]!.isoDate}`));
+    expect(onSelect).toHaveBeenCalledWith(days[1]!.isoDate);
+
+    // Clear branch: clicking the active row reports null.
     fireEvent.click(screen.getByTestId(`peak-days-row-${days[0]!.isoDate}`));
     expect(onSelect).toHaveBeenCalledWith(null);
   });

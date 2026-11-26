@@ -58,6 +58,7 @@ describe("LiquidGlassTabBar (S01-T04)", () => {
   });
 
   it("supports arrow-key navigation across the links", async () => {
+    mockPathname = "/";
     const user = userEvent.setup();
     render(<LiquidGlassTabBar />);
 
@@ -71,5 +72,13 @@ describe("LiquidGlassTabBar (S01-T04)", () => {
     await user.keyboard("{Home}");
     expect(push).toHaveBeenCalledWith("/");
     expect(screen.getByTestId("tab-calendar")).toHaveFocus();
+
+    await user.keyboard("{End}");
+    expect(push).toHaveBeenCalledWith("/settings");
+    expect(screen.getByTestId("tab-settings")).toHaveFocus();
+
+    await user.keyboard("{ArrowLeft}");
+    expect(push).toHaveBeenCalledWith("/settings");
+    expect(screen.getByTestId("tab-settings")).toHaveFocus();
   });
 });

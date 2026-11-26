@@ -60,7 +60,7 @@ The contrast waiver is scoped to the `frost-light` default boot (owner sign-off 
 - The target sweep is bounding-box based; painted arcs and pointer-only chart marks can be measured by their box or skipped.
 - Axe and motion run at the Playwright default 1280x720; only the target sweep sets 320/360/390/414/768.
 - The v2-theme sweep runs at the default accent only; accent-role AA for every v2 theme × accent pair is unit-gated in `src/test/theme-contrast.test.ts` against the real tokens. The sweep's Chromium run also renders the sRGB fallbacks, not the P3/OKLCH wide-gamut overrides.
-- The following states are not in the gate: day-detail drawer controls, expanded QuickLog tag/receipt remove, modal close buttons (restore, currency, iOS install, password reveal) and filter-menu option rows. `PeakDaysList` pressed-state semantics were corrected in #42 follow-up 4 and sit on the audited reports-trends surface.
+- The following states are not in the gate: day-detail drawer controls, expanded QuickLog tag/receipt remove, modal close buttons (restore, currency, iOS install, password reveal) and filter-menu option rows. `PeakDaysList` pressed-state semantics were corrected in #42 follow-up 4: the semantics are unit-gated, and the e2e gate scans the reports-trends surface at rest without pressing a row.
 - PR CI still skips `e2e:a11y`; enforcement is nightly-only, so a regression can sit for up to a day.
 
 ## Follow-ups
