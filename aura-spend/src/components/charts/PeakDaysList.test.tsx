@@ -1,5 +1,5 @@
-import { render, screen } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { fireEvent, render, screen } from "@testing-library/react";
+import { describe, expect, it, vi } from "vitest";
 import { PeakDaysList } from "./PeakDaysList";
 
 /**
@@ -30,5 +30,50 @@ describe("PeakDaysList motion (P2-05)", () => {
         `${Math.min(index, 7) * 30}ms`
       );
     });
+  });
+});
+
+describe("PeakDaysList semantics (#42)", () => {
+  const days = [
+    { isoDate: "2026-08-10", cents: 4200 },
+    { isoDate: "2026-08-11", cents: 3100 },
+  ];
+
+  it("announces the row toggle with aria-pressed, never aria-current", () => {
+    render(
+      <PeakDaysList
+        days={days}
+        activeDate={days[0]!.isoDate}
+        onSelect={() => undefined}
+        currency="USD"
+      />
+    );
+
+    const active = screen.getByTestId(`peak-days-row-${days[0]!.isoDate}`);
+    expect(active).toHaveAttribute("aria-pressed", "true");
+    expect(active).not.toHaveAttribute("aria-current");
+    const other = screen.getByTestId(`peak-days-row-${days[1]!.isoDate}`);
+    expect(other).toHaveAttribute("aria-pressed", "false");
+    expect(other).not.toHaveAttribute("aria-current");
+  });
+
+  it("clicking rows toggles the highlight through onSelect", () => {
+    const onSelect = vi.fn();
+    render(
+      <PeakDaysList
+        days={days}
+        activeDate={days[0]!.isoDate}
+        onSelect={onSelect}
+        currency="USD"
+      />
+    );
+
+    // Select branch: clicking an inactive row reports its date.
+    fireEvent.click(screen.getByTestId(`peak-days-row-${days[1]!.isoDate}`));
+    expect(onSelect).toHaveBeenCalledWith(days[1]!.isoDate);
+
+    // Clear branch: clicking the active row reports null.
+    fireEvent.click(screen.getByTestId(`peak-days-row-${days[0]!.isoDate}`));
+    expect(onSelect).toHaveBeenCalledWith(null);
   });
 });

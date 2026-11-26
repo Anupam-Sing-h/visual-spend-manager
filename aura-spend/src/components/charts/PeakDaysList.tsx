@@ -7,6 +7,8 @@ import { cn } from "@/lib/cn";
 /**
  * PeakDaysList — top-5 highest-spend days ranked (S05-T07).
  * Mutually highlight-linked with VelocityBars via the parent.
+ * #42 a11y: rows toggle the highlight (click again to clear), so the
+ * state is announced as aria-pressed, never aria-current.
  */
 
 export interface PeakDayRow {
@@ -50,7 +52,7 @@ export function PeakDaysList({
           >
             <button
               type="button"
-              aria-current={isActive ? "true" : undefined}
+              aria-pressed={isActive}
               data-testid={`${testId}-row-${day.isoDate}`}
               data-active={isActive ? "true" : "false"}
               onClick={() => onSelect(isActive ? null : day.isoDate)}

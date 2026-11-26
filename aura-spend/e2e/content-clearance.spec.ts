@@ -14,7 +14,7 @@ test.describe("P0-09 content clearance", () => {
   test("every route root uses the shared clearance token", async ({ page }) => {
     for (const route of ROUTES) {
       await page.goto(route, { waitUntil: "networkidle" });
-      await expect(page.locator("nav [role='tablist']")).toBeVisible();
+      await expect(page.locator("nav[aria-label='Primary']")).toBeVisible();
 
       // The clearance lives on the route scroll container — the page
       // wrapper or, for /categories, the inner manager view.
@@ -34,7 +34,7 @@ test.describe("P0-09 content clearance", () => {
   }) => {
     for (const route of ROUTES) {
       await page.goto(route, { waitUntil: "networkidle" });
-      await expect(page.locator("nav [role='tablist']")).toBeVisible();
+      await expect(page.locator("nav[aria-label='Primary']")).toBeVisible();
       await page.waitForTimeout(400);
 
       await page.evaluate(() =>

@@ -30,12 +30,16 @@ function isActive(pathname: string, href: string): boolean {
  * Liquid Glass 4-tab bar, fixed above the safe area, GPU-isolated (I19).
  * The shell never unmounts across tab switches (I14); the active pill
  * animates via transform-only layout movement.
+ *
+ * #42 a11y: plain nav semantics — page links carrying aria-current, not a
+ * tab widget (no managed tabpanels exist). Arrow-key/Home/End movement is
+ * a keyboard enhancement over the links, not the ARIA tabs pattern.
  */
 export function LiquidGlassTabBar() {
   const pathname = usePathname();
   const router = useRouter();
   const reduceMotion = useReducedMotion();
-  const tablistRef = useRef<HTMLDivElement>(null);
+  const barRef = useRef<HTMLDivElement>(null);
 
   function handleKeyDown(event: React.KeyboardEvent<HTMLDivElement>) {
     const currentIndex = TABS.findIndex((t) => isActive(pathname, t.href));
@@ -55,8 +59,8 @@ export function LiquidGlassTabBar() {
       event.preventDefault();
       const next = TABS[nextIndex];
       router.push(next.href);
-      const buttons = tablistRef.current?.querySelectorAll<HTMLAnchorElement>('[role="tab"]');
-      buttons?.[nextIndex]?.focus();
+      const links = barRef.current?.querySelectorAll<HTMLAnchorElement>("a[href]");
+      links?.[nextIndex]?.focus();
     }
   }
 
@@ -66,9 +70,7 @@ export function LiquidGlassTabBar() {
       className="safe-bottom fixed inset-x-0 bottom-0 z-40 flex justify-center pointer-events-none"
     >
       <div
-        ref={tablistRef}
-        role="tablist"
-        aria-label="Primary"
+        ref={barRef}
         onKeyDown={handleKeyDown}
         className="glass-material specular-top pointer-events-auto relative m-container-margin flex w-full max-w-md items-stretch justify-around overflow-hidden rounded-card px-1 py-1"
         style={{
@@ -85,8 +87,6 @@ export function LiquidGlassTabBar() {
             <Link
               key={tab.href}
               href={tab.href}
-              role="tab"
-              aria-selected={active}
               aria-current={active ? "page" : undefined}
               data-testid={`tab-${tab.label.toLowerCase()}`}
               className={cn(
