@@ -4,6 +4,8 @@ name: CI
 #   quality (typecheck → lint) → test (vitest+coverage) →
 #   build-budget (next build → size-limit → analyzer artifact) →
 #   e2e-smoke (Playwright, two shards, PRs only)
+#   a11y (accessibility gate, PRs only, parallel with build-budget
+#   and the browser shards — DEVOPS §6.1)
 
 on:
   push:

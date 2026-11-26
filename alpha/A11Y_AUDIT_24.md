@@ -96,7 +96,7 @@ Verification (agent-observed, `e8a0908` + the working changeset, 2026-11-26):
 | Per-theme reports | PASS: 52 files, 0 violations, 0 unexcepted across all four themes |
 | Default audit with narrowed waiver | PASS: 13 reports, 24 violations all accepted, 0 unexcepted, 0 stale, 0 overdue |
 
-Deferred: the post-merge Nightly a11y runtime read-back (expect roughly +3–4 min over the previous 3m34s job) and the PR CI run both happen after publication approval.
+Post-merge evidence (2026-11-26): PR #43 CI was green on head `0c3cd2e` ([run 45798098513](https://github.com/Anupam-Sing-h/visual-spend-manager/actions/runs/45798098513)), and the Nightly on merged main ran the 77-test a11y gate in 6m48s ([run 45810203564](https://github.com/Anupam-Sing-h/visual-spend-manager/actions/runs/45810203564)) — +3m14s over the pre-sweep 3m34s job, inside the estimated range. The PR-side a11y job measurement is recorded in DEVOPS §6.1.
 
 ## Closeout
 
