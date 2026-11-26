@@ -134,8 +134,13 @@ Enforces TECH §17 pipeline order. Start minimal; expand only as sprints demand.
 | **test** | `vitest run --coverage` → upload coverage artifact → enforce I23 thresholds | coverage below gate OR any red test |
 | **build-budget** | `next build` → `size-limit` → upload `@next/bundle-analyzer` report | budget breach (§18) OR build failure |
 | **e2e-smoke** | Full Chromium suite across two shards (PRs only) | any Playwright failure |
+| **a11y** | `npm run e2e:a11y` gate — axe routes, the #42 v2 theme sweep, 44pt targets, reduced motion + evidence artifact (PRs only) | any accessibility test failure |
 
 Shared: npm cache, `concurrency` cancel-in-progress per ref, Node LTS matrix pinned to one version (add matrix only if a real divergence appears).
+
+#### Accessibility audit on PRs (#42 follow-up 2)
+
+The PR `a11y` job is the twin of the Nightly a11y job: same steps, PR-only condition, 30-day evidence retention (`pr-a11y` artifact). It runs 77 tests (14 default axe surfaces, 52 v2 theme-sweep runs, 5 target viewports, 6 motion surfaces) after `test`, in parallel with `build-budget` and the browser shards. The default `npm run e2e` selection still ignores `a11y-*.spec.ts`; the job runs the a11y config explicitly. It is advisory by owner decision 2026-11-26: the check name, the failure and the artifact make a regression visible on the PR, and making it required is an owner action in the GitHub UI (the branch-protection API is unavailable on this plan). Measured on the first PR run of `chore/a11y-pr-gate`; see the runtime note below. Rollback: delete the `a11y` job block from `ci.yml` — nothing depends on it, and Nightly enforcement and the default e2e selection are unchanged.
 
 ### 6.2 `nightly.yml` — scheduled evidence generator
 Full Playwright suite across two shards, including the offline journeys → artifacts retained 90 days. Feeds Sprint 07 audit sign-off and regression watch between sprints. Lighthouse CI remains deferred.
