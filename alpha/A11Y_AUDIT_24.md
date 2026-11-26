@@ -60,7 +60,7 @@ The contrast waiver is scoped to the `frost-light` default boot (owner sign-off 
 - The target sweep is bounding-box based; painted arcs and pointer-only chart marks can be measured by their box or skipped.
 - Axe and motion run at the Playwright default 1280x720; only the target sweep sets 320/360/390/414/768.
 - The v2-theme sweep runs at the default accent only; accent-role AA for every v2 theme × accent pair is unit-gated in `src/test/theme-contrast.test.ts` against the real tokens. The sweep's Chromium run also renders the sRGB fallbacks, not the P3/OKLCH wide-gamut overrides.
-- The following states are not in the gate: day-detail drawer controls, expanded QuickLog tag/receipt remove, modal close buttons (restore, currency, iOS install, password reveal), filter-menu option rows and `PeakDaysList` pressed-state semantics.
+- The following states are not in the gate: day-detail drawer controls, expanded QuickLog tag/receipt remove, modal close buttons (restore, currency, iOS install, password reveal) and filter-menu option rows. `PeakDaysList` pressed-state semantics were corrected in #42 follow-up 4 and sit on the audited reports-trends surface.
 - PR CI still skips `e2e:a11y`; enforcement is nightly-only, so a regression can sit for up to a day.
 
 ## Follow-ups
@@ -68,7 +68,7 @@ The contrast waiver is scoped to the `frost-light` default boot (owner sign-off 
 1. Physical-device accessibility spot-check using `alpha/DEVICE_GATE_TEMPLATE.md`; a prepared checklist is at `aura-spend/qa-evidence/gate-24-a11y-2026-11-25.md` (gitignored; not filled).
 2. v2-theme contrast audit and a narrower contrast waiver where possible. → SHIPPED (owner 2026-11-26): `e2e/a11y-theme-contrast.spec.ts` gates all four v2 palettes × 13 surfaces; the waiver is narrowed to the frost-light boot, see the follow-up record below.
 3. Run `e2e:a11y` on PRs or add it to the required check set. → SHIPPED (owner 2026-11-26): the PR `a11y` job in `.github/workflows/ci.yml` runs the full 77-test gate on every PR as an advisory check; nightly enforcement is unchanged (DEVOPS §6.1).
-4. Bottom navigation: remove the nested `role="tablist"`/`role="tab"` semantics (it already renders `<nav aria-label="Primary">` with `aria-current="page"`); reconcile `PeakDaysList` pressed state.
+4. Bottom navigation: remove the nested `role="tablist"`/`role="tab"` semantics (it already renders `<nav aria-label="Primary">` with `aria-current="page"`); reconcile `PeakDaysList` pressed state. → SHIPPED (owner 2026-11-26): the bar is a plain primary nav of links with `aria-current`; `PeakDaysList` rows toggle with `aria-pressed`.
 5. A real text equivalent for the daily bar values beyond the average.
 6. Branch and worktree cleanup for the merged a11y branches.
 
