@@ -150,3 +150,9 @@ Consult these only to trace a specific past decision or claim. Treat transcript 
 
 - [Preserved AGENTS session history](alpha/AGENT_HISTORY_2026-10-26.md).
 - [Earlier CLI transcript](AuraSpend.md) and [raw session transcript](session-ses_fda7.md).
+
+<!-- agent-workflow:begin -->
+## Agent workflow
+
+- autonomy: merge-two-way
+<!-- agent-workflow:end -->

@@ -5,9 +5,10 @@
       "id": "legacy-frost-light-contrast",
       "route": "*",
       "rule": "color-contrast",
-      "reason": "The four legacy themes are frozen byte-for-byte and frost-light is the default; v2 themes get their own audit.",
+      "theme": "frost-light",
+      "reason": "Legacy default boot only: frost-light secondary text fails AA and the four legacy themes are frozen byte-for-byte. V2 themes are gated per theme by e2e/a11y-theme-contrast.spec.ts.",
       "owner": "Anupam",
-      "signedOffAt": "2026-11-24",
+      "signedOffAt": "2026-11-26",
       "reviewBy": "2027-02-28"
     },
     {

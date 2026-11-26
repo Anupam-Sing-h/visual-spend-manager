@@ -7,13 +7,19 @@ if (!fs.existsSync(dir)) {
   process.exit(1);
 }
 
-const read = (prefix) =>
+const read = (prefix, excludePrefix) =>
   fs
     .readdirSync(dir)
-    .filter((file) => file.startsWith(prefix) && file.endsWith(".json"))
+    .filter(
+      (file) =>
+        file.startsWith(prefix) &&
+        file.endsWith(".json") &&
+        !(excludePrefix && file.startsWith(excludePrefix)),
+    )
     .map((file) => JSON.parse(fs.readFileSync(path.join(dir, file), "utf8")));
 
-const axe = read("axe-");
+const axe = read("axe-", "axe-theme-");
+const themeRuns = read("axe-theme-");
 const targets = read("targets-");
 const motion = read("motion-");
 
@@ -54,6 +60,16 @@ const countBy = (items, key) => {
 const topRules = countBy(violations, "rule").slice(0, 20);
 const byRoute = countBy(violations, "route");
 const byImpact = countBy(violations, (violation) => violation.impact ?? "unknown");
+
+const themeViolations = themeRuns.flatMap((run) =>
+  (run.violations ?? []).map((violation) => ({
+    ...violation,
+    route: run.route,
+    theme: run.theme,
+  })),
+);
+const themeUnexcepted = themeRuns.flatMap((run) => run.unexcepted ?? []);
+const themesAudited = [...new Set(themeRuns.map((run) => run.theme))];
 
 const targetChecks = targets.flatMap((run) =>
   (run.routes ?? []).flatMap((route) =>
@@ -103,6 +119,22 @@ const lines = [
   "| Rule | Count |",
   "| --- | --- |",
   ...topRules.map(([rule, count]) => `| ${rule} | ${count} |`),
+  "",
+  "## Theme contrast (v2 palettes)",
+  "",
+  `- Themes audited: ${themesAudited.length}${themesAudited.length > 0 ? ` (${themesAudited.join(", ")})` : ""}`,
+  `- Runs: ${themeRuns.length}`,
+  `- Contrast violations: ${themeViolations.length}`,
+  `- Unexcepted: ${themeUnexcepted.length}`,
+  "",
+  "| Theme | Runs | Violations | Unexcepted |",
+  "| --- | --- | --- | --- |",
+  ...themesAudited.map((theme) => {
+    const runs = themeRuns.filter((run) => run.theme === theme);
+    const themeViolationsForRun = runs.flatMap((run) => run.violations ?? []);
+    const unexceptedForRun = runs.flatMap((run) => run.unexcepted ?? []);
+    return `| ${theme} | ${runs.length} | ${themeViolationsForRun.length} | ${unexceptedForRun.length} |`;
+  }),
   "",
   "## 44pt targets",
   "",

@@ -59,9 +59,10 @@ interface DayCellProps {
  * One calendar cell (PRD FR-CAL-01/02 · stitch screen 1).
  *
  * Material rule (I18): flat surface — solid tint fills + hairline focus only,
- * never glass. Out-month context days render at 40% opacity yet remain
- * fully interactive: tapping ALWAYS targets their true date, never the
- * visual position.
+ * never glass. Out-month context days stay fully interactive: tapping ALWAYS
+ * targets their true date, never the visual position. Legacy themes dim them
+ * at 40% opacity; v2 palettes keep full-contrast ink with a weight cue (#42
+ * a11y sweep — dimmed secondary misses AA on the light palettes).
  *
  * P1-04 (F20 · v2 themes only): today is a filled accent disc behind the
  * number (Apple Calendar pattern) instead of an accent ring that competes
@@ -103,7 +104,10 @@ export const DayCell = memo(function DayCell({
         // ~46px square on a 390pt viewport — comfortably ≥44pt (PRD §8.4).
         "heat-bloom relative flex aspect-square min-h-11 min-w-11 flex-col items-stretch justify-between rounded-lg p-1 text-left transition-colors",
         heatClassName,
-        !inMonth && "opacity-40",
+        // #42: v2 palettes cannot dim the cell below AA (porcelain secondary
+        // holds only 4.69:1 on canvas at full ink), so the out-month recessed
+        // cue is the number's weight, not 40% opacity. Legacy stays frozen.
+        !inMonth && !v2 && "opacity-40",
         v2 && selected && "ring-1 ring-hairline ring-offset-0 outline-none",
         v2 && "focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-0",
         !v2 &&
@@ -113,7 +117,8 @@ export const DayCell = memo(function DayCell({
     >
       <span
         className={cn(
-          "text-[11px] font-bold leading-none",
+          "text-[11px] leading-none",
+          v2 && !inMonth && !isToday ? "font-medium" : "font-bold",
           showDisc
             ? "flex h-6 w-6 items-center justify-center rounded-full bg-accent font-semibold text-on-accent"
             : isToday

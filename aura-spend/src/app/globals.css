@@ -712,6 +712,14 @@ body {
   outline-offset: -1.5px;
 }
 
+/* v2 themes only (#42 a11y sweep): the sub-count chip sits on a hairline
+   wash where the light-palette secondary ink misses AA (porcelain 4.16:1);
+   carry the on-heat ink instead. Legacy themes keep the frozen ink. */
+:root:is([data-theme="porcelain"], [data-theme="sandstone"], [data-theme="evergreen"], [data-theme="midnight"])
+  .chip-hairline {
+  --text-secondary: var(--text-secondary-on-heat);
+}
+
 /* Log → land receive pulse (P1-05 §7.2): a calm accent bloom (peak 25%
    opacity) plays once per landing over 240 ms while the cell's own tint
    crossfades underneath (cells already carry `transition-colors`).

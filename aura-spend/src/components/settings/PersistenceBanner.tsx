@@ -5,6 +5,9 @@ import Link from "next/link";
 import { AlertCircle, Clock, X } from "lucide-react";
 import { useLiveSettings } from "@/services/storage/live";
 import { requestStoragePersistence } from "@/utils/storagePersistence";
+import { cn } from "@/lib/cn";
+import { isV2Theme } from "@/lib/theme-config";
+import { useThemeStore } from "@/stores/useThemeStore";
 
 const DISMISS_PERSISTENCE_KEY = "auraspend-persistence-dismissed";
 const SNOOZE_REMINDER_KEY = "auraspend-snapshot-reminder-snooze";
@@ -16,6 +19,11 @@ export function PersistenceBanner() {
   const [showPersistenceBanner, setShowPersistenceBanner] = useState(false);
   const [showReminderBanner, setShowReminderBanner] = useState(false);
   const [isSupported, setIsSupported] = useState(true);
+  // #42 a11y sweep: the amber/accent alpha washes drop v2 secondary/accent
+  // text below AA on the light palettes. v2 renders flat hairline cards
+  // (I18) whose text pairs are AA-verified on card, and the action link
+  // carries the readable accent-ink role (P1-04 §5.1). Legacy stays frozen.
+  const v2 = isV2Theme(useThemeStore((s) => s.theme));
 
   useEffect(() => {
     let isMounted = true;
@@ -93,7 +101,10 @@ export function PersistenceBanner() {
       {showPersistenceBanner ? (
         <div
           data-testid="persistence-denial-banner"
-          className="rounded-card border border-amber/30 bg-amber/10 p-3.5 flex items-start justify-between gap-3 text-sm text-text-primary"
+          className={cn(
+            "rounded-card border p-3.5 flex items-start justify-between gap-3 text-sm text-text-primary",
+            v2 ? "border-hairline bg-card" : "border-amber/30 bg-amber/10",
+          )}
         >
           <div className="flex items-start gap-2.5">
             <AlertCircle size={18} className="text-amber shrink-0 mt-0.5" />
@@ -126,7 +137,10 @@ export function PersistenceBanner() {
       {showReminderBanner ? (
         <div
           data-testid="snapshot-reminder-banner"
-          className="rounded-card border border-accent/30 bg-accent/10 p-3.5 flex items-start justify-between gap-3 text-sm text-text-primary"
+          className={cn(
+            "rounded-card border p-3.5 flex items-start justify-between gap-3 text-sm text-text-primary",
+            v2 ? "border-hairline bg-card" : "border-accent/30 bg-accent/10",
+          )}
         >
           <div className="flex items-start gap-2.5">
             <Clock size={18} className="text-accent shrink-0 mt-0.5" />
@@ -142,7 +156,10 @@ export function PersistenceBanner() {
                   href="/settings/backup"
                   prefetch={false}
                   data-testid="reminder-backup-link"
-                  className="inline-flex min-h-11 items-center text-xs font-semibold text-accent hover:underline"
+                  className={cn(
+                    "inline-flex min-h-11 items-center text-xs font-semibold hover:underline",
+                    v2 ? "text-accent-ink" : "text-accent",
+                  )}
                 >
                   Create Backup Now →
                 </Link>
