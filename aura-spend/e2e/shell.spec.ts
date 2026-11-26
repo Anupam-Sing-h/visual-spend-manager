@@ -61,7 +61,9 @@ test.describe("S01-T04 persistent shell evidence", () => {
       // Let the route's sanctioned chrome mount before auditing — otherwise
       // a fast evaluate can run before the page FAB exists (false negative).
       const expected = EXPECTED_BLUR[route]!;
-      await page.locator("nav [role='tablist']").waitFor({ state: "attached", timeout: 10000 });
+      await page
+        .locator("nav[aria-label='Primary']")
+        .waitFor({ state: "attached", timeout: 10000 });
       for (const testid of expected.filter((t) => t !== "nav(tabbar)")) {
         await page.getByTestId(testid).waitFor({ state: "attached", timeout: 10000 });
       }

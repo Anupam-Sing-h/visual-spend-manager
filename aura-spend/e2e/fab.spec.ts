@@ -36,14 +36,18 @@ test.describe("S01-T05 FAB evidence", () => {
       .toBeGreaterThanOrEqual(56);
 
     const fab = await fabBox.boundingBox();
-    // Scoped to the PRIMARY nav tablist: Sprint 03 added in-page tablists
-    // (mode toggle, week strip) that must not confuse this geometry check.
-    const tablist = await page.locator("nav [role='tablist']").boundingBox();
+    // Scoped to the PRIMARY nav bar (#42: plain nav semantics — no tablist
+    // role anymore): in-page tablists (mode toggle, week strip) and other
+    // navs must not confuse this geometry check. The direct child div is
+    // the glass bar whose top edge the FAB must clear.
+    const bar = await page
+      .locator("nav[aria-label='Primary'] > div")
+      .boundingBox();
 
     expect(fab?.height).toBeGreaterThanOrEqual(56);
     // FAB floats clear above the glass chrome, never overlapping it.
     expect((fab?.y ?? 0) + (fab?.height ?? 0)).toBeLessThanOrEqual(
-      tablist?.y ?? Number.MAX_SAFE_INTEGER
+      bar?.y ?? Number.MAX_SAFE_INTEGER
     );
   });
 
