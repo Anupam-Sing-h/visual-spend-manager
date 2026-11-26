@@ -2,7 +2,11 @@
 
 import { useCallback, useMemo, useRef, useState } from "react";
 import { formatCents, type SupportedCurrency } from "@/utils/money";
-import { ChartA11ySummary, ChartDataTable } from "./ChartA11y";
+import {
+  buildDailyBarSummary,
+  ChartA11ySummary,
+  ChartDataTable,
+} from "./ChartA11y";
 
 export interface DailyBarPoint {
   dayLabel: string; // e.g. "M", "T", "W"
@@ -92,10 +96,14 @@ export function DailyBarChart({
     isDraggingRef.current = false;
   };
 
-  const a11ySummary = `${ariaLabel}. Average daily spend is ${formatCents(
+  // #42 follow-up 5: the summary carries every day and amount so the
+  // chart's own text equivalent is complete, not just the average.
+  const a11ySummary = buildDailyBarSummary(
+    ariaLabel,
+    points,
     avgCents,
     currency
-  )}/day.`;
+  );
 
   const activePoint = activeIdx !== null ? points[activeIdx] ?? null : null;
 
