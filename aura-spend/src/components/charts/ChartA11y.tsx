@@ -162,3 +162,25 @@ export function buildVelocitySummary(
       : "";
   return `${monthLabel}: Weekday ${weekday}/day, weekend ${weekend}/day${peakPart}`;
 }
+
+/**
+ * #42 follow-up 5: the daily bar chart's own text equivalent carries every
+ * day and amount, not just the average — a screen reader entering the
+ * graphic hears the full series. Structural props keep this pure and free
+ * of an import cycle with the chart that renders it.
+ */
+export function buildDailyBarSummary(
+  ariaLabel: string,
+  points: Array<{ dateLabel: string; cents: number }>,
+  avgCents: number,
+  currency: SupportedCurrency
+): string {
+  const base = `${ariaLabel}. Average daily spend is ${formatCents(avgCents, currency)}/day.`;
+  if (points.length === 0) {
+    return `${base} No daily amounts.`;
+  }
+  const values = points
+    .map((p) => `${p.dateLabel} ${formatCents(p.cents, currency)}`)
+    .join("; ");
+  return `${base} ${values}.`;
+}

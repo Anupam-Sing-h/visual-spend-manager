@@ -17,6 +17,7 @@ vi.setConfig({ testTimeout: 20_000 });
 import { formatCents } from "@/utils/money";
 import {
   buildCumulativeSummary,
+  buildDailyBarSummary,
   buildDonutSummary,
   buildGaugeSummary,
   buildVelocitySummary,
@@ -80,6 +81,35 @@ describe("ChartA11y summary builders (S05-T11)", () => {
     expect(summary).toContain("Weekday");
     expect(summary).toContain(formatCents(8500, "USD"));
     expect(summary).toContain("2026-08-08");
+  });
+
+  it("daily bar summary: label, average, then every day and amount (#42)", () => {
+    const summary = buildDailyBarSummary(
+      "Daily spending for the last 7 days",
+      [
+        { dateLabel: "Aug 25", cents: 100 },
+        { dateLabel: "Aug 26", cents: 250 },
+        { dateLabel: "Aug 27", cents: 0 },
+      ],
+      4000,
+      "USD"
+    );
+    expect(summary).toContain("Daily spending for the last 7 days");
+    expect(summary).toContain("Average daily spend is " + formatCents(4000, "USD") + "/day");
+    expect(summary).toContain("Aug 25 " + formatCents(100, "USD"));
+    expect(summary).toContain("Aug 26 " + formatCents(250, "USD"));
+    expect(summary).toContain("Aug 27 " + formatCents(0, "USD"));
+  });
+
+  it("daily bar summary: calm copy for empty points", () => {
+    const summary = buildDailyBarSummary(
+      "Daily spending for the last 7 days",
+      [],
+      0,
+      "USD"
+    );
+    expect(summary).toContain("No daily amounts");
+    expect(summary).not.toContain(";");
   });
 
   it("each builder returns calm copy for empty inputs", () => {
