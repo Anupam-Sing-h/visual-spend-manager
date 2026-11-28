@@ -59,6 +59,12 @@ describe("WeekStrip (S03-T05)", () => {
     render(<WeekStrip todayIso={TODAY} />);
     const cells = screen.getAllByTestId("week-day");
     expect(cells).toHaveLength(7);
+    expect(screen.getByRole("tablist", { name: "Week days" }).className).toContain(
+      "gap-0.5"
+    );
+    for (const cell of cells) {
+      expect(cell.className).toContain("min-w-0");
+    }
     expect(cells[0]).toHaveAttribute("data-iso-date", "2026-08-10");
     expect(cells[6]).toHaveAttribute("data-iso-date", "2026-08-16");
     // Selected day is marked.

@@ -83,7 +83,7 @@ export function SegmentedTabs<T extends string>({
             data-testid={option.testId}
             onClick={() => onChange(option.value)}
             className={cn(
-              "relative z-10 flex min-h-11 flex-1 items-center justify-center rounded-full px-4 text-body font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent",
+              "relative z-10 flex min-h-11 min-w-0 flex-1 items-center justify-center rounded-full px-3 text-body font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent sm:px-4",
               v2
                 ? active
                   ? "text-accent-ink font-semibold"
@@ -95,6 +95,8 @@ export function SegmentedTabs<T extends string>({
           >
             {active && (
               <motion.span
+                aria-hidden="true"
+                data-segment-thumb
                 layoutId={layoutId}
                 className={cn(
                   "absolute inset-0 rounded-full",
@@ -103,7 +105,9 @@ export function SegmentedTabs<T extends string>({
                 transition={reduceMotion ? { duration: 0 } : spring.pill}
               />
             )}
-            <span className="relative z-10">{option.label}</span>
+            <span data-segment-label className="relative z-10 whitespace-nowrap">
+              {option.label}
+            </span>
           </button>
         );
       })}

@@ -116,7 +116,7 @@ export function WeekStrip({ todayIso }: { todayIso: string }) {
       <div
         role="tablist"
         aria-label="Week days"
-        className="grid grid-cols-7 gap-1"
+        className="grid grid-cols-7 gap-0.5"
       >
         {days.map((isoDate, index) => {
           const selected = isoDate === activeDate;
@@ -132,7 +132,7 @@ export function WeekStrip({ todayIso }: { todayIso: string }) {
               data-iso-date={isoDate}
               onClick={() => setActiveDate(isoDate)}
               className={cn(
-                "flex min-h-16 flex-col items-center justify-center gap-0.5 rounded-lg border px-1 py-1.5 transition-colors",
+                "flex min-h-16 min-w-0 flex-col items-center justify-center gap-0.5 rounded-lg border px-1 py-1.5 transition-colors",
                 selected
                   ? "border-accent bg-accent/10 text-text-primary"
                   : "border-hairline bg-card text-text-secondary hover:bg-hairline",

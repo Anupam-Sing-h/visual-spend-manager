@@ -351,14 +351,14 @@ export function TrendsSection() {
         data-testid="trends-cumulative-card"
         className="rounded-card border border-hairline bg-card p-card-padding max-w-full overflow-hidden"
       >
-        <div className="flex items-start justify-between gap-3">
+        <div className="flex flex-col items-start gap-3 sm:flex-row sm:items-start sm:justify-between">
           <div className="min-w-0 flex-1">
             <h3 className="text-title text-text-primary">Daily Pace</h3>
             <p className="text-body text-text-secondary min-h-[20px]">
               {paceViewMode === "bars" ? "Weekly activity & daily averages" : "Cumulative spend vs budget ceiling"}
             </p>
           </div>
-          <div className="shrink-0">
+          <div className="w-full shrink-0 sm:w-auto">
             <SegmentedTabs
               options={[
                 { value: "bars", label: "7 Days", testId: "pace-mode-7days" },
@@ -368,6 +368,7 @@ export function TrendsSection() {
               onChange={setPaceViewMode}
               ariaLabel="Daily pace view"
               layoutId="pace-mode-segment-pill"
+              testId="pace-mode-toggle"
             />
           </div>
         </div>
@@ -425,7 +426,7 @@ export function TrendsSection() {
           )}
         </div>
 
-        <div className="mt-stack-gap">
+        <div className="mt-stack-gap min-h-[10rem]" data-testid="pace-chart-stage">
           {paceViewMode === "bars" && sevenDayPoints.length > 0 ? (
             <DailyBarChart
               points={sevenDayPoints}

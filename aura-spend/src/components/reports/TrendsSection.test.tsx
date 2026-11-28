@@ -148,13 +148,17 @@ describe("TrendsSection velocity buckets (S05-T07)", () => {
 });
 
 describe("TrendsSection Daily Pace Navigation & Toggle (R1/R3/R4)", () => {
-  it("toggles between 7 Days (bars) and Month (cumulative) modes with sliding pill and zero layout shift", async () => {
+  it("toggles between the exact 7 Days and Month labels with a stable chart stage", async () => {
     const user = userEvent.setup();
     await renderTrends();
     await screen.findByTestId("trends-cumulative-card", {}, { timeout: 8000 });
 
-    const btn7Days = screen.getByTestId("pace-mode-7days");
-    const btnMonth = screen.getByTestId("pace-mode-month");
+    expect(screen.getByTestId("pace-mode-toggle")).toBeInTheDocument();
+    expect(screen.getByTestId("pace-chart-stage").className).toContain(
+      "min-h-[10rem]"
+    );
+    const btn7Days = screen.getByRole("tab", { name: "7 Days" });
+    const btnMonth = screen.getByRole("tab", { name: "Month" });
 
     // Initially in 7 Days (bars) mode
     expect(btn7Days).toHaveAttribute("aria-selected", "true");
