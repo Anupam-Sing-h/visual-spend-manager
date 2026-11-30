@@ -56,6 +56,38 @@ describe("SegmentedTabs canonical metrics (RC6-06)", () => {
     }
   });
 
+  it("keeps multi-option labels on one shrinkable line", () => {
+    render(
+      <SegmentedTabs
+        options={[
+          { value: "overview", label: "Overview" },
+          { value: "categories", label: "Categories" },
+          { value: "trends", label: "Trends" },
+        ]}
+        value="overview"
+        onChange={() => undefined}
+        ariaLabel="Report sections"
+        layoutId="test-multi-option-pill"
+      />
+    );
+
+    for (const name of ["Overview", "Categories", "Trends"]) {
+      const tab = screen.getByRole("tab", { name });
+      expect(tab.className).toContain("min-w-0");
+      expect(tab.className).toContain("min-h-11");
+      expect(tab.className).toContain("px-3");
+      expect(tab.querySelector("[data-segment-label]")?.className).toContain(
+        "whitespace-nowrap"
+      );
+    }
+
+    const active = screen.getByRole("tab", { name: "Overview" });
+    expect(active.querySelector("[data-segment-thumb]")).toHaveAttribute(
+      "aria-hidden",
+      "true"
+    );
+  });
+
   it("passes through roving-tabindex panel wiring when provided", () => {
     render(
       <SegmentedTabs

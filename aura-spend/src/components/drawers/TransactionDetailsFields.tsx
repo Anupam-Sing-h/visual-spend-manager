@@ -326,7 +326,7 @@ export function TransactionDetailsFields({
                 data-testid={`recurrence-${option.value}`}
                 onClick={() => onChange({ recurrence: option.value })}
                 className={cn(
-                  "min-h-9 rounded-lg border px-1 text-[11px] font-semibold transition-colors",
+                  "min-h-11 min-w-0 whitespace-nowrap rounded-lg border px-1 text-[11px] font-semibold transition-colors",
                   active
                     ? "border-accent bg-accent/10 text-accent"
                     : "border-hairline text-text-secondary hover:text-text-primary"

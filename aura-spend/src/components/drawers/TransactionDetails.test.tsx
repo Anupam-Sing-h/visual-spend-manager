@@ -291,6 +291,9 @@ describe("Details step + receipt attach (S03-T10)", () => {
 
     await user.click(screen.getByTestId("key-6"));
     await user.click(screen.getByTestId("details-toggle"));
+    for (const name of ["One-time", "Weekly", "Monthly", "Yearly"]) {
+      expect(screen.getByRole("radio", { name }).className).toContain("min-h-11");
+    }
     await user.click(screen.getByTestId("recurrence-monthly"));
 
     await user.click(
