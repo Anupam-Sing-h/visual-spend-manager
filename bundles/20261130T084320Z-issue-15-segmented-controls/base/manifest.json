@@ -1,0 +1,43 @@
+{
+  "kit": "kaddu-kit",
+  "schema_version": 1,
+  "repo": "aura-spend-issue15-base",
+  "claim": "Segmented controls keep labels on one line, thumbs aligned, 44pt targets, and stable geometry at 360px and 390px across all eight themes.",
+  "feature_ids": [
+    "issue-15-segmented-controls"
+  ],
+  "entry_points": [
+    "Calendar, Categories, Reports, Daily Pace, recurrence, and WeekStrip at 360px and 390px"
+  ],
+  "base_sha": "8b19112218daea1a6ef43b97e8db684a8ff8cb13",
+  "head_sha": "8b19112218daea1a6ef43b97e8db684a8ff8cb13",
+  "dirty_hash": "clean",
+  "level": "L2",
+  "required_level": "L4",
+  "verdict": "NOT VERIFIED",
+  "steps": [
+    {
+      "n": 1,
+      "action": "Inspect segmented-control source at the tested revision for required mobile layout guards.",
+      "assert": "Shared tabs use min-w-0 and whitespace-nowrap, Daily Pace has a stable chart stage, recurrence uses min-h-11, and WeekStrip uses gap-0.5.",
+      "artifact_checks": {
+        "contains": "layout_guards=fail"
+      },
+      "exit": 1,
+      "expected": "layout_guards=fail",
+      "observed": "layout_guards=fail",
+      "expected_exit": 1,
+      "ok": false,
+      "artifact": "steps\\01-base-layout-guards.txt"
+    }
+  ],
+  "cleanup": {
+    "killed_pids": [],
+    "evidence_kept": true
+  },
+  "created_at": "2026-11-30T08:40:22Z",
+  "tool": {
+    "name": "opencode"
+  },
+  "confound": "Base source lacks the required segmented-control layout guards.; level lowered from L4 to L3: L4 needs a base run that says NOT VERIFIED; level lowered from L3 to L2: no step reads the side effect back (--readback)"
+}

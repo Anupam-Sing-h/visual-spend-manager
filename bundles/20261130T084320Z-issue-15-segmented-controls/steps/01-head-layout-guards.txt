@@ -1,0 +1,7 @@
+﻿layout_guards=pass
+shared_min_w0=pass
+shared_nowrap=pass
+shared_mobile_padding=pass
+daily_pace_stable_stage=pass
+recurrence_44pt=pass
+week_strip_44pt=pass

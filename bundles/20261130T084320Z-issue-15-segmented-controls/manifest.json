@@ -1,0 +1,143 @@
+{
+  "kit": "kaddu-kit",
+  "schema_version": 1,
+  "repo": "Calendar-Centric Personal Expense Management App",
+  "claim": "Segmented controls keep labels on one line, thumbs aligned, 44pt targets, and stable geometry at 360px and 390px across all eight themes.",
+  "feature_ids": [
+    "issue-15-segmented-controls"
+  ],
+  "entry_points": [
+    "Calendar, Categories, Reports, Daily Pace, recurrence, and WeekStrip at 360px and 390px"
+  ],
+  "base_sha": "8b19112218daea1a6ef43b97e8db684a8ff8cb13",
+  "head_sha": "33a4e6c7731185a7a76b6882f3c4d79f1ce194a3",
+  "dirty_hash": "clean",
+  "level": "L4",
+  "required_level": "L4",
+  "verdict": "VERIFIED",
+  "steps": [
+    {
+      "n": 1,
+      "action": "Inspect segmented-control source at the tested revision for required mobile layout guards.",
+      "assert": "Shared tabs use min-w-0 and whitespace-nowrap, Daily Pace has a stable chart stage, recurrence uses min-h-11, and WeekStrip uses gap-0.5.",
+      "artifact_checks": {
+        "contains": "layout_guards=pass"
+      },
+      "exit": 0,
+      "expected": "layout_guards=pass",
+      "observed": "layout_guards=pass",
+      "expected_exit": 0,
+      "ok": true,
+      "artifact": "steps\\01-head-layout-guards.txt"
+    },
+    {
+      "n": 2,
+      "action": "Run typecheck, lint, targeted tests, the full serial unit suite, coverage, and size graph tests.",
+      "assert": "Quality passes with 1,403 unit tests, all coverage thresholds, and 15 size graph tests.",
+      "artifact_checks": {},
+      "ok": true,
+      "artifact": "steps\\02-quality-unit.md"
+    },
+    {
+      "n": 3,
+      "action": "Run one clean analyzed static build, validate the app manifest, and run all four size gates.",
+      "assert": "The build has 14 manifest pages and every route stays within its gzip budget.",
+      "artifact_checks": {},
+      "ok": true,
+      "artifact": "steps\\03-build-size.md"
+    },
+    {
+      "n": 4,
+      "action": "Run the full Chromium browser suite, the 16-case segmented-control matrix, and the accessibility suite.",
+      "assert": "106 browser tests and 77 accessibility tests pass with stable one-line labels, aligned thumbs, 44pt targets, and no switch-time layout shift.",
+      "artifact_checks": {},
+      "ok": true,
+      "artifact": "steps\\04-browser-a11y.md"
+    },
+    {
+      "n": 5,
+      "action": "Read back PR #49 CI and the Vercel preview after publication.",
+      "assert": "All PR checks pass, the preview is ready, and the PR is mergeable with a clean state.",
+      "artifact_checks": {},
+      "ok": true,
+      "artifact": "steps\\05-ci-preview.md"
+    },
+    {
+      "n": 6,
+      "action": "Complete an independent read-only review of the final diff and test matrix.",
+      "assert": "The final review reports PASS with zero blocking findings.",
+      "artifact_checks": {},
+      "ok": true,
+      "artifact": "steps\\06-independent-review.md"
+    },
+    {
+      "n": 7,
+      "action": "Read the screenshot directory and all manifests back from disk.",
+      "assert": "The current run has 176 non-empty PNGs, 16 manifests, and 176 listed captures.",
+      "artifact_checks": {
+        "contains": "readback=pass"
+      },
+      "exit": 0,
+      "expected": "readback=pass",
+      "observed": "readback=pass",
+      "expected_exit": 0,
+      "ok": true,
+      "side_effect_readback": true,
+      "artifact": "steps\\07-screenshot-readback.txt"
+    },
+    {
+      "n": 8,
+      "action": "Capture Daily Pace with 7 Days selected at 360px in Frost Light.",
+      "assert": "The full-width toggle keeps both labels on one line and the thumb matches 7 Days.",
+      "artifact_checks": {},
+      "ok": true,
+      "artifact": "steps\\08-daily-pace-7-days.png"
+    },
+    {
+      "n": 9,
+      "action": "Capture Daily Pace with Month selected at 360px in Frost Light.",
+      "assert": "The thumb matches Month and the chart stage keeps the card geometry stable.",
+      "artifact_checks": {},
+      "ok": true,
+      "artifact": "steps\\09-daily-pace-month.png"
+    },
+    {
+      "n": 10,
+      "action": "Capture Calendar Week view at 360px in Aurora Sage.",
+      "assert": "Month/Week stays on one line and all seven day targets meet 44px.",
+      "artifact_checks": {},
+      "ok": true,
+      "artifact": "steps\\10-calendar-week.png"
+    },
+    {
+      "n": 11,
+      "action": "Capture Reports with Categories selected at 390px in Midnight.",
+      "assert": "All three labels stay on one line and the raised thumb matches Categories.",
+      "artifact_checks": {},
+      "ok": true,
+      "artifact": "steps\\11-reports-categories.png"
+    },
+    {
+      "n": 12,
+      "action": "Capture recurrence with Monthly selected at 360px in Porcelain.",
+      "assert": "All four recurrence labels stay on one line and the selected target meets 44px.",
+      "artifact_checks": {},
+      "ok": true,
+      "artifact": "steps\\12-recurrence-monthly.png"
+    }
+  ],
+  "cleanup": {
+    "killed_pids": [],
+    "evidence_kept": true
+  },
+  "created_at": "2026-11-30T08:43:21Z",
+  "tool": {
+    "name": "opencode"
+  },
+  "base_run": {
+    "sha": "8b19112218daea1a6ef43b97e8db684a8ff8cb13",
+    "verdict": "NOT VERIFIED",
+    "bundle": "base"
+  },
+  "confound": "Physical iOS and Android device checks were not run; browser evidence is Chromium mobile emulation. The first non-serial unit attempt hit the existing ledger timing probe; corrected serial unit and coverage runs passed."
+}

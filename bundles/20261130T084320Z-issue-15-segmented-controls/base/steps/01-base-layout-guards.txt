@@ -1,0 +1,7 @@
+﻿layout_guards=fail
+shared_min_w0=fail
+shared_nowrap=fail
+shared_mobile_padding=fail
+daily_pace_stable_stage=fail
+recurrence_44pt=fail
+week_strip_44pt=fail
