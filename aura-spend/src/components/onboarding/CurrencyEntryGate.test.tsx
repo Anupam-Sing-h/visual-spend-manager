@@ -100,7 +100,7 @@ describe("first money-entry currency confirmation", () => {
     expect(screen.queryByRole("button", { name: "Save amount" })).not.toBeInTheDocument();
     await act(async () => { release(); });
     await waitFor(() => expect(screen.getByRole("button", { name: "Save amount" })).toBeInTheDocument(), poll);
-    expect(screen.getByRole("button", { name: "Save amount" })).toHaveFocus();
+    await waitFor(() => expect(screen.getByRole("button", { name: "Save amount" })).toHaveFocus(), poll);
     const settings = await repo.getSettings();
     expect(settings.currencyConfirmedAt).toEqual(expect.any(String));
     expect(settings.onboardingCompletedAt).toBeUndefined();
