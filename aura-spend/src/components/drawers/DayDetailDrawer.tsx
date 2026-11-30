@@ -260,10 +260,10 @@ export function DayDetailDrawer() {
                         >
                           <Icon size={14} strokeWidth={1.5} />
                         </span>
-                        <span className="min-w-0 flex-1 truncate text-[13px] font-semibold text-text-primary">
+                        <span className="row-title text-[13px] font-semibold text-text-primary">
                           {group.category?.name ?? "Uncategorized"}
                         </span>
-                        <span className="text-[13px] tabular font-semibold text-text-primary">
+                        <span className="row-amount text-[13px] tabular font-semibold text-text-primary">
                           <Money cents={group.subtotalCents} currency={currencyCode} precision="exact" />
                         </span>
                       </div>
@@ -275,9 +275,9 @@ export function DayDetailDrawer() {
                               type="button"
                               data-testid="day-detail-row"
                               onClick={() => openTransactionEditor(tx.id, "day")}
-                              className="flex min-w-0 flex-1 items-baseline justify-between gap-3 px-3 py-2 pl-12 text-left transition-colors hover:bg-hairline"
+                              className="flex min-h-11 min-w-0 flex-1 items-baseline justify-between gap-3 px-3 py-2 pl-12 text-left transition-colors hover:bg-hairline"
                             >
-                              <span className="min-w-0 truncate text-body text-text-secondary">
+                              <span className="row-title text-body text-text-secondary">
                                 {tx.note && tx.note.length > 0
                                   ? tx.note
                                   : (group.category?.name ?? "Transaction")}
@@ -285,7 +285,7 @@ export function DayDetailDrawer() {
                                   <span className="ml-2 text-[11px]">{tx.time}</span>
                                 ) : null}
                               </span>
-                              <span className="shrink-0 text-body tabular text-text-primary">
+                              <span className="row-amount text-body tabular text-text-primary">
                                 −<Money cents={tx.amountCents} currency={currencyCode} precision="exact" />
                               </span>
                             </button>
@@ -318,12 +318,12 @@ export function DayDetailDrawer() {
                           type="button"
                             data-testid="day-detail-row-income"
                             onClick={() => openTransactionEditor(tx.id, "day")}
-                          className="flex min-w-0 flex-1 items-center justify-between gap-3 px-3 py-2.5 text-left transition-colors hover:bg-hairline"
+                          className="flex min-h-11 min-w-0 flex-1 items-center justify-between gap-3 px-3 py-2.5 text-left transition-colors hover:bg-hairline"
                         >
-                          <span className="text-body text-text-secondary">
+                          <span className="row-title text-body text-text-secondary">
                             Income · {group.category?.name ?? "Uncategorized"}
                           </span>
-                          <span className="text-body tabular text-mint">
+                          <span className="row-amount text-body tabular text-mint">
                             +<Money cents={tx.amountCents} currency={currencyCode} precision="exact" />
                           </span>
                         </button>

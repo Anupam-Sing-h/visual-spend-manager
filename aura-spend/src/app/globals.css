@@ -673,6 +673,21 @@ body {
   font-variant-numeric: tabular-nums;
 }
 
+/* Shared transaction-row layout. Keep the full DOM text for assistive
+   technology while the visible title ellipsizes inside its flex slot. */
+.row-title {
+  min-width: 0;
+  flex: 1 1 auto;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.row-amount {
+  flex: 0 0 auto;
+  white-space: nowrap;
+}
+
 /* Privacy Shield Engine (PRD FR-SET-04): blurs currency-sensitive nodes when enabled. */
 [data-privacy-shield="true"] .currency-sensitive {
   filter: blur(8px);
