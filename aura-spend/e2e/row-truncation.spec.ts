@@ -321,7 +321,12 @@ for (const width of WIDTHS) {
         const sheet = page.getByTestId("sheet-content");
         await expect(sheet).toBeVisible({ timeout: 15000 });
         await page.waitForTimeout(500);
-        const expenseRow = page.getByTestId("day-detail-row").first();
+        // Seed rows share one category and an identical createdAt, so the
+        // stored order is not stable. Select by the amount under test.
+        const expenseRow = page
+          .getByTestId("day-detail-row")
+          .filter({ hasText: amount })
+          .first();
         const expenseGeometry = await expectRow(
           expenseRow,
           LONG_CATEGORY,
@@ -350,7 +355,10 @@ for (const width of WIDTHS) {
 
         await page.getByTestId("mode-week").click();
         await expect(page.getByTestId("week-strip")).toBeVisible();
-        const weekRow = page.getByTestId("timeline-row").first();
+        const weekRow = page
+          .getByTestId("timeline-row")
+          .filter({ hasText: amount })
+          .first();
         const weekGeometry = await expectRow(weekRow, LONG_CATEGORY, amount);
         await capture(
           weekRow.locator(".."),
