@@ -1,5 +1,10 @@
 import { expect, test, type Page } from "@playwright/test";
-import { confirmCurrencyIfPresent, dismissOnboardingIfPresent, openQuickLogDrawer } from "./helpers";
+import {
+  confirmCurrencyIfPresent,
+  dismissOnboardingIfPresent,
+  openQuickLogDrawer,
+  waitForTaxonomySeed,
+} from "./helpers";
 
 /**
  * List polish batch (D12).
@@ -20,6 +25,10 @@ async function openList(page: Page): Promise<void> {
   await page.goto("/");
   await expect(page.getByTestId("calendar-grid")).toBeVisible();
   await dismissOnboardingIfPresent(page);
+  // Issue #56: the starter taxonomy installs in one transaction right after
+  // the calendar mounts. Wait for it to be durable — the full reload below
+  // would otherwise cancel it before it ever commits.
+  await waitForTaxonomySeed(page);
   await page.goto("/categories");
   await expect(page.getByTestId("manager-root")).toBeVisible({
     timeout: 15000,

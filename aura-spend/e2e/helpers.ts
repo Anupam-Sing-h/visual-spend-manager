@@ -102,6 +102,83 @@ export async function dismissOnboardingIfPresent(page: Page) {
 }
 
 /**
+ * Wait until the boot seed is durable before navigating away (issue #56).
+ *
+ * The starter taxonomy installs in one transaction after the calendar mounts,
+ * so a full page load mid-install now writes nothing at all. This helper reads
+ * the vault's own IndexedDB state and only returns once the marker is stamped
+ * and every starter root exists — distinguishing "seed finished" from "seed
+ * never ran" instead of hoping the two async flows overlap correctly.
+ *
+ * Read-only: the `indexedDB.databases()` probe is what keeps it from creating
+ * an empty database before Dexie does — opening a missing name would create
+ * one at version 1 with no stores. It never requests a version, so it cannot
+ * upgrade the store either.
+ */
+export async function waitForTaxonomySeed(
+  page: Page,
+  expectedRoots = 6,
+  timeoutMs = 20000
+): Promise<void> {
+  const deadline = Date.now() + timeoutMs;
+  let lastState: { marker: boolean; roots: number } | null = null;
+  let lastError: unknown = null;
+
+  while (Date.now() <= deadline) {
+    try {
+      lastState = await page.evaluate(async () => {
+        const databases = await indexedDB.databases();
+        if (!databases.some((database) => database.name === "AuraSpendDB")) {
+          return { marker: false, roots: 0 };
+        }
+
+        const db = await new Promise<IDBDatabase>((resolve, reject) => {
+          const request = indexedDB.open("AuraSpendDB");
+          request.onsuccess = () => resolve(request.result);
+          request.onerror = () => reject(request.error);
+        });
+
+        try {
+          const readAll = (storeName: string): Promise<unknown[]> =>
+            new Promise((resolve, reject) => {
+              const transaction = db.transaction(storeName, "readonly");
+              const request = transaction.objectStore(storeName).getAll();
+              request.onsuccess = () => resolve(request.result as unknown[]);
+              request.onerror = () => reject(request.error);
+            });
+
+          const [settings, categories] = await Promise.all([
+            readAll("appSettings"),
+            readAll("categories"),
+          ]);
+          const marker = (
+            settings[0] as { taxonomySeededAt?: string } | undefined
+          )?.taxonomySeededAt;
+          const roots = (
+            categories as Array<{ parentId: string | null; isDeleted: boolean }>
+          ).filter((node) => node.parentId === null && !node.isDeleted).length;
+
+          return { marker: typeof marker === "string", roots };
+        } finally {
+          db.close();
+        }
+      });
+
+      if (lastState.marker && lastState.roots === expectedRoots) return;
+    } catch (error) {
+      lastError = error;
+    }
+    await page.waitForTimeout(250);
+  }
+
+  throw new Error(
+    `starter taxonomy was not sealed within ${timeoutMs}ms: last state ` +
+      `${JSON.stringify(lastState)}` +
+      (lastError === null ? "" : `, last error ${String(lastError)}`)
+  );
+}
+
+/**
  * Close drawer and verify it's hidden
  */
 export async function closeDrawer(page: Page) {

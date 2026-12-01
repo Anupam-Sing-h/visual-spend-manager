@@ -1,21 +1,14 @@
-import type { IExpenseRepository } from "./IExpenseRepository";
-
-interface SeedLeaf {
-  name: string;
-  icon: string;
-  colorHex: string;
-}
-
-interface SeedParent extends SeedLeaf {
-  children: SeedLeaf[];
-}
+import type {
+  IExpenseRepository,
+  StarterCategoryNode,
+} from "./IExpenseRepository";
 
 /**
  * Starter taxonomy (P1-08a): a minimal, neutral set so Quick-Log works on a
  * fresh install — onboarding step 3 can pick instead of demanding creation.
  * Colours come from the curated palette, icons from the curated grid.
  */
-export const SEED_TAXONOMY: readonly SeedParent[] = [
+export const SEED_TAXONOMY: readonly StarterCategoryNode[] = [
   {
     name: "Food & Dining",
     icon: "utensils",
@@ -69,6 +62,11 @@ export const SEED_TAXONOMY: readonly SeedParent[] = [
  * seeded: the marker is stamped so the check stays cheap and deletions are
  * never resurrected. Node ids are random UUIDs per I02; idempotency comes
  * from the marker, not the ids.
+ *
+ * Issue #56: the nodes and the marker are installed in ONE storage
+ * transaction, so an interrupted seed persists nothing — not a single node and
+ * not the marker. The next boot therefore sees a fresh vault and seeds the
+ * full set, which is why this path needs no partial-state resume.
  */
 export async function ensureSeedTaxonomy(
   repo: IExpenseRepository
@@ -85,30 +83,13 @@ export async function ensureSeedTaxonomy(
     categories.every((category) => category.systemKey !== undefined) &&
     transactions === 0 &&
     budgets === 0;
-  // Adopt non-fresh vaults: stamp the marker, seed nothing.
-  await repo.updateSettings({
-    taxonomySeededAt: new Date().toISOString(),
-  });
-  if (!fresh) return { seeded: false };
-
-  let orderIndex = 0;
-  for (const parent of SEED_TAXONOMY) {
-    const created = await repo.addCategoryNode({
-      name: parent.name,
-      icon: parent.icon,
-      colorHex: parent.colorHex,
-      parentId: null,
-      orderIndex: orderIndex++,
+  if (!fresh) {
+    // Adopt non-fresh vaults: stamp the marker, seed nothing.
+    await repo.updateSettings({
+      taxonomySeededAt: new Date().toISOString(),
     });
-    for (const leaf of parent.children) {
-      await repo.addCategoryNode({
-        name: leaf.name,
-        icon: leaf.icon,
-        colorHex: leaf.colorHex,
-        parentId: created.id,
-        orderIndex: orderIndex++,
-      });
-    }
+    return { seeded: false };
   }
-  return { seeded: true };
+
+  return await repo.seedStarterTaxonomy(SEED_TAXONOMY);
 }
