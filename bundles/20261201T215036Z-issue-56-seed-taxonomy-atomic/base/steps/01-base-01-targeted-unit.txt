@@ -1,0 +1,14 @@
+
+> <email> test
+> cross-env ***true vitest run ***.test.ts
+
+
+ RUN  v4.1.12 C:/Assigment/aura-sp-56-base/aura-spend
+
+
+ Test Files  1 passed (1)
+      Tests  6 passed (6)
+   Start at  03:20:08
+   Duration  6.24s (transform 605ms, setup 1.20s, import 848ms, tests 223ms, environment 3.48s)
+
+exit=0
