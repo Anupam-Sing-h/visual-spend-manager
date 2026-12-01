@@ -38,6 +38,9 @@ defaults:
 jobs:
   browser:
     if: github.event_name != 'workflow_dispatch' || inputs.e2e-mode == 'current'
+    permissions:
+      actions: read
+      contents: read
     uses: ./.github/workflows/e2e-comparison.yml
     with:
       mode: sharded
@@ -45,6 +48,9 @@ jobs:
 
   e2e-comparison:
     if: github.event_name == 'workflow_dispatch' && inputs.e2e-mode != 'current'
+    permissions:
+      actions: read
+      contents: read
     uses: ./.github/workflows/e2e-comparison.yml
     with:
       mode: ${{ inputs.e2e-mode }}
