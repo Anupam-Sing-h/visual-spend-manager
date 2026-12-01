@@ -27,6 +27,8 @@ import { useAppStore } from "@/stores/useAppStore";
 import { formatCents } from "@/utils/money";
 
 const TODAY = "2026-08-14"; // Friday of the Aug 10–16 week
+const LONG_CATEGORY =
+  "Software Subscriptions and Cloud Services for Enterprise Clients";
 
 let repo: DexieRepository;
 vi.mock("@/components/providers/StorageProvider", () => ({
@@ -254,6 +256,42 @@ describe("DayTimeline (S03-T05)", () => {
     expect(rows[0]).toHaveTextContent("08:15");
     expect(rows[1]).toHaveTextContent("Subway ride");
     expect(rows[1]).toHaveTextContent("09:40");
+  }, 20000);
+
+  it("keeps long category titles and exact amounts in the shared row layout", async () => {
+    const category = await seedCategory(LONG_CATEGORY, "briefcase", "#007AFF");
+    await repo.addTransaction({
+      amountCents: 99999999999,
+      type: "expense",
+      date: TODAY,
+      categoryId: category.id,
+      isRecurring: false,
+    });
+    await repo.addTransaction({
+      amountCents: 123456,
+      type: "expense",
+      date: TODAY,
+      time: "09:40",
+      note: "Annual renewal",
+      categoryId: category.id,
+      isRecurring: false,
+    });
+
+    render(<DayTimeline />);
+    const rows = await waitFor(() => {
+      const found = screen.getAllByTestId("timeline-row");
+      expect(found).toHaveLength(2);
+      return found;
+    });
+
+    expect(rows[0]!.querySelectorAll(".row-title")).toHaveLength(2);
+    expect(rows[0]!.querySelector(".row-amount")).toHaveTextContent(
+      "$999,999,999.99",
+    );
+    expect(rows[0]!).toHaveAccessibleName(new RegExp(LONG_CATEGORY));
+    expect(rows[1]!).toHaveTextContent("Annual renewal");
+    expect(rows[1]!).toHaveTextContent(LONG_CATEGORY);
+    expect(rows[1]!.querySelector(".row-amount")).toHaveTextContent("$1,234.56");
   }, 20000);
 
   it("header total reconciles with the repository summary exactly", async () => {

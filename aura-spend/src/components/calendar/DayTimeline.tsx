@@ -186,19 +186,19 @@ export function DayTimeline() {
                     </span>
 
                     <span className="min-w-0 flex-1">
-                      <span className="block truncate text-body text-text-primary">
+                      <span className="row-title block text-body text-text-primary">
                         {tx.note && tx.note.length > 0
                           ? tx.note
                           : (category?.name ?? "Transaction")}
                       </span>
-                      <span className="block truncate text-[12px] text-text-secondary">
+                      <span className="row-title block text-[12px] text-text-secondary">
                         {category?.name ?? ""}
                         {tx.time !== undefined ? ` · ${tx.time}` : ""}
                       </span>
                     </span>
 
                     <span
-                      className={`text-body tabular currency-sensitive ${
+                      className={`row-amount text-body tabular currency-sensitive ${
                         isExpense ? "text-text-primary" : "text-mint"
                       }`}
                     >

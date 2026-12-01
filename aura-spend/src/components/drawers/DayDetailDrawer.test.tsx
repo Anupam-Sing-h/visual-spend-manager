@@ -19,6 +19,8 @@ import { DexieRepository } from "@/services/storage/DexieRepository";
 import { useAppStore } from "@/stores/useAppStore";
 
 const TODAY = "2026-08-14";
+const LONG_CATEGORY =
+  "Software Subscriptions and Cloud Services for Enterprise Clients";
 
 let repo: DexieRepository;
 vi.mock("@/components/providers/StorageProvider", () => ({
@@ -31,6 +33,30 @@ beforeEach(async () => {
   await repo.updateSettings({ currencyCode: "USD" });
   useAppStore.setState({ activeMonth: TODAY.slice(0, 7), activeDate: TODAY });
 });
+
+async function seedLongTitleDay() {
+  const category = await repo.addCategoryNode({
+    name: LONG_CATEGORY,
+    icon: "briefcase",
+    colorHex: "#007AFF",
+    parentId: null,
+    orderIndex: 0,
+  });
+  await repo.addTransaction({
+    amountCents: 99999999999,
+    type: "expense",
+    date: TODAY,
+    categoryId: category.id,
+    isRecurring: false,
+  });
+  await repo.addTransaction({
+    amountCents: 12345678,
+    type: "income",
+    date: TODAY,
+    categoryId: category.id,
+    isRecurring: false,
+  });
+}
 
 async function seedDay() {
   const food = await repo.addCategoryNode({
@@ -114,6 +140,41 @@ describe("DayDetailDrawer (S03-T06)", () => {
     // (transactionGroups.test.ts proves the integer identity).
     expect(rendered).toContain("$6.50");
     expect(rendered).toContain("$18.00");
+  });
+
+  it("keeps long expense titles and exact amounts in the shared row layout", async () => {
+    await seedLongTitleDay();
+    act(() => useAppStore.getState().openDayDetail(TODAY));
+    render(<DayDetailDrawer />);
+
+    const row = await waitFor(() => screen.getByTestId("day-detail-row"), {
+      timeout: 10000,
+    });
+    expect(row.querySelector(".row-title")).toHaveTextContent(LONG_CATEGORY);
+    expect(row.querySelector(".row-amount")).toHaveTextContent(
+      "$999,999,999.99",
+    );
+    expect(row).toHaveAccessibleName(new RegExp(LONG_CATEGORY));
+    expect(
+      screen.getAllByText(LONG_CATEGORY, { selector: ".row-title" }).length,
+    ).toBeGreaterThan(0);
+  });
+
+  it("keeps long income titles in the shared row layout", async () => {
+    await seedLongTitleDay();
+    act(() => useAppStore.getState().openDayDetail(TODAY));
+    render(<DayDetailDrawer />);
+
+    const row = await waitFor(() => screen.getByTestId("day-detail-row-income"), {
+      timeout: 10000,
+    });
+    expect(row.querySelector(".row-title")).toHaveTextContent(
+      `Income · ${LONG_CATEGORY}`,
+    );
+    expect(row.querySelector(".row-amount")).toHaveTextContent("+$123,456.78");
+    expect(row).toHaveAccessibleName(
+      new RegExp(`Income · ${LONG_CATEGORY}`),
+    );
   });
 
   it("Escape dismisses the sheet (drag handle present)", async () => {

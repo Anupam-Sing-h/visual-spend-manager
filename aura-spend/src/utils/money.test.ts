@@ -10,7 +10,6 @@ import {
   parseAmountToCents,
   parseCurrencyRate,
   prepareCurrencyConverter,
-  type CurrencyRate,
 } from "@/utils/money";
 
 // deterministic PRNG for the fuzz corpus

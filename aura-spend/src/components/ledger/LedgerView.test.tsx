@@ -17,6 +17,9 @@ import { useAppStore } from "@/stores/useAppStore";
 const toastMock = vi.hoisted(() => vi.fn());
 vi.mock("sonner", () => ({ toast: toastMock }));
 
+const LONG_CATEGORY =
+  "Software Subscriptions and Cloud Services for Enterprise Clients";
+
 // LedgerView's search debounce is 200 ms — fake timers only for that suite.
 let repo: DexieRepository;
 let foodId: string;
@@ -401,7 +404,7 @@ describe("LedgerView search & filters (S05-T09)", () => {
         (r.textContent ?? "").includes("Sweetgreen Salad")
       )!;
       const subline = saladRow.querySelector(
-        '[data-testid="ledger-row-button"] span.block.truncate.text-\\[12px\\]'
+        '[data-testid="ledger-row-button"] span.row-title.block.text-\\[12px\\]'
       )!;
       expect(subline.textContent).toContain("Food & Dining");
       expect(subline.textContent).not.toContain("2026-08-14");
@@ -411,6 +414,56 @@ describe("LedgerView search & filters (S05-T09)", () => {
         .map((b) => b.querySelector(".sr-only")?.textContent ?? "")
         .join(" ");
       expect(srText).toContain("2026-08-14");
+    });
+
+    it("keeps long category titles and exact amounts in the shared row layout", async () => {
+      const category = await repo.addCategoryNode({
+        name: LONG_CATEGORY,
+        icon: "briefcase",
+        colorHex: "#007AFF",
+        parentId: null,
+        orderIndex: 2,
+      });
+      await repo.addTransaction({
+        amountCents: 99999999999,
+        type: "expense",
+        date: "2026-08-14",
+        categoryId: category.id,
+        isRecurring: false,
+      });
+      await repo.addTransaction({
+        amountCents: 123456,
+        type: "expense",
+        date: "2026-08-14",
+        note: "Annual renewal",
+        categoryId: category.id,
+        isRecurring: false,
+      });
+      render(
+        <StorageProvider repository={repo}>
+          <LedgerView />
+        </StorageProvider>,
+      );
+      await screen.findByTestId("ledger-view", {}, { timeout: 8000 });
+      await waitFor(() => expect(allRows()).toHaveLength(6));
+
+      const row = screen
+        .getAllByTestId("ledger-row-button")
+        .find((button) =>
+          button.textContent?.includes("$999,999,999.99"),
+        )!;
+      expect(row.querySelectorAll(".row-title")).toHaveLength(1);
+      expect(row.querySelector(".row-amount")).toHaveTextContent(
+        "$999,999,999.99",
+      );
+      expect(row).toHaveAccessibleName(new RegExp(LONG_CATEGORY));
+
+      const notedRow = screen
+        .getAllByTestId("ledger-row-button")
+        .find((button) => button.textContent?.includes("Annual renewal"))!;
+      expect(notedRow.querySelectorAll(".row-title")).toHaveLength(2);
+      expect(notedRow).toHaveTextContent(LONG_CATEGORY);
+      expect(notedRow.querySelector(".row-amount")).toHaveTextContent("$1,234.56");
     });
 
     it("S1: transfer rows keep no sign prefix; expense keeps U+2212", async () => {

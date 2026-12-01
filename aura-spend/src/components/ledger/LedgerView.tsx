@@ -778,11 +778,11 @@ export function LedgerView() {
                               <Icon size={17} strokeWidth={1.5} />
                             </span>
                             <span className="min-w-0 flex-1">
-                              <span className="block truncate text-body text-text-primary">
+                              <span className="row-title block text-body text-text-primary">
                                 {title}
                               </span>
                               {subParts.length > 0 ? (
-                                <span className="block truncate text-[12px] text-text-secondary">
+                                <span className="row-title block text-[12px] text-text-secondary">
                                   {subParts.join(" · ")}
                                 </span>
                               ) : null}
@@ -793,7 +793,7 @@ export function LedgerView() {
                             </span>
                             <span
                               className={cn(
-                                "ml-3 shrink-0 text-body tabular currency-sensitive",
+                                "row-amount ml-3 text-body tabular currency-sensitive",
                                 isIncome ? "text-mint" : "text-text-primary"
                               )}
                               data-testid="ledger-row-amount"
