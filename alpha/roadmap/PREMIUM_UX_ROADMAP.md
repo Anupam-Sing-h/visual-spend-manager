@@ -226,7 +226,7 @@ The secondary-text test threshold rises from 3:1 to 4.5:1.
 - **P1-05 · Log → land and rolling numbers** (§7.2). `useRollingNumber` (rAF, integers only, 320 ms), the cell receive animation and tint crossfade. *Verify:* fake-timer tests (exact final value, integers only); e2e checks for `data-just-logged` on the target cell; no layout shift; reduced motion is instant.
 - **P1-06 · Month transitions and one swipe model** (D5). Directional grid and label transition (View Transitions API with CSS fallback). Merge the `MonthHeader` drag and the `CalendarHome` touch handler into one gesture: horizontal swipe goes to the previous or next period. *Verify:* e2e swipes in both directions in month and week views; the long-task (< 50 ms) test stays green.
 - **P1-07 · Heatmap bloom** (§7.2). *Verify:* plays once per month view and not on live data updates; ≤ 400 ms total.
-- **P1-08 · First-run onboarding** (F9, D7).
+- **P1-08 · First-run onboarding** (F9, D7). → SHIPPED (owner 2026-12-02): the P1-08a starter taxonomy fix (#56, PR #58) commits the categories and seed marker together so an interrupted install cannot leave a partial set.
   - *What:* three skippable steps.
     1. Monthly budget on the existing keypad, which calibrates the heatmap.
     2. Theme and accent with live previews.
