@@ -236,3 +236,17 @@ Cross-references: PRD FR-VLT-01..05 · TECH §9.4, §16 · Sprints 06-T05/T06/T0
 
 ---
 *v4.0-alpha — process companion. Append dated amendments below.*
+
+---
+
+## Amendment 2026-12-01 — GitHub Actions jobs run on Instabox
+
+Every job in `ci.yml`, `e2e-comparison.yml` and `nightly.yml` now selects `runs-on: instabox-medium` instead of `ubuntu-latest`. Steps, conditions, timeouts, container images and check names are unchanged, so the `e2e-smoke` wrapper and any branch-protection rules still match. Merged as PR #51 (`6a9478c`), followed by a test-only focus-race repair in PR #52 (`bc69f5c`).
+
+Evidence at the migration revision: on PR #52 all eight executed checks passed on Instabox (quality 43s, test 1m52s, build-budget 1m9s, a11y 5m7s, browser shards 5m59s and 13m9s, report 25s, e2e-smoke 4s). Main CI on `bc69f5c` passed in one attempt ([run 46507260418](https://github.com/Anupam-Sing-h/visual-spend-manager/actions/runs/46507260418)). A manually dispatched Nightly passed every job on Instabox ([run 46508301815](https://github.com/Anupam-Sing-h/visual-spend-manager/actions/runs/46508301815)): dependency-audit 27s, a11y 5m35s, browser shard 1 5m53s, shard 2 13m35s, report 26s. Browser `export` and `e2e-comparison` stayed skipped, as designed.
+
+Operational notes:
+
+- The free plan allows five sandboxes. When all five are in use, Instabox queues the job (`waiting: sandbox limit reached`) instead of failing it. In the Nightly run above, shard 2 spent about eight minutes waiting for a free sandbox and took 13m35s against shard 1's 5m53s, so wall time grows under contention. Delete idle sandboxes or upgrade the plan before adding more parallel jobs.
+- The Playwright browser shards still run inside the pinned container image (§6.2); Instabox only supplies the runner.
+- Rollback is reverting the `runs-on` lines to `ubuntu-latest`. Runner labels are the only difference in that diff.
