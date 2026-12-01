@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { dismissOnboardingIfPresent } from "./helpers";
+import { dismissOnboardingIfPresent, waitForTaxonomySeed } from "./helpers";
 
 /**
  * Tree polish (P2-06).
@@ -18,6 +18,8 @@ async function openTree(page: Page): Promise<void> {
   await page.goto("/");
   await expect(page.getByTestId("calendar-grid")).toBeVisible();
   await dismissOnboardingIfPresent(page);
+  // Issue #56: wait for the atomic starter install before the full reload.
+  await waitForTaxonomySeed(page);
   await page.goto("/categories");
   await expect(page.getByTestId("manager-root")).toBeVisible({
     timeout: 15000,

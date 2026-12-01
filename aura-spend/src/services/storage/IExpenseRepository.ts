@@ -66,6 +66,18 @@ export interface CurrencyWriteContext {
   currencyRevision?: UUID;
 }
 
+/** One starter-taxonomy leaf (issue #56). */
+export interface StarterCategoryLeaf {
+  name: string;
+  icon: string;
+  colorHex: string;
+}
+
+/** One starter-taxonomy root plus its children, in insert order (issue #56). */
+export interface StarterCategoryNode extends StarterCategoryLeaf {
+  children: readonly StarterCategoryLeaf[];
+}
+
 export interface CurrencyConversionCommit extends CurrencyConversionInput {
   expectedSnapshot: string;
 }
@@ -142,6 +154,16 @@ export interface IExpenseRepository {
   ): Promise<void>;
   /** Blocked while transactions reference the node. */
   deleteCategoryNode(id: UUID): Promise<void>;
+  /**
+   * Issue #56: installs the starter taxonomy AND its `taxonomySeededAt` marker
+   * in ONE transaction. The marker is re-read inside that transaction, so two
+   * booting tabs serialise and the loser writes nothing. Any validation or
+   * duplicate-name failure aborts the whole install, so a partial starter set
+   * can never be persisted.
+   */
+  seedStarterTaxonomy(
+    nodes: readonly StarterCategoryNode[]
+  ): Promise<{ seeded: boolean }>;
 
   // --- Taxonomy lifecycle helpers (S04-T04 · additive amendment) ----------
   /**

@@ -45,6 +45,7 @@ import type {
   CurrencyConversionResult,
   CurrencyWriteContext,
   IExpenseRepository,
+  StarterCategoryNode,
 } from "./IExpenseRepository";
 import type { AuraSpendDatabase } from "./DexieDatabase";
 import { getDatabase } from "./DexieDatabase";
@@ -768,18 +769,94 @@ export class DexieRepository implements IExpenseRepository {
         }
       }
       await this.assertUniqueSiblingName(input.parentId, input.name);
-      const record: CategoryNode = {
-        ...input,
-        id: crypto.randomUUID(),
-        createdAt: nowIso(),
-        updatedAt: nowIso(),
-        isDeleted: false,
-        syncStatus: "local_only",
-        version: 1,
-      };
+      const record = this.buildCategoryRecord(input);
       await this.db.categories.add(record);
       return { ...record };
     });
+  }
+
+  /**
+   * Shared stamping for every category insert (I01/I02/I10). The single-node
+   * path and the issue-#56 atomic seed both use it so the two can never drift
+   * on ids, timestamps or sync fields.
+   */
+  private buildCategoryRecord(
+    input: v.InferOutput<typeof CategoryNodeSchema>
+  ): CategoryNode {
+    return {
+      ...input,
+      id: crypto.randomUUID(),
+      createdAt: nowIso(),
+      updatedAt: nowIso(),
+      isDeleted: false,
+      syncStatus: "local_only",
+      version: 1,
+    };
+  }
+
+  /**
+   * Issue #56: the starter taxonomy and its `taxonomySeededAt` marker commit in
+   * ONE transaction over `categories` + `appSettings`. IndexedDB aborts an
+   * uncommitted transaction when the page goes away, so a reload or a crash
+   * mid-install writes nothing at all — the marker included. The next boot is
+   * then a clean fresh vault and seeds the whole set again, which is why this
+   * path needs no resume logic and can never persist a partial starter set.
+   *
+   * The marker is re-read INSIDE the transaction, so two booting tabs serialise
+   * and only the first installs anything. The install is not a
+   * draft-originated money write, so no currency guard applies.
+   */
+  async seedStarterTaxonomy(
+    nodes: readonly StarterCategoryNode[]
+  ): Promise<{ seeded: boolean }> {
+    return await this.db.transaction(
+      "rw",
+      [this.db.categories, this.db.appSettings],
+      async (): Promise<{ seeded: boolean }> => {
+        const current = await this.db.appSettings.get(SETTINGS_ID);
+        if (current?.taxonomySeededAt != null) return { seeded: false };
+
+        // One flat counter across roots and leaves keeps the visible order
+        // identical to the pre-#56 loop (roots land on 0, 3, 6…).
+        let orderIndex = 0;
+        for (const parent of nodes) {
+          const parentRecord = this.buildCategoryRecord(
+            validateWith("category", CategoryNodeSchema, {
+              name: parent.name,
+              icon: parent.icon,
+              colorHex: parent.colorHex,
+              parentId: null,
+              orderIndex: orderIndex++,
+            })
+          );
+          await this.assertUniqueSiblingName(null, parentRecord.name);
+          await this.db.categories.add(parentRecord);
+
+          for (const leaf of parent.children) {
+            const leafRecord = this.buildCategoryRecord(
+              validateWith("category", CategoryNodeSchema, {
+                name: leaf.name,
+                icon: leaf.icon,
+                colorHex: leaf.colorHex,
+                parentId: parentRecord.id,
+                orderIndex: orderIndex++,
+              })
+            );
+            await this.assertUniqueSiblingName(parentRecord.id, leafRecord.name);
+            await this.db.categories.add(leafRecord);
+          }
+        }
+
+        // Same merge + validation as `updateSettings`, so an existing row keeps
+        // every stored preference and a missing row still gets the documented
+        // defaults (PRD FR-SET-07).
+        const merged = this.mergeSettingsRow(current, {
+          taxonomySeededAt: nowIso(),
+        });
+        await this.db.appSettings.put(merged);
+        return { seeded: true };
+      }
+    );
   }
 
   /**
@@ -1902,6 +1979,37 @@ export class DexieRepository implements IExpenseRepository {
     });
   }
 
+  /**
+   * One settings-row merge + validation, shared by `updateSettings` and the
+   * issue-#56 starter install so the two can never drift on defaults,
+   * validation or the revision stamp. Defaults fill only a row that does not
+   * exist yet; an existing row keeps every stored preference.
+   */
+  private mergeSettingsRow(
+    current: AppSettingsRecord | undefined,
+    patch: Partial<AppSettings>
+  ): AppSettingsRecord {
+    const merged = {
+      ...(current ?? DEFAULT_APP_SETTINGS),
+      ...patch,
+      id: SETTINGS_ID,
+    };
+    const check = v.safeParse(AppSettingsSchema, merged);
+    if (!check.success) {
+      throw new SchemaValidationError(
+        "settings update",
+        summarizeIssues(check.issues)
+      );
+    }
+    // Revisions belong to the repository, never to a patch (issue #28). A
+    // legacy row without one keeps that shape; only a missing row gets a new
+    // revision, exactly as `getSettings`'s first-boot seed does.
+    return {
+      ...merged,
+      currencyRevision: current ? current.currencyRevision : crypto.randomUUID(),
+    };
+  }
+
   /** Partial patch merge onto the singleton row; unknown values rejected. */
   async updateSettings(patch: Partial<AppSettings>): Promise<AppSettingsRecord> {
     const tables = patch.currencyCode === undefined
@@ -1912,20 +2020,10 @@ export class DexieRepository implements IExpenseRepository {
         (await this.db.appSettings.get(SETTINGS_ID)) ??
         (await this.getSettings());
 
-      const merged = { ...current, ...patch, id: SETTINGS_ID };
-      const check = v.safeParse(AppSettingsSchema, merged);
-      if (!check.success) {
-        throw new SchemaValidationError(
-          "settings update",
-          summarizeIssues(check.issues)
-        );
-      }
-
-      const next: AppSettingsRecord = { ...merged };
+      const next = this.mergeSettingsRow(current, patch);
       if (patch.currencyRevision !== undefined && patch.currencyRevision !== current.currencyRevision) {
         throw new CurrencyConversionError("Currency revisions are managed by the repository.");
       }
-      next.currencyRevision = current.currencyRevision;
       if (next.currencyCode !== current.currencyCode) {
         if (await this.hasCurrencyAmounts()) {
           throw new CurrencyConversionError("Use the currency picker to convert stored amounts.");
