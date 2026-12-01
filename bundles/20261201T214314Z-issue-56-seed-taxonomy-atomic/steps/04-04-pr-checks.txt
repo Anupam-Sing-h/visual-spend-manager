@@ -1,0 +1,12 @@
+a11y	pass	9m22s	https://github.com/Anupam-Sing-h/visual-spend-manager/actions/runs/46746084707/job/143000206594	
+browser / report	pass	21s	https://github.com/Anupam-Sing-h/visual-spend-manager/actions/runs/46746084707/job/143009211403	
+browser / sharded (1)	pass	8m35s	https://github.com/Anupam-Sing-h/visual-spend-manager/actions/runs/46746084707/job/143000208545	
+browser / sharded (2)	pass	13m28s	https://github.com/Anupam-Sing-h/visual-spend-manager/actions/runs/46746084707/job/143000208676	
+build-budget	pass	1m6s	https://github.com/Anupam-Sing-h/visual-spend-manager/actions/runs/46746084707/job/143000206644	
+e2e-smoke	pass	3s	https://github.com/Anupam-Sing-h/visual-spend-manager/actions/runs/46746084707/job/143009468496	
+browser / export	skipping	0	https://github.com/Anupam-Sing-h/visual-spend-manager/actions/runs/46746084707/job/143000210341	
+Vercel	pass	0	https://vercel.com/anupam-singhs-projects-94cb78b6/aura-spend/G3QrGUn4MENHLQ41cToPqip2cWbX	Deployment has completed
+Vercel Preview Comments	pass	0	https://vercel.com/github	
+quality	pass	38s	https://github.com/Anupam-Sing-h/visual-spend-manager/actions/runs/46746084707/job/142996093434	
+test	pass	5m26s	https://github.com/Anupam-Sing-h/visual-spend-manager/actions/runs/46746084707/job/142996548442	
+exit=0

@@ -1,0 +1,126 @@
+{
+  "kit": "kaddu-kit",
+  "schema_version": 1,
+  "repo": "Calendar-Centric Personal Expense Management App",
+  "claim": "A fresh vault seeds exactly six starter parents and four children, an interrupted install leaves no partial starter set, and deleted starters stay deleted.",
+  "feature_ids": [
+    "issue-56-seed-taxonomy-atomic"
+  ],
+  "entry_points": [
+    "Calendar boot seed on a fresh vault",
+    "Full reload during the seed",
+    "Categories manager and tree list"
+  ],
+  "base_sha": "0a4d7df9c13582c1bf418eec9d29866cc852c15d",
+  "head_sha": "40839e70e6a28cc48e97b783c1c9ca8371495d9a",
+  "dirty_hash": "clean",
+  "level": "L3",
+  "required_level": "L3",
+  "verdict": "VERIFIED",
+  "steps": [
+    {
+      "n": 1,
+      "action": "Ran the seed-taxonomy unit file against the real Dexie engine: npm test -- src/services/storage/seedTaxonomy.test.ts",
+      "assert": "15 tests pass, including the mid-install failure, two-caller race and cold-row settings cases",
+      "artifact_checks": {
+        "contains": "15 passed"
+      },
+      "exit": 0,
+      "expected": "15 passed",
+      "observed": "15 passed",
+      "expected_exit": 0,
+      "ok": true,
+      "artifact": "steps\\01-01-targeted-unit.txt"
+    },
+    {
+      "n": 2,
+      "action": "Typechecked the branch: npm run typecheck",
+      "assert": "tsc --noEmit reports no diagnostics",
+      "artifact_checks": {
+        "contains": "tsc --noEmit"
+      },
+      "exit": 0,
+      "expected": "tsc --noEmit",
+      "observed": "tsc --noEmit",
+      "expected_exit": 0,
+      "ok": true,
+      "artifact": "steps\\02-02-typecheck.txt"
+    },
+    {
+      "n": 3,
+      "action": "Linted the branch: npm run lint",
+      "assert": "eslint reports no errors or warnings",
+      "artifact_checks": {
+        "contains": "eslint ."
+      },
+      "exit": 0,
+      "expected": "eslint .",
+      "observed": "eslint .",
+      "expected_exit": 0,
+      "ok": true,
+      "artifact": "steps\\03-03-lint.txt"
+    },
+    {
+      "n": 4,
+      "action": "Read back every PR check on head 40839e7: gh pr checks 58",
+      "assert": "All eleven checks pass, none failing",
+      "artifact_checks": {
+        "contains": "browser / report",
+        "absent": "fail"
+      },
+      "exit": 0,
+      "expected": "browser / report; absent: fail",
+      "observed": "browser / report; absent: fail",
+      "expected_exit": 0,
+      "ok": true,
+      "artifact": "steps\\04-04-pr-checks.txt"
+    },
+    {
+      "n": 5,
+      "action": "Read the shard report job back: browser / report",
+      "assert": "122 browser tests verified, 0 flaky, 0 failed, 0 retries, including all seven list-polish cases",
+      "artifact_checks": {
+        "contains": "Verified 122 tests"
+      },
+      "exit": 0,
+      "expected": "Verified 122 tests",
+      "observed": "Verified 122 tests",
+      "expected_exit": 0,
+      "ok": true,
+      "side_effect_readback": true,
+      "artifact": "steps\\05-05-browser-report.txt"
+    },
+    {
+      "n": 6,
+      "action": "Independent read-only review of the complete diff, two rounds",
+      "assert": "Standards and Spec PASS; both required fixes are in 40839e7; no outstanding findings",
+      "artifact_checks": {},
+      "ok": true,
+      "artifact": "steps\\06-07-independent-review.md"
+    },
+    {
+      "n": 7,
+      "action": "Read the pull request state back: gh pr view 58",
+      "assert": "PR 58 is open, mergeable and on head 40839e70e6a2",
+      "artifact_checks": {
+        "contains": "MERGEABLE"
+      },
+      "exit": 0,
+      "expected": "MERGEABLE",
+      "observed": "MERGEABLE",
+      "expected_exit": 0,
+      "ok": true,
+      "side_effect_readback": true,
+      "artifact": "steps\\07-06-pr-state.txt"
+    }
+  ],
+  "cleanup": {
+    "killed_pids": [],
+    "evidence_kept": true
+  },
+  "created_at": "2026-12-01T21:43:15Z",
+  "tool": {
+    "name": "opencode"
+  },
+  "confound": "The local full-suite and coverage run is not stored as an artifact here; CI's test job enforces the coverage gates and passed on this head. Browser proof is Chromium emulation, not a physical device. A forced reload inside the seed transaction was not observed on a device: atomicity rests on the transaction scope plus the unit-level abort tests."
+}

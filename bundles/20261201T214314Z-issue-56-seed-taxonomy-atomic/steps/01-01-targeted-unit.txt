@@ -1,0 +1,13 @@
+
+> <email> test
+> cross-env ***true vitest run ***.test.ts
+
+
+ RUN  v4.1.12 C:/Assigment/Calendar-Centric Personal Expense Management App/aura-spend
+
+
+ Test Files  1 passed (1)
+      Tests  15 passed (15)
+   Start at  03:14:07
+   Duration  6.98s (transform 370ms, setup 1.40s, import 642ms, tests 335ms, environment 4.12s)
+
