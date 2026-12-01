@@ -24,7 +24,7 @@ env:
 jobs:
   export:
     if: inputs.mode == 'shards-reuse'
-    runs-on: instabox-medium
+    runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       - &setup-node
@@ -60,7 +60,7 @@ jobs:
     needs: export
     if: ${{ !cancelled() && (inputs.mode != 'shards-reuse' || needs.export.result == 'success') }}
     name: ${{ inputs.mode }} (${{ matrix.shard }})
-    runs-on: instabox-medium
+    runs-on: ubuntu-latest
     container:
       image: >-
         ${{ (inputs.mode == 'serial' || inputs.mode == 'shards-build' || inputs.mode == 'sharded') &&
@@ -156,7 +156,7 @@ jobs:
   report:
     needs: browser
     if: ${{ !cancelled() && (startsWith(inputs.mode, 'shards-') || inputs.mode == 'sharded') }}
-    runs-on: instabox-medium
+    runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       - *setup-node
