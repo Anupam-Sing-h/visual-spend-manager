@@ -5,7 +5,7 @@ AuraSpend is a calendar-centric personal expense PWA. Phase 1 runs fully offline
 ## Start here
 
 1. Check the current branch, worktree, working changes and staged files. Preserve unrelated work. Recheck immediately before any authorized commit.
-2. For unfinished work or a new issue, read [the latest known handoff](alpha/HANDOFF_2026-12-01_ISSUE_16_ROWTITLE.md) and any newer relevant handoff. Verify its claims against live Git state. A next-chat prompt authorizes research and a written plan only.
+2. For unfinished work or a new issue, read [the latest known handoff](alpha/HANDOFF_2026-12-02_ISSUE_56_SEED.md) and any newer relevant handoff. Verify its claims against live Git state. A next-chat prompt authorizes research and a written plan only.
 3. Use the document index below to read only the references relevant to the task. Resolve product and engineering conflicts in this order: PRD, TECH_STACK, DEVOPS, sprint files, then design references. Handoffs and reports record evidence; they do not replace those specifications or grant new approval.
 4. Before implementing a feature, delegate scoped research into existing behavior, the proposal and affected dependencies. Present a written plan and obtain explicit owner approval. Surface unresolved decisions and ADR prerequisites; only the owner can rescope them.
 
@@ -104,7 +104,8 @@ Start with the latest relevant handoff, then follow predecessors only as needed.
 
 | Topic | Handoffs and prompts |
 | --- | --- |
-| Current row-title closeout and merged CI evidence | [2026-12-01 row-title handoff](alpha/HANDOFF_2026-12-01_ISSUE_16_ROWTITLE.md) |
+| Current seed-taxonomy closeout and merged CI evidence | [2026-12-02 seed handoff](alpha/HANDOFF_2026-12-02_ISSUE_56_SEED.md) |
+| Row-title closeout and merged CI evidence | [2026-12-01 row-title handoff](alpha/HANDOFF_2026-12-01_ISSUE_16_ROWTITLE.md) |
 | Current e2e sharding closeout and merged CI evidence | [2026-11-23 sharding handoff](alpha/HANDOFF_2026-11-23_ISSUE_25_SHARDING.md) |
 | Hydration repair integration and deployed verification | [2026-11-18 offline PR handoff](alpha/HANDOFF_2026-11-18_OFFLINE_PR.md) |
 | Issue #25 e2e suite sharding | [Research and planning prompt](alpha/NEXT_CHAT_ISSUE_25_PROMPT.md) |
