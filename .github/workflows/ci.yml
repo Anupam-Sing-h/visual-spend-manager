@@ -60,6 +60,8 @@ jobs:
         run: npm run test:coverage
       - name: Size graph regression tests
         run: npm run test:size
+      - name: E2E shard artifact selection tests
+        run: node --test scripts/select-e2e-shard-artifacts.test.mjs
       - name: Upload coverage artifact
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
         with:
@@ -106,6 +108,9 @@ jobs:
   browser:
     needs: test
     if: github.event_name == 'pull_request'
+    permissions:
+      actions: read
+      contents: read
     uses: ./.github/workflows/e2e-comparison.yml
     with:
       mode: sharded
