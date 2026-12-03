@@ -20,7 +20,7 @@
 | Committed | All source, configs, docs (`alpha/**`, `roadmap/**` historical, `stitch/**`, specs). |
 | Never committed | `node_modules/`, `.next/`, `out/`, `coverage/`, `playwright-report/`, `test-results/`, `.env*` (`.env.example` allowed, placeholders only). |
 | **Prototype isolation** | `stitch/` is documentation. It MUST NOT be copied into `public/` and MUST NOT ship in build output. *(This overrides the illustrative `public/mockups/` entry that appeared in early drafts of TECH §11 — corrected there by changelog.)* |
-| Generated QA evidence | Uploaded as CI artifacts, never committed. Sprint reports may link artifact URLs. |
+| Generated QA evidence | CI/Nightly/PR a11y artifacts uploaded in GitHub Actions (never committed); repo-root `qa-evidence/` holds automated audit runs and `aura-spend/qa-evidence/` holds local visual baselines and per-ticket manual device gate notes (`alpha/DEVICE_GATE_TEMPLATE.md`). Mirror a redacted summary in tracked PR/handoff/roadmap records so evidence survives `git clone`. |
 
 ---
 
@@ -112,6 +112,7 @@ Depends on: #{issue-of-prior-sprint}   Gate(s): {Gx if any}
 - [ ] full test suite green, coverage gates met
 - [ ] cited invariants honored (mechanism pointed to)
 - [ ] bundle delta within §18 budgets (size-limit job green)
+- [ ] for tactile, audible, animated, or device-gated UI changes: per-ticket gate note recorded in `aura-spend/qa-evidence/gate-<ticket>-<slug>.md` (`alpha/DEVICE_GATE_TEMPLATE.md`) and redacted summary linked (or open rows marked `UNRUN`/`DEFERRED`)
 - [ ] no undeclared dependencies (ADR rows appended if any)
 - [ ] zero TODO/FIXME in delivered files
 
@@ -236,3 +237,5 @@ Cross-references: PRD FR-VLT-01..05 · TECH §9.4, §16 · Sprints 06-T05/T06/T0
 
 ---
 *v4.0-alpha — process companion. Append dated amendments below.*
+
+- **2026-12-03 (issue #26):** Clarified in §1 that both repo-root `qa-evidence/` (CI/a11y outputs) and `aura-spend/qa-evidence/` (visual baselines and manual device gate notes) remain gitignored, and added the PR DoD device-gate summary line in §5 referencing `alpha/DEVICE_GATE_TEMPLATE.md`.
