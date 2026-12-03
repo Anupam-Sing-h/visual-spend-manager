@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ChevronLeft, ChevronRight, Lightbulb, Sparkles, TrendingDown, TrendingUp } from "lucide-react";
 import { SegmentedTabs } from "@/components/layout/SegmentedTabs";
 import { EmptyState } from "@/components/common/EmptyState";
@@ -30,6 +30,7 @@ import {
 } from "@/utils/reportAggregates";
 import { CumulativeLine } from "@/components/charts/CumulativeLine";
 import { DailyBarChart, type DailyBarPoint } from "@/components/charts/DailyBarChart";
+import { formatChartDayLabel } from "@/components/charts/chartDate";
 import { VelocityBars, type VelocityBucketId } from "@/components/charts/VelocityBars";
 import { PeakDaysList } from "@/components/charts/PeakDaysList";
 import { formatMonthLabel } from "./ReportsHome";
@@ -85,6 +86,7 @@ export function TrendsSection() {
   const [activePeakDate, setActivePeakDate] = useState<string | null>(null);
   const [paceViewMode, setPaceViewMode] = useState<"bars" | "cumulative">("bars");
   const [selectedWeekAnchor, setSelectedWeekAnchor] = useState<string>(() => currentIsoDate());
+  const selectedWeekAnchorRef = useRef(selectedWeekAnchor);
 
   const weekDates = useMemo(() => weekDatesFor(selectedWeekAnchor), [selectedWeekAnchor]);
   const weekMonths = useMemo(
@@ -93,27 +95,18 @@ export function TrendsSection() {
   );
   const weekSpend = useLiveDailySpendForMonths(weekMonths);
 
-  const handlePrevWeek = useCallback(() => {
-    setSelectedWeekAnchor((prev) => {
-      const next = addIsoDays(prev, -7);
+  const stepWeek = useCallback(
+    (deltaDays: number) => {
+      const next = addIsoDays(selectedWeekAnchorRef.current, deltaDays);
+      selectedWeekAnchorRef.current = next;
+      setSelectedWeekAnchor(next);
       const nextMonth = next.slice(0, 7);
       if (nextMonth !== useAppStore.getState().activeMonth) {
-        useAppStore.getState().setActiveMonth(nextMonth);
+        setActiveMonth(nextMonth);
       }
-      return next;
-    });
-  }, []);
-
-  const handleNextWeek = useCallback(() => {
-    setSelectedWeekAnchor((prev) => {
-      const next = addIsoDays(prev, 7);
-      const nextMonth = next.slice(0, 7);
-      if (nextMonth !== useAppStore.getState().activeMonth) {
-        useAppStore.getState().setActiveMonth(nextMonth);
-      }
-      return next;
-    });
-  }, []);
+    },
+    [setActiveMonth]
+  );
 
   // Synchronize week anchor when activeMonth changes from header or month navigator
   useEffect(() => {
@@ -121,11 +114,10 @@ export function TrendsSection() {
     const currentAnchorMonth = selectedWeekAnchor.slice(0, 7);
     if (currentAnchorMonth !== activeMonth && !weekMonths.includes(activeMonth)) {
       const today = currentIsoDate();
-      if (today.slice(0, 7) === activeMonth) {
-        setSelectedWeekAnchor(today);
-      } else {
-        setSelectedWeekAnchor(`${activeMonth}-01`);
-      }
+      const targetAnchor =
+        today.slice(0, 7) === activeMonth ? today : `${activeMonth}-01`;
+      selectedWeekAnchorRef.current = targetAnchor;
+      setSelectedWeekAnchor(targetAnchor);
     }
   }, [activeMonth, weekMonths, selectedWeekAnchor]);
 
@@ -148,7 +140,7 @@ export function TrendsSection() {
       const cents = weekSpend ? (weekSpend[iso] ?? 0) : (dailySpend?.[iso] ?? 0);
       return {
         dayLabel: dayInitial,
-        dateLabel: `${m}/${d}`,
+        dateLabel: formatChartDayLabel(iso),
         isoDate: iso,
         cents,
       };
@@ -379,7 +371,7 @@ export function TrendsSection() {
             <>
               <button
                 type="button"
-                onClick={handlePrevWeek}
+                onClick={() => stepWeek(-7)}
                 aria-label="Previous week"
                 data-testid="pace-prev-week"
                 className="flex h-11 w-11 items-center justify-center rounded-full text-text-secondary hover:bg-card hover:text-text-primary active:scale-(--press-scale) transition-all"
@@ -391,7 +383,7 @@ export function TrendsSection() {
               </span>
               <button
                 type="button"
-                onClick={handleNextWeek}
+                onClick={() => stepWeek(7)}
                 aria-label="Next week"
                 data-testid="pace-next-week"
                 className="flex h-11 w-11 items-center justify-center rounded-full text-text-secondary hover:bg-card hover:text-text-primary active:scale-(--press-scale) transition-all"

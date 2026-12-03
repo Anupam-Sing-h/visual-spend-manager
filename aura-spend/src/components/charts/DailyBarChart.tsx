@@ -1,12 +1,13 @@
 "use client";
 
-import { useCallback, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { formatCents, type SupportedCurrency } from "@/utils/money";
 import {
   buildDailyBarSummary,
   ChartA11ySummary,
   ChartDataTable,
 } from "./ChartA11y";
+import { formatChartTooltip } from "./chartDate";
 
 export interface DailyBarPoint {
   dayLabel: string; // e.g. "M", "T", "W"
@@ -39,6 +40,17 @@ export function DailyBarChart({
   const [activeIdx, setActiveIdx] = useState<number | null>(null);
   const containerRef = useRef<HTMLDivElement>(null);
   const isDraggingRef = useRef(false);
+  const pointerStartRef = useRef<{
+    x: number;
+    prevActive: number | null;
+    moved: boolean;
+  } | null>(null);
+  const lastPointerUpAtRef = useRef(0);
+  const firstIso = points[0]?.isoDate ?? "";
+
+  useEffect(() => {
+    setActiveIdx(null);
+  }, [firstIso]);
 
   const maxCents = useMemo(() => {
     const highest = Math.max(...points.map((p) => p.cents), avgCents, 100);
@@ -74,6 +86,12 @@ export function DailyBarChart({
   const onPointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
     e.stopPropagation();
     isDraggingRef.current = true;
+    lastPointerUpAtRef.current = 0;
+    pointerStartRef.current = {
+      x: e.clientX,
+      prevActive: activeIdx,
+      moved: false,
+    };
     (e.currentTarget as Element).setPointerCapture?.(e.pointerId);
     const idx = getIndexFromClientX(e.clientX);
     if (idx !== null) setActiveIdx(idx);
@@ -82,6 +100,12 @@ export function DailyBarChart({
   const onPointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
     if (!isDraggingRef.current) return;
     e.stopPropagation();
+    if (
+      pointerStartRef.current &&
+      Math.abs(e.clientX - pointerStartRef.current.x) > 4
+    ) {
+      pointerStartRef.current.moved = true;
+    }
     const idx = getIndexFromClientX(e.clientX);
     if (idx !== null) setActiveIdx(idx);
   };
@@ -90,10 +114,25 @@ export function DailyBarChart({
     e.stopPropagation();
     isDraggingRef.current = false;
     (e.currentTarget as Element).releasePointerCapture?.(e.pointerId);
+    const start = pointerStartRef.current;
+    pointerStartRef.current = null;
+    if (start) {
+      if (!start.moved) {
+        const idx = getIndexFromClientX(e.clientX);
+        if (idx !== null && start.prevActive === idx) {
+          setActiveIdx(null);
+        }
+      }
+      // Guard the trailing browser click task (which runs after microtasks
+      // drain) from undoing the selection handled by pointerDown/pointerUp.
+      lastPointerUpAtRef.current = Date.now();
+    }
   };
 
   const onPointerCancel = () => {
     isDraggingRef.current = false;
+    pointerStartRef.current = null;
+    lastPointerUpAtRef.current = 0;
   };
 
   // #42 follow-up 5: the summary carries every day and amount so the
@@ -165,7 +204,13 @@ export function DailyBarChart({
             <g
               key={point.isoDate}
               data-testid={`${testId}-bar-${index}`}
-              onClick={() => setActiveIdx((prev) => (prev === index ? null : index))}
+              onClick={() => {
+                if (Date.now() - lastPointerUpAtRef.current < 150) {
+                  lastPointerUpAtRef.current = 0;
+                  return;
+                }
+                setActiveIdx((prev) => (prev === index ? null : index));
+              }}
               className="cursor-pointer"
             >
               {/* Invisible touch-expansion hit area */}
@@ -217,7 +262,7 @@ export function DailyBarChart({
           data-testid={`${testId}-bar-tooltip`}
           className="pointer-events-none absolute left-1/2 top-1 -translate-x-1/2 rounded-card border border-hairline bg-card px-2.5 py-1 text-body font-medium tabular text-text-primary shadow-md"
         >
-          {activePoint.isoDate} · {formatCents(activePoint.cents, currency)}
+          {formatChartTooltip(activePoint.isoDate, activePoint.cents, currency)}
         </div>
       ) : null}
 
