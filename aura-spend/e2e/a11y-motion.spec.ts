@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { REPORT_ONLY, seedExpense, writeA11yReport } from "./a11y-helpers";
-import { openQuickLogDrawer } from "./helpers";
+import { confirmCurrencyIfPresent, openQuickLogDrawer } from "./helpers";
 
 test.beforeEach(async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
@@ -189,5 +189,23 @@ test.describe("Issue #24 reduced-motion surface audit", () => {
     await expect(toggle).toBeVisible({ timeout: 10000 });
     await toggle.click();
     await record(page, "tree-cascade", '[data-testid="tree-canvas"]');
+  });
+
+  test("category edit drawer", async ({ page }) => {
+    await seedExpense(page);
+    await page.goto("/categories");
+    await expect(page.getByTestId("manager-root")).toBeVisible({
+      timeout: 20000,
+    });
+    await page.getByTestId("categories-create-fab").click();
+    await expect(page.getByTestId("category-edit-drawer")).toBeVisible({
+      timeout: 15000,
+    });
+    await confirmCurrencyIfPresent(page, page.getByTestId("drawer-name"));
+    await record(
+      page,
+      "category-edit-drawer",
+      '[data-testid="category-edit-drawer"]',
+    );
   });
 });

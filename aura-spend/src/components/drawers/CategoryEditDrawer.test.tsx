@@ -1,4 +1,5 @@
 import {
+  act,
   fireEvent,
   render,
   screen,
@@ -6,8 +7,8 @@ import {
   within,
 } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { beforeEach, describe, expect, it, vi } from "vitest";
-import type { CategoryNode, CategoryTreeItem } from "@/types/models";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { AppSettings, CategoryNode, CategoryTreeItem } from "@/types/models";
 import {
   flattenCategoryTree,
   hydrateCategoryTree,
@@ -23,9 +24,17 @@ import {
   type CategoryEditorTarget,
 } from "./CategoryEditDrawer";
 
+const mockLiveSettings = vi.hoisted(() =>
+  vi.fn(() => ({
+    ...DEFAULT_APP_SETTINGS,
+    id: "app-settings",
+    currencyConfirmedAt: "2026-08-01T00:00:00.000Z" as string | undefined,
+  }))
+);
+
 vi.mock("@/services/storage/live", async (importOriginal) => ({
   ...await importOriginal<typeof import("@/services/storage/live")>(),
-  useLiveSettings: () => ({ ...DEFAULT_APP_SETTINGS, id: "app-settings", currencyConfirmedAt: "2026-08-01T00:00:00.000Z" }),
+  useLiveSettings: () => mockLiveSettings(),
 }));
 
 /**
@@ -114,6 +123,11 @@ function renderDrawer(
 let fixtures: { food: CategoryNode; cafes: CategoryNode; groceries: CategoryNode };
 
 beforeEach(() => {
+  mockLiveSettings.mockReturnValue({
+    ...DEFAULT_APP_SETTINGS,
+    id: "app-settings",
+    currencyConfirmedAt: "2026-08-01T00:00:00.000Z",
+  });
   fixtures = {
     food: node({ name: "Food & Dining", icon: "utensils" }),
     cafes: node({
@@ -317,25 +331,298 @@ describe("CategoryEditDrawer — curated universe (FR-CAT-01)", () => {
     );
   });
 
-  it("icon grid renders the curated lucide subset and swaps the live preview", async () => {
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+  });
+
+  it("icon grid renders a 2-row horizontal radiogroup, swaps preview, and shows the tapped icon label", async () => {
     const repo = makeRepoDouble([]);
     const user = userEvent.setup();
     renderDrawer(repo, []);
 
-    const gridRadios = screen.getAllByRole("radio");
-    const iconButtons = gridRadios.filter((el) =>
-      el.getAttribute("aria-label")?.startsWith("Icon ")
-    );
+    const grid = screen.getByTestId("icon-grid");
+    expect(grid.className).toContain("grid-flow-col");
+    expect(grid.className).toContain("grid-rows-2");
+    expect(grid.className).toContain("overflow-x-auto");
+
+    const iconButtons = within(grid).getAllByRole("radio");
     expect(iconButtons).toHaveLength(CATEGORY_ICON_IDS.length);
+    expect(screen.getByTestId("selected-icon-label")).toHaveTextContent("Utensils");
 
     await user.click(screen.getByTestId("icon-coffee"));
     expect(
       screen.getByRole("radio", { name: "Icon coffee" })
     ).toHaveAttribute("aria-checked", "true");
+    expect(screen.getByTestId("selected-icon-label")).toHaveTextContent("Coffee");
+
+    await user.click(screen.getByTestId("icon-shopping-cart"));
+    expect(screen.getByTestId("selected-icon-label")).toHaveTextContent("Shopping cart");
+
+    await user.click(screen.getByTestId("icon-gamepad"));
+    expect(screen.getByTestId("selected-icon-label")).toHaveTextContent("Gamepad");
 
     // every icon id is a registry key — no free-form entries exist
     for (const id of CATEGORY_ICON_IDS) {
       expect(typeof id).toBe("string");
     }
+  });
+
+  it("supports roving tabIndex and arrow-key navigation across the 2-row icon grid, including boundary wraps", () => {
+    const repo = makeRepoDouble([]);
+    renderDrawer(repo, []);
+
+    const utensils = screen.getByTestId("icon-utensils");
+    const coffee = screen.getByTestId("icon-coffee");
+    const cart = screen.getByTestId("icon-shopping-cart");
+    const phone = screen.getByTestId("icon-phone");
+    const receipt = screen.getByTestId("icon-receipt");
+
+    expect(utensils).toHaveAttribute("tabindex", "0");
+    expect(coffee).toHaveAttribute("tabindex", "-1");
+
+    utensils.focus();
+    fireEvent.keyDown(utensils, { key: "ArrowDown" });
+    expect(coffee).toHaveFocus();
+    expect(coffee).toHaveAttribute("aria-checked", "true");
+    expect(screen.getByTestId("selected-icon-label")).toHaveTextContent("Coffee");
+
+    fireEvent.keyDown(coffee, { key: "ArrowRight" });
+    const bag = screen.getByTestId("icon-shopping-bag");
+    expect(bag).toHaveFocus();
+    expect(bag).toHaveAttribute("aria-checked", "true");
+    expect(screen.getByTestId("selected-icon-label")).toHaveTextContent("Shopping bag");
+
+    fireEvent.keyDown(bag, { key: "ArrowUp" });
+    expect(cart).toHaveFocus();
+    expect(screen.getByTestId("selected-icon-label")).toHaveTextContent("Shopping cart");
+
+    // ArrowLeft from row 0 wraps to last row-0 icon (index 32 = receipt);
+    // ArrowLeft from row 1 wraps to last row-1 icon (index 31 = phone).
+    fireEvent.keyDown(utensils, { key: "ArrowLeft" });
+    expect(receipt).toHaveFocus();
+    expect(screen.getByTestId("selected-icon-label")).toHaveTextContent("Receipt");
+
+    // Trailing single column (index 32) wraps ArrowRight back to index 0 (utensils).
+    fireEvent.keyDown(receipt, { key: "ArrowRight" });
+    expect(utensils).toHaveFocus();
+
+    fireEvent.keyDown(coffee, { key: "ArrowLeft" });
+    expect(phone).toHaveFocus();
+    expect(screen.getByTestId("selected-icon-label")).toHaveTextContent("Phone");
+
+    // Row 1 last column (index 31) wraps ArrowRight back to row 1 start (coffee).
+    fireEvent.keyDown(phone, { key: "ArrowRight" });
+    expect(coffee).toHaveFocus();
+
+    fireEvent.keyDown(coffee, { key: "End" });
+    expect(receipt).toHaveFocus();
+
+    fireEvent.keyDown(receipt, { key: "Home" });
+    expect(utensils).toHaveFocus();
+    expect(utensils).toHaveAttribute("tabindex", "0");
+    expect(receipt).toHaveAttribute("tabindex", "-1");
+  });
+
+  it("initializes dialog focus on heading during open, then moves to name input after settle", () => {
+    vi.useFakeTimers();
+    const repo = makeRepoDouble([]);
+    renderDrawer(repo, []);
+
+    const heading = screen.getByRole("heading", { name: "New Category" });
+    const nameInput = screen.getByTestId("drawer-name");
+    expect(heading).toHaveFocus();
+    expect(nameInput).not.toHaveFocus();
+
+    act(() => {
+      vi.advanceTimersByTime(250);
+    });
+    expect(nameInput).not.toHaveFocus();
+
+    act(() => {
+      vi.advanceTimersByTime(300);
+    });
+    act(() => {
+      vi.advanceTimersByTime(20);
+    });
+    expect(nameInput).toHaveFocus();
+  });
+
+  it("focuses name input after confirming CurrencyEntryGate on an unconfirmed fresh vault", async () => {
+    vi.useFakeTimers();
+    mockLiveSettings.mockReturnValue({
+      ...DEFAULT_APP_SETTINGS,
+      id: "app-settings",
+      currencyConfirmedAt: undefined,
+    });
+    const repo = {
+      ...makeRepoDouble([]),
+      getSettings: vi.fn(async () => ({
+        ...DEFAULT_APP_SETTINGS,
+        id: "app-settings",
+        currencyConfirmedAt: undefined,
+      })),
+      getCurrencyAmountSummary: vi.fn(async () => ({
+        transactionCount: 0,
+        liveTransactionCount: 0,
+        categoryCapCount: 0,
+        budgetCount: 0,
+        billCount: 0,
+      })),
+      updateSettings: vi.fn(async (patch: Partial<AppSettings>) => ({
+        ...DEFAULT_APP_SETTINGS,
+        id: "app-settings",
+        ...patch,
+      })),
+    } as unknown as IExpenseRepository;
+    repo.withCurrencyGuard = vi.fn(() => repo);
+
+    renderDrawer(repo, []);
+
+    // Wait for CurrencyEntryGate async getSettings/summary load while flushing promises.
+    await act(async () => {
+      for (let i = 0; i < 6; i++) {
+        await Promise.resolve();
+      }
+    });
+    const confirmBtn = screen.getByTestId("currency-confirm");
+    // Let the initial 520ms sheet settle complete while CurrencyEntryGate is visible.
+    act(() => {
+      vi.advanceTimersByTime(600);
+    });
+
+    await act(async () => {
+      fireEvent.click(confirmBtn);
+      for (let i = 0; i < 6; i++) {
+        await Promise.resolve();
+      }
+    });
+
+    const nameInput = screen.getByTestId("drawer-name");
+    act(() => {
+      vi.advanceTimersByTime(20);
+    });
+    expect(nameInput).toHaveFocus();
+  });
+
+  it("normalizes legacy alias icons in Edit mode, reveals them via scrollIntoView, and keeps focus off name input", () => {
+    vi.useFakeTimers();
+    const origScrollIntoView = Element.prototype.scrollIntoView;
+    const scrollIntoView = vi.fn();
+    Element.prototype.scrollIntoView = scrollIntoView;
+
+    try {
+      const legacyCategory = node({
+        name: "Legacy Market",
+        icon: "cart",
+        parentId: fixtures.food.id,
+      });
+      const repo = makeRepoDouble([...Object.values(fixtures), legacyCategory]);
+      renderDrawer(repo, [...Object.values(fixtures), legacyCategory], {
+        editingId: legacyCategory.id,
+        initialParentId: null,
+      });
+
+      const cartBtn = screen.getByTestId("icon-shopping-cart");
+      expect(cartBtn).toHaveAttribute("aria-checked", "true");
+      expect(cartBtn).toHaveAttribute("tabindex", "0");
+      expect(screen.getByTestId("selected-icon-label")).toHaveTextContent(
+        "Shopping cart"
+      );
+      expect(scrollIntoView).toHaveBeenCalledWith({
+        inline: "nearest",
+        block: "nearest",
+        behavior: "auto",
+      });
+
+      act(() => {
+        vi.advanceTimersByTime(600);
+      });
+      act(() => {
+        vi.advanceTimersByTime(20);
+      });
+      expect(screen.getByTestId("drawer-name")).not.toHaveFocus();
+    } finally {
+      Element.prototype.scrollIntoView = origScrollIntoView;
+    }
+  });
+
+  it("focuses name input immediately after drawer slide animationend event", () => {
+    vi.useFakeTimers();
+    const repo = makeRepoDouble([]);
+    renderDrawer(repo, []);
+
+    const drawer = screen.getByTestId("category-edit-drawer");
+    const nameInput = screen.getByTestId("drawer-name");
+    expect(nameInput).not.toHaveFocus();
+
+    const animEvent = new Event("animationend", { bubbles: true });
+    Object.defineProperty(animEvent, "animationName", { value: "slideFromBottom" });
+    act(() => {
+      drawer.dispatchEvent(animEvent);
+    });
+    act(() => {
+      vi.advanceTimersByTime(20);
+    });
+    expect(nameInput).toHaveFocus();
+  });
+
+  it("focuses name input on the reduced-motion path without waiting for the 520ms settle timer", () => {
+    vi.useFakeTimers();
+    vi.stubGlobal(
+      "matchMedia",
+      vi.fn().mockImplementation((query: string) => ({
+        matches: query === "(prefers-reduced-motion: reduce)",
+        media: query,
+        addEventListener: vi.fn(),
+        removeEventListener: vi.fn(),
+        addListener: vi.fn(),
+        removeListener: vi.fn(),
+        dispatchEvent: vi.fn(),
+        onchange: null,
+      }))
+    );
+
+    const repo = makeRepoDouble([]);
+    renderDrawer(repo, []);
+
+    const nameInput = screen.getByTestId("drawer-name");
+    act(() => {
+      vi.advanceTimersByTime(20);
+    });
+    expect(nameInput).toHaveFocus();
+  });
+
+  it("aborts deferred name focus if the user interacts with another control first, and never auto-focuses Edit mode", () => {
+    vi.useFakeTimers();
+    const repo = makeRepoDouble(Object.values(fixtures));
+    const { unmount } = renderDrawer(repo, []);
+
+    const capInput = screen.getByTestId("drawer-cap");
+    fireEvent.pointerDown(capInput);
+    capInput.focus();
+
+    act(() => {
+      vi.advanceTimersByTime(600);
+    });
+    act(() => {
+      vi.advanceTimersByTime(20);
+    });
+    expect(screen.getByTestId("drawer-name")).not.toHaveFocus();
+    expect(capInput).toHaveFocus();
+
+    unmount();
+    renderDrawer(repo, Object.values(fixtures), {
+      editingId: fixtures.cafes.id,
+      initialParentId: null,
+    });
+    act(() => {
+      vi.advanceTimersByTime(600);
+    });
+    act(() => {
+      vi.advanceTimersByTime(20);
+    });
+    expect(screen.getByTestId("drawer-name")).not.toHaveFocus();
   });
 });
