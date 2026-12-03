@@ -1,9 +1,10 @@
 "use client";
 
-import { useCallback, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { formatCents, type SupportedCurrency } from "@/utils/money";
 import type { CumulativePoint } from "@/utils/reportAggregates";
 import { ChartA11ySummary, ChartDataTable, buildCumulativeSummary } from "./ChartA11y";
+import { formatChartTooltip } from "./chartDate";
 
 /**
  * CumulativeLine — MTD cumulative spend polyline vs dashed budget ceiling
@@ -80,6 +81,16 @@ export function CumulativeLine({
   const [activeIndex, setActiveIndex] = useState<number | null>(null);
   const overlayRef = useRef<SVGRectElement>(null);
   const scrubbingRef = useRef(false);
+  const dismissTimerRef = useRef<number | null>(null);
+
+  const clearDismissTimer = useCallback(() => {
+    if (dismissTimerRef.current !== null) {
+      window.clearTimeout(dismissTimerRef.current);
+      dismissTimerRef.current = null;
+    }
+  }, []);
+
+  useEffect(() => clearDismissTimer, [clearDismissTimer]);
 
   const indexFromClientX = useCallback(
     (clientX: number): number => {
@@ -94,11 +105,12 @@ export function CumulativeLine({
   const onPointerDown = useCallback(
     (event: React.PointerEvent<SVGRectElement>) => {
       event.stopPropagation();
+      clearDismissTimer();
       scrubbingRef.current = true;
       (event.currentTarget as Element).setPointerCapture?.(event.pointerId);
       setActiveIndex(indexFromClientX(event.clientX));
     },
-    [indexFromClientX]
+    [clearDismissTimer, indexFromClientX]
   );
   const onPointerMove = useCallback(
     (event: React.PointerEvent<SVGRectElement>) => {
@@ -112,27 +124,32 @@ export function CumulativeLine({
     event.stopPropagation();
     scrubbingRef.current = false;
     (event.currentTarget as Element).releasePointerCapture?.(event.pointerId);
-    setTimeout(() => {
+    clearDismissTimer();
+    dismissTimerRef.current = window.setTimeout(() => {
+      dismissTimerRef.current = null;
       if (!scrubbingRef.current) {
         setActiveIndex(null);
       }
     }, 2000);
-  }, []);
+  }, [clearDismissTimer]);
 
   const onKeyDown = useCallback(
     (event: React.KeyboardEvent) => {
       if (n === 0) return;
       if (event.key === "ArrowRight") {
         event.preventDefault();
+        clearDismissTimer();
         setActiveIndex((prev) => Math.min(n - 1, (prev ?? -1) + 1));
       } else if (event.key === "ArrowLeft") {
         event.preventDefault();
+        clearDismissTimer();
         setActiveIndex((prev) => Math.max(0, (prev ?? n) - 1));
       } else if (event.key === "Escape") {
+        clearDismissTimer();
         setActiveIndex(null);
       }
     },
-    [n]
+    [clearDismissTimer, n]
   );
 
   const activePoint = activeIndex !== null ? series[activeIndex] ?? null : null;
@@ -229,6 +246,7 @@ export function CumulativeLine({
           onTouchEnd={(e) => e.stopPropagation()}
           onPointerLeave={() => {
             scrubbingRef.current = false;
+            clearDismissTimer();
             setActiveIndex(null);
           }}
         />
@@ -245,7 +263,11 @@ export function CumulativeLine({
           data-testid={`${testId}-scrub-tooltip`}
           className="pointer-events-none absolute left-1/2 top-1 -translate-x-1/2 rounded-card border border-hairline bg-card px-2.5 py-1 text-body font-medium tabular text-text-primary shadow-md"
         >
-          {activePoint.isoDate} · {formatCents(activePoint.cumulativeCents, currency)}
+          {formatChartTooltip(
+            activePoint.isoDate,
+            activePoint.cumulativeCents,
+            currency
+          )}
         </div>
       ) : null}
       <ChartA11ySummary summary={a11ySummary} testId={`${testId}-a11y-summary`} />

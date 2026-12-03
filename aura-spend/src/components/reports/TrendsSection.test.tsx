@@ -1,7 +1,8 @@
-import { render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { formatWeekRange, TrendsSection } from "./TrendsSection";
+import { formatChartDayLabel } from "@/components/charts/chartDate";
 import { resetDatabaseForTests } from "@/services/storage/DexieDatabase";
 import { DexieRepository } from "@/services/storage/DexieRepository";
 import { hydrateViewPrefs, useAppStore } from "@/stores/useAppStore";
@@ -258,5 +259,86 @@ describe("TrendsSection Daily Pace Navigation & Toggle (R1/R3/R4)", () => {
     await renderTrends();
     await screen.findByTestId("trends-velocity-card", {}, { timeout: 8000 });
     expect(screen.queryByTestId("trends-locked")).toBeNull();
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.restoreAllMocks();
+  });
+
+  it("renders humanized month-day labels and No spend tooltips across 7 Days and Month pace views (#17)", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-12-03T12:00:00Z"));
+    const errorSpy = vi.spyOn(console, "error").mockImplementation(() => undefined);
+
+    // Because system date is 2026-12-03 (not 2026-08), TrendsSection anchors activeMonth "2026-08"
+    // to 2026-08-01, whose Monday-start week is Mon 2026-07-27 .. Sun 2026-08-02 (Aug 1 = index 5).
+    await repo.addTransaction({
+      amountCents: 12_500,
+      type: "expense",
+      date: "2026-08-01",
+      categoryId: catId,
+      isRecurring: false,
+    });
+
+    await renderTrends();
+    await screen.findByTestId("daily-bar-chart", {}, { timeout: 10_000 });
+    expect(screen.getByText("Jul 27 – Aug 2, 2026")).toBeInTheDocument();
+
+    const summary = screen.getByTestId("daily-bar-chart-a11y-summary").textContent ?? "";
+    expect(summary).toContain(formatChartDayLabel("2026-08-01"));
+    expect(summary).not.toMatch(/\b8\/1\b/);
+
+    // Mon Jul 27 (index 0) has no spend; Sat Aug 1 (index 5) has $125.00.
+    fireEvent.click(screen.getByTestId("daily-bar-chart-bar-0"));
+    let barTooltip = screen.getByTestId("daily-bar-chart-bar-tooltip").textContent ?? "";
+    expect(barTooltip).toBe(`${formatChartDayLabel("2026-07-27")} · No spend`);
+    expect(barTooltip).not.toMatch(/\d{4}-\d{2}-\d{2}/);
+
+    fireEvent.click(screen.getByTestId("daily-bar-chart-bar-5"));
+    barTooltip = screen.getByTestId("daily-bar-chart-bar-tooltip").textContent ?? "";
+    expect(barTooltip).toBe(`${formatChartDayLabel("2026-08-01")} · ${formatCents(12_500, "USD")}`);
+    expect(barTooltip).not.toMatch(/\d{4}-\d{2}-\d{2}/);
+
+    // Stepping backward across the month boundary updates the week strip, activeMonth,
+    // and clears active tooltip; rapid double-step advances two full weeks cleanly.
+    const user = userEvent.setup();
+    await user.click(screen.getByTestId("pace-prev-week"));
+    expect(
+      await screen.findByText("Jul 20 – 26, 2026", {}, { timeout: 10_000 })
+    ).toBeInTheDocument();
+    expect(useAppStore.getState().activeMonth).toBe("2026-07");
+    expect(screen.queryByTestId("daily-bar-chart-bar-tooltip")).not.toBeInTheDocument();
+
+    await user.click(screen.getByTestId("pace-next-week"));
+    expect(
+      await screen.findByText("Jul 27 – Aug 2, 2026", {}, { timeout: 10_000 })
+    ).toBeInTheDocument();
+    await screen.findByTestId("daily-bar-chart", {}, { timeout: 10_000 });
+
+    // Rapid consecutive prev clicks move two full weeks without dropping a step.
+    fireEvent.click(screen.getByTestId("pace-prev-week"));
+    fireEvent.click(screen.getByTestId("pace-prev-week"));
+    expect(
+      await screen.findByText("Jul 13 – 19, 2026", {}, { timeout: 10_000 })
+    ).toBeInTheDocument();
+
+    const monthModeTab = await screen.findByTestId(
+      "pace-mode-month",
+      {},
+      { timeout: 10_000 }
+    );
+    await user.click(monthModeTab);
+    const lineSvg = await screen.findByTestId(
+      "cumulative-line",
+      {},
+      { timeout: 10_000 }
+    );
+    fireEvent.keyDown(lineSvg, { key: "ArrowRight" });
+    const scrubTooltip = screen.getByTestId("cumulative-line-scrub-tooltip").textContent ?? "";
+    expect(scrubTooltip).toBe(`${formatChartDayLabel("2026-07-01")} · No spend`);
+    expect(scrubTooltip).not.toMatch(/\d{4}-\d{2}-\d{2}/);
+
+    expect(errorSpy).not.toHaveBeenCalled();
   });
 });

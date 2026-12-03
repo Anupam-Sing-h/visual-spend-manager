@@ -1,6 +1,7 @@
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { formatCents } from "@/utils/money";
+import { formatChartDayLabel } from "./chartDate";
 import { DailyBarChart, type DailyBarPoint } from "./DailyBarChart";
 
 /**
@@ -60,5 +61,108 @@ describe("DailyBarChart text equivalent (#42 follow-up 5)", () => {
     render(<DailyBarChart points={[]} avgCents={0} />);
     const summary = screen.getByTestId("daily-bar-chart-a11y-summary");
     expect(summary.textContent).toContain("No daily amounts");
+  });
+});
+
+describe("DailyBarChart tooltips (issue #17)", () => {
+  const MIXED_POINTS: DailyBarPoint[] = [
+    { dayLabel: "M", dateLabel: "Oct 12", isoDate: "2026-10-12", cents: 2500 },
+    { dayLabel: "T", dateLabel: "Oct 13", isoDate: "2026-10-13", cents: 0 },
+    { dayLabel: "W", dateLabel: "Oct 14", isoDate: "2026-10-14", cents: 1250 },
+  ];
+
+  function stubContainerRect(container: HTMLElement) {
+    container.getBoundingClientRect = () =>
+      ({
+        left: 0,
+        width: 320,
+        top: 0,
+        height: 140,
+        right: 320,
+        bottom: 140,
+        x: 0,
+        y: 0,
+        toJSON: () => ({}),
+      }) as DOMRect;
+  }
+
+  it("shows humanized date and No spend on zero-cent bars without raw ISO strings", () => {
+    render(<DailyBarChart points={MIXED_POINTS} avgCents={1250} currency="USD" />);
+
+    fireEvent.click(screen.getByTestId("daily-bar-chart-bar-1"));
+    const tooltip = screen.getByTestId("daily-bar-chart-bar-tooltip");
+    expect(tooltip.textContent).toBe(`${formatChartDayLabel("2026-10-13")} · No spend`);
+    expect(tooltip.textContent).not.toMatch(/\d{4}-\d{2}-\d{2}/);
+    expect(tooltip.textContent).not.toContain("$0.00");
+
+    // Re-tapping the same bar dismisses the tooltip.
+    fireEvent.click(screen.getByTestId("daily-bar-chart-bar-1"));
+    expect(screen.queryByTestId("daily-bar-chart-bar-tooltip")).not.toBeInTheDocument();
+  });
+
+  it("keeps the tooltip open across a real pointerDown -> pointerUp -> microtask flush -> click tap and toggles off on second tap", async () => {
+    render(<DailyBarChart points={MIXED_POINTS} avgCents={1250} currency="USD" />);
+    const container = screen.getByTestId("daily-bar-chart");
+    stubContainerRect(container);
+    const firstBar = screen.getByTestId("daily-bar-chart-bar-0");
+
+    // First bar center X is near 88px in the 320px chart.
+    fireEvent.pointerDown(firstBar, { clientX: 88, pointerId: 1 });
+    fireEvent.pointerUp(firstBar, { clientX: 88, pointerId: 1 });
+    await Promise.resolve();
+    fireEvent.click(firstBar);
+
+    const tooltip = screen.getByTestId("daily-bar-chart-bar-tooltip");
+    expect(tooltip.textContent).toBe(`${formatChartDayLabel("2026-10-12")} · $25.00`);
+    expect(tooltip.textContent).not.toMatch(/\d{4}-\d{2}-\d{2}/);
+
+    // Second tap on the same bar closes the tooltip even after microtask checkpoint.
+    fireEvent.pointerDown(firstBar, { clientX: 88, pointerId: 2 });
+    fireEvent.pointerUp(firstBar, { clientX: 88, pointerId: 2 });
+    await Promise.resolve();
+    fireEvent.click(firstBar);
+    expect(screen.queryByTestId("daily-bar-chart-bar-tooltip")).not.toBeInTheDocument();
+  });
+
+  it("updates tooltip while scrubbing horizontally across bars, keeps selection when dragging back, and handles pointerCancel", () => {
+    render(<DailyBarChart points={MIXED_POINTS} avgCents={1250} currency="USD" />);
+    const container = screen.getByTestId("daily-bar-chart");
+    stubContainerRect(container);
+
+    fireEvent.pointerDown(container, { clientX: 88, pointerId: 1 });
+    expect(screen.getByTestId("daily-bar-chart-bar-tooltip").textContent).toBe(
+      `${formatChartDayLabel("2026-10-12")} · $25.00`
+    );
+
+    fireEvent.pointerMove(container, { clientX: 160, pointerId: 1 });
+    expect(screen.getByTestId("daily-bar-chart-bar-tooltip").textContent).toBe(
+      `${formatChartDayLabel("2026-10-13")} · No spend`
+    );
+
+    // Dragging back onto the starting bar does not treat pointerUp as a toggle-off tap.
+    fireEvent.pointerMove(container, { clientX: 88, pointerId: 1 });
+    fireEvent.pointerUp(container, { clientX: 88, pointerId: 1 });
+    expect(screen.getByTestId("daily-bar-chart-bar-tooltip").textContent).toBe(
+      `${formatChartDayLabel("2026-10-12")} · $25.00`
+    );
+
+    fireEvent.pointerCancel(container);
+    expect(screen.getByTestId("daily-bar-chart-bar-tooltip")).toBeInTheDocument();
+  });
+
+  it("clears the active tooltip when the displayed week changes", () => {
+    const nextWeek: DailyBarPoint[] = [
+      { dayLabel: "M", dateLabel: "Oct 19", isoDate: "2026-10-19", cents: 500 },
+      { dayLabel: "T", dateLabel: "Oct 20", isoDate: "2026-10-20", cents: 0 },
+    ];
+    const { rerender } = render(
+      <DailyBarChart points={MIXED_POINTS} avgCents={1250} currency="USD" />
+    );
+
+    fireEvent.click(screen.getByTestId("daily-bar-chart-bar-0"));
+    expect(screen.getByTestId("daily-bar-chart-bar-tooltip")).toBeInTheDocument();
+
+    rerender(<DailyBarChart points={nextWeek} avgCents={250} currency="USD" />);
+    expect(screen.queryByTestId("daily-bar-chart-bar-tooltip")).not.toBeInTheDocument();
   });
 });
