@@ -1,12 +1,24 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type KeyboardEvent,
+} from "react";
 import { Drawer } from "vaul";
 import { CurrencyEntryGate } from "@/components/onboarding/CurrencyEntryGate";
 import { Check } from "lucide-react";
 import { cn } from "@/lib/cn";
 import {
   CATEGORY_ICON_IDS,
+  type CategoryIconId,
+  formatIconLabelFromAria,
+  iconAriaLabel,
+  isCuratedIconId,
+  normalizeCategoryIconId,
   resolveCategoryIcon,
 } from "@/lib/categoryIcons";
 import { CATEGORY_PALETTE } from "@/lib/categoryPalette";
@@ -85,7 +97,9 @@ export function CategoryEditDrawer({
   const [colorHex, setColorHex] = useState(
     () => editing?.colorHex ?? CATEGORY_PALETTE[0]!.hex
   );
-  const [icon, setIcon] = useState(() => editing?.icon ?? CATEGORY_ICON_IDS[0]!);
+  const [icon, setIcon] = useState<CategoryIconId>(() =>
+    normalizeCategoryIconId(editing?.icon)
+  );
   const [capInput, setCapInput] = useState(() =>
     editing?.monthlyBudgetCapCents != null && editing.monthlyBudgetCapCents > 0
       ? (editing.monthlyBudgetCapCents / 100).toFixed(2)
@@ -93,6 +107,183 @@ export function CategoryEditDrawer({
   );
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+
+  const contentRef = useRef<HTMLDivElement | null>(null);
+  const [contentEl, setContentEl] = useState<HTMLDivElement | null>(null);
+  const attachContentRef = useCallback((node: HTMLDivElement | null) => {
+    contentRef.current = node;
+    setContentEl(node);
+  }, []);
+  const headingRef = useRef<HTMLHeadingElement>(null);
+  const cancelBtnRef = useRef<HTMLButtonElement>(null);
+  const [nameInputEl, setNameInputEl] = useState<HTMLInputElement | null>(null);
+  const [openSettled, setOpenSettled] = useState(false);
+  const iconButtonRefs = useRef<Map<string, HTMLButtonElement>>(new Map());
+  const userInteractedRef = useRef(false);
+  const scrolledInitialIconRef = useRef(false);
+
+  const prefersReducedMotion = useCallback(
+    () =>
+      typeof window !== "undefined" &&
+      typeof window.matchMedia === "function" &&
+      window.matchMedia("(prefers-reduced-motion: reduce)").matches,
+    []
+  );
+
+  // Track drawer slide completion independently of CurrencyEntryGate and after
+  // Vaul mounts the portal content node so the settle timer/animationend stay accurate.
+  useEffect(() => {
+    if (!open || isEdit) {
+      setOpenSettled(false);
+      if (!open) {
+        userInteractedRef.current = false;
+        scrolledInitialIconRef.current = false;
+      }
+      return;
+    }
+
+    if (openSettled || contentEl === null) return;
+
+    const animations =
+      typeof contentEl.getAnimations === "function"
+        ? contentEl.getAnimations()
+        : [];
+    const animationsFinished =
+      animations.length > 0 &&
+      animations.every((a) => a.playState === "finished");
+
+    if (prefersReducedMotion() || animationsFinished) {
+      setOpenSettled(true);
+      return;
+    }
+
+    const onAnimationEnd = (event: AnimationEvent) => {
+      if (event.target !== contentEl) return;
+      if (event.animationName && event.animationName !== "slideFromBottom") {
+        return;
+      }
+      setOpenSettled(true);
+    };
+
+    contentEl.addEventListener("animationend", onAnimationEnd);
+    const fallbackTimer = window.setTimeout(() => {
+      setOpenSettled(true);
+    }, 520);
+
+    return () => {
+      contentEl.removeEventListener("animationend", onAnimationEnd);
+      window.clearTimeout(fallbackTimer);
+    };
+  }, [open, isEdit, openSettled, contentEl, prefersReducedMotion]);
+
+  // Issue #27: decouple opening the Vaul sheet from summoning the mobile keyboard.
+  // Once both the slide settles and the name field mounts (including after
+  // CurrencyEntryGate confirms), move focus onto #cat-name unless the user has
+  // already interacted with another control.
+  useEffect(() => {
+    if (!open || isEdit || !openSettled || nameInputEl === null) return;
+
+    let cancelled = false;
+    const contentEl = contentRef.current;
+    const rafId = window.requestAnimationFrame(() => {
+      if (cancelled || !nameInputEl.isConnected || userInteractedRef.current) {
+        return;
+      }
+      const active = document.activeElement;
+      if (
+        active instanceof HTMLElement &&
+        active !== document.body &&
+        active !== contentEl &&
+        active !== headingRef.current &&
+        active !== cancelBtnRef.current &&
+        active !== nameInputEl &&
+        contentEl?.contains(active)
+      ) {
+        return;
+      }
+      nameInputEl.focus();
+    });
+
+    return () => {
+      cancelled = true;
+      window.cancelAnimationFrame(rafId);
+    };
+  }, [open, isEdit, openSettled, nameInputEl]);
+
+  // Edit mode may start on an icon scrolled past column 5; reveal it without
+  // taking focus away from the heading.
+  useEffect(() => {
+    if (!open || !isEdit || nameInputEl === null || scrolledInitialIconRef.current) {
+      return;
+    }
+    scrolledInitialIconRef.current = true;
+    const selectedBtn = iconButtonRefs.current.get(icon);
+    selectedBtn?.scrollIntoView?.({
+      inline: "nearest",
+      block: "nearest",
+      behavior: "auto",
+    });
+  }, [open, isEdit, icon, nameInputEl]);
+
+  const selectedIconLabel = useMemo(
+    () => formatIconLabelFromAria(iconAriaLabel(icon)),
+    [icon]
+  );
+
+  const handleIconKeyDown = (
+    event: KeyboardEvent<HTMLButtonElement>,
+    index: number
+  ) => {
+    const len = CATEGORY_ICON_IDS.length;
+    const row = index % 2;
+    let nextIndex: number | null = null;
+
+    switch (event.key) {
+      case "ArrowRight":
+        nextIndex = index + 2 < len ? index + 2 : row;
+        break;
+      case "ArrowLeft": {
+        if (index - 2 >= 0) {
+          nextIndex = index - 2;
+        } else {
+          const last = len - 1;
+          nextIndex = last % 2 === row ? last : last - 1;
+        }
+        break;
+      }
+      case "ArrowDown":
+        nextIndex =
+          row === 0 && index + 1 < len
+            ? index + 1
+            : row === 1
+              ? index - 1
+              : index;
+        break;
+      case "ArrowUp":
+        nextIndex =
+          row === 1 ? index - 1 : index + 1 < len ? index + 1 : index;
+        break;
+      case "Home":
+        nextIndex = 0;
+        break;
+      case "End":
+        nextIndex = len - 1;
+        break;
+      default:
+        return;
+    }
+
+    event.preventDefault();
+    const nextId = CATEGORY_ICON_IDS[nextIndex]!;
+    setIcon(nextId);
+    const targetBtn = iconButtonRefs.current.get(nextId);
+    targetBtn?.focus({ preventScroll: true });
+    targetBtn?.scrollIntoView?.({
+      inline: "nearest",
+      block: "nearest",
+      behavior: prefersReducedMotion() ? "auto" : "smooth",
+    });
+  };
 
   const parsedCap: Cents | null = useMemo(
     () => (capInput.trim() === "" ? null : parseAmountToCents(capInput)),
@@ -183,32 +374,58 @@ export function CategoryEditDrawer({
       <Drawer.Portal>
         <Drawer.Overlay className="fixed inset-0 z-40 bg-[var(--scrim)]" />
         <Drawer.Content
+          ref={attachContentRef}
+          tabIndex={-1}
+          onOpenAutoFocus={(event) => {
+            event.preventDefault();
+            const target = headingRef.current ?? contentRef.current;
+            target?.focus({ preventScroll: true });
+          }}
           onEscapeKeyDown={(event) => {
             if (event.target instanceof HTMLElement && event.target.closest("[data-escape-contained]")) {
               event.preventDefault();
             }
           }}
           data-testid="category-edit-drawer"
-          className="glass-material specular-top fixed inset-x-0 bottom-0 z-50 mx-auto flex max-h-[92dvh] w-full max-w-md flex-col rounded-t-[28px]"
+          className="glass-material specular-top fixed inset-x-0 bottom-0 z-50 mx-auto flex max-h-[92dvh] w-full max-w-md flex-col rounded-t-[28px] focus:outline-none"
           style={{ transform: "translateZ(0)", contain: "paint" }}
         >
           {/* drag handle */}
-          <div className="flex justify-center pt-3">
-            <div className="h-1.5 w-12 rounded-full bg-hairline" aria-hidden="true" />
+          <div className="flex justify-center pt-2.5">
+            <div className="h-1 w-9 rounded-full bg-hairline" aria-hidden="true" />
           </div>
 
-          <Drawer.Title className="sr-only">{isEdit ? "Edit Category" : "New Category"}</Drawer.Title>
+          <Drawer.Title
+            ref={headingRef}
+            tabIndex={-1}
+            className="sr-only focus:outline-none"
+          >
+            {isEdit ? "Edit Category" : "New Category"}
+          </Drawer.Title>
           <CurrencyEntryGate>
+          <div
+            className="contents"
+            onPointerDownCapture={() => {
+              userInteractedRef.current = true;
+            }}
+            onKeyDownCapture={() => {
+              userInteractedRef.current = true;
+            }}
+          >
           {/* header */}
-          <div className="flex items-center justify-between border-b border-hairline px-container-margin py-3">
+          <div className="flex items-center justify-between border-b border-hairline px-container-margin py-2">
             <button
+              ref={cancelBtnRef}
               type="button"
               onClick={onClose}
               className="min-h-11 px-1 text-body font-medium text-accent"
             >
               Cancel
             </button>
-            <h2 className="text-title text-text-primary">
+            <h2
+              aria-hidden="true"
+              className="text-title text-text-primary"
+            >
               {isEdit ? "Edit Category" : "New Category"}
             </h2>
             <button
@@ -222,42 +439,42 @@ export function CategoryEditDrawer({
             </button>
           </div>
 
-          <div className="flex flex-col gap-section-margin overflow-y-auto px-container-margin py-section-margin">
+          <div className="flex flex-col gap-3 overflow-y-auto px-container-margin py-3">
             {/* live preview */}
             <div className="flex justify-center">
               <CategoryIconBadge
                 icon={icon}
                 colorHex={colorHex}
-                size={64}
+                size={48}
               />
             </div>
 
             {/* details group */}
-            <section aria-label="Category details" className="flex flex-col gap-3">
+            <section aria-label="Category details" className="flex flex-col gap-2">
               <div>
-                <label htmlFor="cat-name" className="mb-1.5 ml-1 block text-label uppercase text-text-secondary font-semibold">
+                <label htmlFor="cat-name" className="mb-1 ml-1 block text-label uppercase text-text-secondary font-semibold">
                   Category Name
                 </label>
                 <input
+                  ref={setNameInputEl}
                   id="cat-name"
                   value={name}
                   onChange={(e) => setName(e.target.value)}
                   placeholder="e.g., Groceries, Dining, Rent"
                   data-testid="drawer-name"
                   aria-invalid={duplicateName || undefined}
-                  autoFocus
-                  className="h-12 w-full rounded-card border border-hairline bg-card px-4 text-left text-body text-text-primary placeholder:text-text-secondary/50 focus:border-accent focus:outline-none focus:ring-1 focus:ring-accent"
+                  className="h-11 w-full rounded-card border border-hairline bg-card px-4 text-left text-body text-text-primary placeholder:text-text-secondary/50 focus:border-accent focus:outline-none focus:ring-1 focus:ring-accent"
                 />
               </div>
 
               <div>
-                <span id="branch-label" className="mb-1.5 ml-1 block text-label uppercase text-text-secondary font-semibold">
+                <span id="branch-label" className="mb-1 ml-1 block text-label uppercase text-text-secondary font-semibold">
                   Parent Branch
                 </span>
                 {isEdit ? (
                   <div
                     data-testid="branch-current"
-                    className="flex h-12 w-full items-center rounded-card border border-hairline bg-card px-4 text-body text-text-primary"
+                    className="flex h-11 w-full items-center rounded-card border border-hairline bg-card px-4 text-body text-text-primary"
                   >
                     {editing?.path ?? ""}
                   </div>
@@ -269,7 +486,7 @@ export function CategoryEditDrawer({
                       setParentId(e.target.value === "" ? null : e.target.value)
                     }
                     data-testid="drawer-parent"
-                    className="h-12 w-full rounded-card border border-hairline bg-card px-3 text-left text-body text-text-primary focus:border-accent focus:outline-none focus:ring-1 focus:ring-accent"
+                    className="h-11 w-full rounded-card border border-hairline bg-card px-3 text-left text-body text-text-primary focus:border-accent focus:outline-none focus:ring-1 focus:ring-accent"
                   >
                     {parentOptions.map((opt) => (
                       <option key={opt.id ?? "__root"} value={opt.id ?? ""}>
@@ -297,14 +514,14 @@ export function CategoryEditDrawer({
 
             {/* accent color */}
             <section aria-label="Accent color">
-              <h3 className="mb-2 ml-1 text-label uppercase text-text-secondary">
+              <h3 className="mb-1.5 ml-1 text-label uppercase text-text-secondary">
                 Accent Color
               </h3>
               <div
                 role="radiogroup"
                 aria-label="Accent color"
                 data-testid="palette-group"
-                className="grid grid-cols-4 gap-2 rounded-card border border-hairline bg-card p-3 sm:grid-cols-6"
+                className="grid grid-cols-4 gap-2 rounded-card border border-hairline bg-card p-2 min-[360px]:grid-cols-6"
               >
                 {CATEGORY_PALETTE.map((swatch) => {
                   const selected = swatch.hex.toUpperCase() === colorHex.toUpperCase();
@@ -332,36 +549,54 @@ export function CategoryEditDrawer({
               </div>
             </section>
 
-            {/* icon grid */}
+            {/* icon grid — compact 2-row horizontal scroll with visible label (#27) */}
             <section aria-label="Icon">
-              <h3 className="mb-2 ml-1 text-label uppercase text-text-secondary">
-                Icon
-              </h3>
+              <div className="mb-1.5 flex items-center justify-between gap-2 px-1">
+                <h3 className="text-label uppercase text-text-secondary">
+                  Icon
+                </h3>
+                <span
+                  data-testid="selected-icon-label"
+                  aria-live="polite"
+                  className="rounded-full border border-hairline bg-card px-2.5 py-0.5 text-[12px] font-medium text-text-primary"
+                >
+                  {selectedIconLabel}
+                </span>
+              </div>
               <div
                 role="radiogroup"
                 aria-label="Icon"
-                className="grid grid-cols-4 gap-3 rounded-card border border-hairline bg-card p-4 sm:grid-cols-5"
+                data-testid="icon-grid"
+                className="grid grid-flow-col grid-rows-2 auto-cols-max gap-2 overflow-x-auto overscroll-x-contain scroll-px-2 rounded-card border border-hairline bg-card p-2"
               >
-                {CATEGORY_ICON_IDS.map((id) => {
+                {CATEGORY_ICON_IDS.map((id, index) => {
                   const Icon = resolveCategoryIcon(id);
                   const selected = id === icon;
+                  const rovingFocus =
+                    selected || (index === 0 && !isCuratedIconId(icon));
                   return (
                     <button
                       key={id}
+                      ref={(el) => {
+                        if (el) iconButtonRefs.current.set(id, el);
+                        else iconButtonRefs.current.delete(id);
+                      }}
                       type="button"
                       role="radio"
+                      tabIndex={rovingFocus ? 0 : -1}
                       aria-checked={selected}
-                      aria-label={`Icon ${id}`}
+                      aria-label={iconAriaLabel(id)}
                       onClick={() => setIcon(id)}
+                      onKeyDown={(event) => handleIconKeyDown(event, index)}
                       data-testid={`icon-${id}`}
                       className={cn(
-                        "flex aspect-square min-h-11 w-full items-center justify-center rounded-lg border",
+                        "flex h-11 w-11 shrink-0 items-center justify-center rounded-lg border transition-colors",
                         selected
                           ? "border-accent bg-accent/10 text-accent"
                           : "border-hairline text-text-primary"
                       )}
                     >
-                      <Icon size={22} strokeWidth={1.5} />
+                      <Icon size={20} strokeWidth={1.5} />
                     </button>
                   );
                 })}
@@ -370,10 +605,10 @@ export function CategoryEditDrawer({
 
             {/* budget cap */}
             <section aria-label="Monthly budget allocation">
-              <h3 className="mb-2 ml-1 text-label uppercase text-text-secondary">
+              <h3 className="mb-1.5 ml-1 text-label uppercase text-text-secondary">
                 Recurring category target
               </h3>
-              <div className="flex flex-col gap-2 rounded-card border border-hairline bg-card p-card-padding">
+              <div className="flex flex-col gap-1.5 rounded-card border border-hairline bg-card p-3">
                 <div className="flex items-center justify-between gap-3">
                   <label htmlFor="cat-cap" className="text-body font-medium text-text-primary">
                     Monthly target
@@ -469,6 +704,7 @@ export function CategoryEditDrawer({
             <p className="pb-2 text-center text-label text-text-secondary">
               Live preview updates with your color and icon choice.
             </p>
+          </div>
           </div>
           </CurrencyEntryGate>
         </Drawer.Content>

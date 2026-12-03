@@ -4,7 +4,10 @@ import {
   CATEGORY_ICONS,
   type CategoryIconId,
   categoryIcon,
+  formatIconLabelFromAria,
+  iconAriaLabel,
   isCuratedIconId,
+  normalizeCategoryIconId,
   resolveCategoryIcon,
 } from "./categoryIcons";
 
@@ -47,5 +50,31 @@ describe("categoryIcons union registry", () => {
     expect(() => resolveCategoryIcon("not-a-real-icon")).not.toThrow();
     expect(() => categoryIcon(undefined)).not.toThrow();
     expect(isCuratedIconId("")).toBe(false);
+  });
+
+  it("derives readable icon labels from the existing Icon aria-label source", () => {
+    expect(formatIconLabelFromAria(iconAriaLabel("shopping-cart"))).toBe(
+      "Shopping cart"
+    );
+    expect(formatIconLabelFromAria(iconAriaLabel("gamepad"))).toBe("Gamepad");
+    expect(formatIconLabelFromAria("")).toBe("");
+    expect(formatIconLabelFromAria("Icon   ")).toBe("");
+    for (const id of CATEGORY_ICON_IDS) {
+      const aria = iconAriaLabel(id);
+      expect(aria).toBe(`Icon ${id}`);
+      const label = formatIconLabelFromAria(aria);
+      expect(label.length).toBeGreaterThan(0);
+      expect(label).not.toContain("-");
+    }
+  });
+
+  it("normalizes legacy aliases and unknown icon ids onto curated grid keys", () => {
+    expect(normalizeCategoryIconId("cart")).toBe("shopping-cart");
+    expect(normalizeCategoryIconId("bag")).toBe("shopping-bag");
+    expect(normalizeCategoryIconId("tags")).toBe("tag");
+    expect(normalizeCategoryIconId("book-open")).toBe("book");
+    expect(normalizeCategoryIconId("credit-card")).toBe("card");
+    expect(normalizeCategoryIconId("unknown-icon")).toBe(CATEGORY_ICON_IDS[0]);
+    expect(normalizeCategoryIconId(undefined)).toBe(CATEGORY_ICON_IDS[0]);
   });
 });
