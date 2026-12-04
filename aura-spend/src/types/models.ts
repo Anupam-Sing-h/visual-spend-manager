@@ -159,6 +159,20 @@ export type BudgetSuggestionState =
   | BudgetSuggestionResolution;
 
 /**
+ * One-time Tier-3 audio-tick prompt lifecycle (issue #23).
+ *
+ * Stored only once the user answers permanently ("enabled" | "never") or
+ * explicitly toggles Sound Tick in Settings ("settings"). Session-only
+ * "Not now" snoozes stay ephemeral in sessionStorage/memory.
+ */
+export type AudioTickPromptStatus = "enabled" | "never" | "settings";
+
+export interface AudioTickPromptState {
+  status: AudioTickPromptStatus;
+  decidedAt: string; // ISO 8601 UTC
+}
+
+/**
  * Theme primitives (S02-T01 consolidation): `models.ts` is the CANONICAL home
  * per TECH §5's single-file mandate; `types/theme.ts` re-exports for the
  * Sprint-01 theme engine consumers (decision recorded in the sprint report).
@@ -193,6 +207,11 @@ export interface AppSettings {
    * Plays even in silent mode: WebAudio cannot read the iOS silent switch.
    */
   audioTickEnabled?: boolean;
+  /**
+   * Permanent/settings resolution for the one-time audio-tick prompt (#23).
+   * Absent = never resolved (eligible at N expenses unless already enabled).
+   */
+  audioTickPrompt?: AudioTickPromptState;
   privacyShieldEnabled: boolean;
   /**
    * First-run onboarding completion stamp (P1-08). Absent = never completed.

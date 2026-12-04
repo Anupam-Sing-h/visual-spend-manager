@@ -105,7 +105,13 @@ export default function SettingsPage() {
     setChromeAudioTick(checked);
     try {
       const repo = await getRepository();
-      await repo.updateSettings({ audioTickEnabled: checked });
+      await repo.updateSettings({
+        audioTickEnabled: checked,
+        audioTickPrompt: {
+          status: "settings",
+          decidedAt: new Date().toISOString(),
+        },
+      });
     } catch {
       setChromeAudioTick(previous);
     }

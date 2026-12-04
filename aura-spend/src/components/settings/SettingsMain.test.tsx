@@ -109,6 +109,7 @@ describe("Settings Main Screen & Toggle Wiring (S06-T01)", () => {
       const repo = new DexieRepository();
       const s = await repo.getSettings();
       expect(s.audioTickEnabled).toBe(true);
+      expect(s.audioTickPrompt?.status).toBe("settings");
     });
   });
 

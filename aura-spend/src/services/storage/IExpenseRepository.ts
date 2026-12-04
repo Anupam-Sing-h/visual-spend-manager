@@ -194,6 +194,11 @@ export interface IExpenseRepository {
    */
   countTransactions(): Promise<number>;
   countBudgets(): Promise<number>;
+  /**
+   * Bounded live-expense probe (issue #23): true once at least `minCount`
+   * non-deleted `type === "expense"` transactions exist.
+   */
+  hasExpenseCountAtLeast(minCount: number): Promise<boolean>;
 
   // --- One-time month-budget suggestion (issue #18) ---
   /** Starts observation once, on the first evaluation with qualifying spend. */

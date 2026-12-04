@@ -297,4 +297,37 @@ describe("useHapticFeedback — Tier 3 audio tick (P2-10)", () => {
     expect(ctx!.resume).toHaveBeenCalled();
     expect(osc.start).not.toHaveBeenCalled();
   });
+
+  it("previewAudioTick plays a confirmation tick immediately even before audioTickEnabled re-renders", async () => {
+    installAudioStub();
+    mockSettings({ hapticFeedbackEnabled: true, audioTickEnabled: false });
+    const { result } = renderHook(() => useHapticFeedback());
+
+    act(() => {
+      result.current.tap();
+    });
+    expect(osc.start).not.toHaveBeenCalled();
+
+    act(() => {
+      result.current.previewAudioTick();
+    });
+    expect(osc.start).toHaveBeenCalledTimes(1);
+    expect(osc.frequency.value).toBe(880);
+
+    osc.start.mockClear();
+    ctx!.state = "suspended";
+    act(() => {
+      result.current.previewAudioTick();
+    });
+    expect(ctx!.resume).toHaveBeenCalled();
+    await vi.waitFor(() => expect(osc.start).toHaveBeenCalledTimes(1));
+
+    osc.start.mockClear();
+    mockSettings({ hapticFeedbackEnabled: false, audioTickEnabled: true });
+    const { result: muted } = renderHook(() => useHapticFeedback());
+    act(() => {
+      muted.current.previewAudioTick();
+    });
+    expect(osc.start).not.toHaveBeenCalled();
+  });
 });

@@ -55,6 +55,9 @@ interface AppStoreState {
    * entity (I10/I11: data stays in the repository).
    */
   lastLoggedAt: { date: string; at: number } | null;
+  /** True while Month-view budget suggestion is claiming or actively offered. */
+  budgetSuggestionBusy: boolean;
+  budgetSuggestionCheckedKey: string | null;
 
   setActiveMonth: (month: string) => void;
   setActiveDate: (date: string) => void;
@@ -69,6 +72,8 @@ interface AppStoreState {
   setReportsTab: (tab: ReportsTab) => void;
   setReportsSegment: (segmentId: ReportsSegmentId | null) => void;
   markLogged: (date: string) => void;
+  setBudgetSuggestionBusy: (busy: boolean) => void;
+  setBudgetSuggestionCheckedKey: (key: string | null) => void;
 
 }
 
@@ -87,6 +92,8 @@ export const useAppStore = create<AppStoreState>()((set, get) => ({
   reportsTab: "overview",
   reportsSegmentId: null,
   lastLoggedAt: null,
+  budgetSuggestionBusy: false,
+  budgetSuggestionCheckedKey: null,
 
   setActiveMonth: (month) => {
     if (!isValidYearMonth(month)) return;
@@ -139,6 +146,9 @@ export const useAppStore = create<AppStoreState>()((set, get) => ({
     if (!isValidIsoDate(date)) return;
     set({ lastLoggedAt: { date, at: Date.now() } });
   },
+  setBudgetSuggestionBusy: (budgetSuggestionBusy) => set({ budgetSuggestionBusy }),
+  setBudgetSuggestionCheckedKey: (budgetSuggestionCheckedKey) =>
+    set({ budgetSuggestionCheckedKey }),
 }));
 
 function persistViewPrefs(state: AppStoreState): void {

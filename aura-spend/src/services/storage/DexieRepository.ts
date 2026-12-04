@@ -563,6 +563,25 @@ export async function readSettingsRow(
 }
 
 /**
+ * Bounded live-expense threshold probe (issue #23): stops at `minCount`.
+ * Counts non-deleted `type === "expense"` rows only (income, transfers, and
+ * tombstones are excluded).
+ */
+export async function hasLiveExpenseCountAtLeast(
+  db: AuraSpendDatabase,
+  minCount: number
+): Promise<boolean> {
+  if (minCount <= 0) return true;
+  const count = await db.transactions
+    .where("type")
+    .equals("expense")
+    .filter((t) => !t.isDeleted)
+    .limit(minCount)
+    .count();
+  return count >= minCount;
+}
+
+/**
  * Active local storage engine (TECH_STACK.md §7, invariant I10).
  *
  * Every write stamps sync-ready base fields (I01/I02/I10): UUIDv4 id,
@@ -700,6 +719,10 @@ export class DexieRepository implements IExpenseRepository {
    */
   async countTransactions(): Promise<number> {
     return this.db.transactions.filter((t) => !t.isDeleted).count();
+  }
+
+  async hasExpenseCountAtLeast(minCount: number): Promise<boolean> {
+    return hasLiveExpenseCountAtLeast(this.db, minCount);
   }
 
   async countBudgets(): Promise<number> {
@@ -2104,8 +2127,9 @@ export class DexieRepository implements IExpenseRepository {
         this.db.bills,
       ],
       async () => {
-        // Read BEFORE clearing: a consumed one-time offer in the current vault
-        // must survive a restore even when the incoming backup predates it.
+        // Read BEFORE clearing: a consumed one-time offer or permanent audio
+        // prompt decision in the current vault must survive a restore even when
+        // the incoming backup predates it.
         const currentSettings = await this.db.appSettings.get(SETTINGS_ID);
         const currentSuggestion = currentSettings?.budgetSuggestion;
         const incomingSuggestion = snapshot.settings.budgetSuggestion;
@@ -2119,6 +2143,13 @@ export class DexieRepository implements IExpenseRepository {
               : isBudgetSuggestionConsumed(currentSuggestion)
                 ? currentSuggestion
                 : incomingSuggestion;
+        const currentAudioPrompt = currentSettings?.audioTickPrompt;
+        const incomingAudioPrompt = snapshot.settings.audioTickPrompt;
+        const preservedAudioPrompt =
+          snapshot.settings.audioTickEnabled &&
+          incomingAudioPrompt?.status === "enabled"
+            ? incomingAudioPrompt
+            : (currentAudioPrompt ?? incomingAudioPrompt);
 
         await Promise.all([
           this.db.transactions.clear(),
@@ -2139,6 +2170,9 @@ export class DexieRepository implements IExpenseRepository {
           ...(preservedSuggestion === undefined
             ? {}
             : { budgetSuggestion: preservedSuggestion }),
+          ...(preservedAudioPrompt === undefined
+            ? {}
+            : { audioTickPrompt: preservedAudioPrompt }),
         });
 
         for (const entry of snapshot.receipts) {

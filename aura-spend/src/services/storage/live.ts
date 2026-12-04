@@ -11,7 +11,7 @@ import type {
   Transaction,
 } from "@/types/models";
 import { getDatabase } from "./DexieDatabase";
-import { buildCategoryTree, fetchActiveCategories, fetchTransactionsByDate, fetchTransactionsByMonth, readSettingsRow, summarizeDailySpend } from "./DexieRepository";
+import { buildCategoryTree, fetchActiveCategories, fetchTransactionsByDate, fetchTransactionsByMonth, hasLiveExpenseCountAtLeast, readSettingsRow, summarizeDailySpend } from "./DexieRepository";
 import { computeLeafShortcuts } from "@/utils/leafShortcuts";
 
 export function subscribeChromeSettings(
@@ -141,6 +141,23 @@ export function useLiveHasExpenseThrough(
       .first();
     return row !== undefined;
   }, [todayIso]);
+}
+
+/**
+ * Bounded threshold probe for the issue-#23 audio-tick prompt: resolves
+ * without scanning once `minCount` live expenses exist, or returns false when
+ * disabled (`null`).
+ */
+export function useLiveHasExpenseCountAtLeast(
+  minCount: number | null
+): boolean | undefined {
+  return useLiveQuery(
+    () =>
+      minCount === null
+        ? Promise.resolve(false)
+        : hasLiveExpenseCountAtLeast(getDatabase(), minCount),
+    [minCount]
+  );
 }
 
 /** Single-row-per-month budget read (heatmap/KPI calibration source). */
