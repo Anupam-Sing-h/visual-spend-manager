@@ -75,6 +75,96 @@ describe("settings singleton (ADR-15 / FR-SET)", () => {
     const settings = await repo.getSettings();
     expect(settings.currencyCode).toBe("INR");
   });
+
+  it("counts only live non-deleted expenses toward the audio-tick threshold", async () => {
+    const cat = await repo.addCategoryNode({
+      name: "Daily",
+      icon: "coffee",
+      colorHex: "#10B981",
+      parentId: null,
+      orderIndex: 0,
+    });
+    expect(await repo.hasExpenseCountAtLeast(0)).toBe(true);
+
+    for (let i = 0; i < 9; i++) {
+      await repo.addTransaction({
+        amountCents: 100 + i,
+        type: "expense",
+        date: "2026-12-01",
+        categoryId: cat.id,
+        isRecurring: false,
+      });
+    }
+    const deletedExpense = await repo.addTransaction({
+      amountCents: 500,
+      type: "expense",
+      date: "2026-12-01",
+      categoryId: cat.id,
+      isRecurring: false,
+    });
+    await repo.deleteTransaction(deletedExpense.id);
+    await repo.addTransaction({
+      amountCents: 9000,
+      type: "income",
+      date: "2026-12-01",
+      categoryId: cat.id,
+      isRecurring: false,
+    });
+    await repo.addTransaction({
+      amountCents: 2000,
+      type: "transfer",
+      date: "2026-12-01",
+      categoryId: cat.id,
+      isRecurring: false,
+    });
+
+    expect(await repo.hasExpenseCountAtLeast(10)).toBe(false);
+
+    await repo.addTransaction({
+      amountCents: 300,
+      type: "expense",
+      date: "2026-12-01",
+      categoryId: cat.id,
+      isRecurring: false,
+    });
+    expect(await repo.hasExpenseCountAtLeast(10)).toBe(true);
+  });
+
+  it("preserves audioTickPrompt across restoreFromSnapshot when older backups lack it", async () => {
+    const promptMarker = {
+      status: "never" as const,
+      decidedAt: "2026-12-04T09:00:00.000Z",
+    };
+    await repo.updateSettings({ audioTickPrompt: promptMarker });
+    const legacyLike = await repo.createBackupSnapshot();
+    delete legacyLike.settings.audioTickPrompt;
+
+    await repo.restoreFromSnapshot(legacyLike);
+    expect((await repo.getSettings()).audioTickPrompt).toEqual(promptMarker);
+
+    await repo.clearAllData();
+    const withIncoming = await repo.createBackupSnapshot();
+    withIncoming.settings.audioTickPrompt = {
+      status: "enabled",
+      decidedAt: "2026-12-04T09:30:00.000Z",
+    };
+    await repo.restoreFromSnapshot(withIncoming);
+    expect((await repo.getSettings()).audioTickPrompt).toEqual({
+      status: "enabled",
+      decidedAt: "2026-12-04T09:30:00.000Z",
+    });
+
+    await repo.updateSettings({
+      audioTickEnabled: false,
+      audioTickPrompt: promptMarker,
+    });
+    withIncoming.settings.audioTickEnabled = true;
+    await repo.restoreFromSnapshot(withIncoming);
+    expect((await repo.getSettings()).audioTickPrompt).toEqual({
+      status: "enabled",
+      decidedAt: "2026-12-04T09:30:00.000Z",
+    });
+  });
 });
 
 describe("vault serialization layer (TECH §5 envelope / §16 flow)", () => {

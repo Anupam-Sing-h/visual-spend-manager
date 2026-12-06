@@ -56,31 +56,65 @@ function supportsAudioTick(): boolean {
  */
 let sharedAudioContext: AudioContext | null = null;
 
+function ensureAudioContext(): AudioContext | null {
+  if (!supportsAudioTick()) return null;
+  if (sharedAudioContext === null) {
+    sharedAudioContext = new AudioContext();
+  }
+  return sharedAudioContext;
+}
+
+function scheduleTone(context: AudioContext, hertz: number): void {
+  const oscillator = context.createOscillator();
+  const gain = context.createGain();
+  oscillator.type = "sine";
+  oscillator.frequency.value = hertz;
+  gain.gain.setValueAtTime(0.0001, context.currentTime);
+  gain.gain.exponentialRampToValueAtTime(0.2, context.currentTime + 0.005);
+  gain.gain.exponentialRampToValueAtTime(
+    0.0001,
+    context.currentTime + TICK_SECONDS
+  );
+  oscillator.connect(gain);
+  gain.connect(context.destination);
+  oscillator.start();
+  oscillator.stop(context.currentTime + TICK_SECONDS + 0.01);
+}
+
 function playTick(hertz: number): void {
-  if (!supportsAudioTick()) return;
   try {
-    if (sharedAudioContext === null) {
-      sharedAudioContext = new AudioContext();
-    }
-    const context = sharedAudioContext;
+    const context = ensureAudioContext();
+    if (!context) return;
     if (context.state === "suspended") {
       void context.resume();
       return;
     }
-    const oscillator = context.createOscillator();
-    const gain = context.createGain();
-    oscillator.type = "sine";
-    oscillator.frequency.value = hertz;
-    gain.gain.setValueAtTime(0.0001, context.currentTime);
-    gain.gain.exponentialRampToValueAtTime(0.2, context.currentTime + 0.005);
-    gain.gain.exponentialRampToValueAtTime(
-      0.0001,
-      context.currentTime + TICK_SECONDS
-    );
-    oscillator.connect(gain);
-    gain.connect(context.destination);
-    oscillator.start();
-    oscillator.stop(context.currentTime + TICK_SECONDS + 0.01);
+    scheduleTone(context, hertz);
+  } catch {
+    // Audio is best-effort feedback, never load-bearing (I17).
+  }
+}
+
+/**
+ * Plays a single confirmation tick directly inside an Enable user gesture,
+ * bypassing pre-update `audioOn` hook closures and resuming a suspended
+ * AudioContext before scheduling the tone.
+ */
+function playPreviewTick(): void {
+  try {
+    const context = ensureAudioContext();
+    if (!context) return;
+    if (context.state === "suspended") {
+      void Promise.resolve(context.resume())
+        .then(() => {
+          if (context.state !== "closed") {
+            scheduleTone(context, TICK_HZ_COMMIT);
+          }
+        })
+        .catch(() => undefined);
+      return;
+    }
+    scheduleTone(context, TICK_HZ_COMMIT);
   } catch {
     // Audio is best-effort feedback, never load-bearing (I17).
   }
@@ -93,6 +127,8 @@ export interface HapticFeedback {
   commit: () => void;
   /** Rejected/invalid action — pattern [10,30]. */
   error: () => void;
+  /** Direct user-gesture preview tick when enabling Tier-3 audio. */
+  previewAudioTick: () => void;
   /** True when Tier 1 can actually fire on this device. */
   vibrationSupported: boolean;
   /** Resolved master toggle (settings default ON pre-hydration). */
@@ -124,10 +160,16 @@ export function useHapticFeedback(): HapticFeedback {
     [enabled, vibrationSupported, audioOn]
   );
 
+  const previewAudioTick = useCallback(() => {
+    if (!enabled) return;
+    playPreviewTick();
+  }, [enabled]);
+
   return {
     tap: () => fire(PATTERN_TAP_MS, TICK_HZ_TAP),
     commit: () => fire(PATTERN_COMMIT_MS, TICK_HZ_COMMIT),
     error: () => fire(PATTERN_ERROR_MS as unknown as number[], TICK_HZ_ERROR),
+    previewAudioTick,
     vibrationSupported,
     enabled,
   };

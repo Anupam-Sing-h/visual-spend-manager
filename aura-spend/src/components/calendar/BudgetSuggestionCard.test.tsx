@@ -34,7 +34,11 @@ beforeEach(async () => {
   await resetDatabaseForTests();
   repo = new DexieRepository();
   window.localStorage.clear();
-  useAppStore.setState({ activeDrawer: null });
+  useAppStore.setState({
+    activeDrawer: null,
+    budgetSuggestionBusy: false,
+    budgetSuggestionCheckedKey: null,
+  });
   vi.clearAllMocks();
   vibrateSpy = vi.fn();
   Object.defineProperty(navigator, "vibrate", {

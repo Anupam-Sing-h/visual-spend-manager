@@ -1,12 +1,26 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
 import {
   PUBLIC_ROUTES,
   REPORT_ONLY,
   seedExpense,
+  waitForFiniteAnimations,
   waitForRoute,
   writeA11yReport,
 } from "./a11y-helpers";
 import { confirmCurrencyIfPresent, openQuickLogDrawer } from "./helpers";
+
+/** Wait for finite mount/drawer animations before sampling hit targets. */
+async function measureTargets(
+  page: Page,
+  rootSelector?: string,
+): Promise<Target[]> {
+  await waitForFiniteAnimations(page, {
+    timeout: 2500,
+    throwOnTimeout: true,
+    settledSelector: rootSelector,
+  });
+  return page.evaluate(collectTargets, rootSelector);
+}
 
 const VIEWPORTS = [320, 360, 390, 414, 768] as const;
 const HEIGHT = 844;
@@ -36,7 +50,7 @@ for (const width of VIEWPORTS) {
     for (const route of PUBLIC_ROUTES) {
       await page.goto(route.path);
       await waitForRoute(page, route);
-      const targets = await page.evaluate(collectTargets, undefined);
+      const targets = await measureTargets(page);
       routes.push({ route: route.name, path: route.path, targets });
     }
 
@@ -50,7 +64,7 @@ for (const width of VIEWPORTS) {
     await expect(page.getByTestId("donut-legend")).toBeVisible({
       timeout: 15000,
     });
-    const categoriesTargets = await page.evaluate(collectTargets, undefined);
+    const categoriesTargets = await measureTargets(page);
     expect(
       categoriesTargets.some((target) =>
         target.testid?.startsWith("donut-legend-"),
@@ -65,7 +79,7 @@ for (const width of VIEWPORTS) {
     await expect(page.getByTestId("trends-section")).toBeVisible({
       timeout: 15000,
     });
-    const trendsTargets = await page.evaluate(collectTargets, undefined);
+    const trendsTargets = await measureTargets(page);
     expect(
       trendsTargets.some((target) => target.testid?.startsWith("pace-")),
     ).toBe(true);
@@ -80,8 +94,8 @@ for (const width of VIEWPORTS) {
       timeout: 20000,
     });
     await openQuickLogDrawer(page);
-    const quickLogTargets = await page.evaluate(
-      collectTargets,
+    const quickLogTargets = await measureTargets(
+      page,
       '[data-testid="sheet-content"]',
     );
     expect(
@@ -102,8 +116,8 @@ for (const width of VIEWPORTS) {
     await expect(page.getByTestId("category-edit-drawer")).toBeVisible({
       timeout: 15000,
     });
-    const categoryTargets = await page.evaluate(
-      collectTargets,
+    const categoryTargets = await measureTargets(
+      page,
       '[data-testid="category-edit-drawer"]',
     );
     expect(
@@ -141,7 +155,7 @@ for (const width of VIEWPORTS) {
     await expect(
       page.getByRole("button", { name: "Clear date filter" }),
     ).toBeVisible();
-    const ledgerTargets = await page.evaluate(collectTargets, undefined);
+    const ledgerTargets = await measureTargets(page);
     expect(
       ledgerTargets.some((target) => target.testid === "ledger-clear-all"),
     ).toBe(true);

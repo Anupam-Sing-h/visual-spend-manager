@@ -240,6 +240,12 @@ export const BudgetSuggestionStateSchema = v.variant("status", [
   }),
 ]);
 
+/** One-time Tier-3 audio-tick prompt marker (issue #23). */
+export const AudioTickPromptStateSchema = v.object({
+  status: v.picklist(["enabled", "never", "settings"]),
+  decidedAt: v.pipe(v.string(), v.isoTimestamp()),
+});
+
 /** Settings payload (unknown currency codes are rejected here — PRD FR-SET-03). */
 export const AppSettingsSchema = v.object({
   theme: v.picklist([
@@ -261,6 +267,7 @@ export const AppSettingsSchema = v.object({
   reduceTransparency: v.boolean(),
   hapticFeedbackEnabled: v.boolean(),
   audioTickEnabled: v.optional(v.boolean()),
+  audioTickPrompt: v.optional(AudioTickPromptStateSchema),
   privacyShieldEnabled: v.boolean(),
   onboardingCompletedAt: v.optional(v.pipe(v.string(), v.isoTimestamp())),
   taxonomySeededAt: v.optional(v.pipe(v.string(), v.isoTimestamp())),

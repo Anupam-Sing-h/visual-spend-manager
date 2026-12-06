@@ -319,6 +319,52 @@ export async function readTheme(page: Page): Promise<string | undefined> {
   return page.evaluate(() => document.documentElement.dataset.theme);
 }
 
+export interface WaitForAnimationsOptions {
+  /** Maximum time to wait for finite animations (defaults to 1000ms). */
+  timeout?: number;
+  /** Re-throw timeout errors instead of scanning mid-flight (default false). */
+  throwOnTimeout?: boolean;
+  /** Optional selector whose vertical transform offset must settle at 0. */
+  settledSelector?: string;
+}
+
+/**
+ * Wait for finite CSS animations and transitions to finish while treating
+ * infinite animations (such as spinners) as settled.
+ */
+export async function waitForFiniteAnimations(
+  page: Page,
+  options: WaitForAnimationsOptions = {},
+): Promise<void> {
+  const { timeout = 1000, throwOnTimeout = false, settledSelector } = options;
+  const run = page.waitForFunction(
+    (selector: string | null) => {
+      const animationsSettled = document
+        .getAnimations()
+        .every(
+          (animation) =>
+            animation.playState === "finished" ||
+            (animation.effect?.getTiming().iterations ?? 0) === Infinity,
+        );
+      if (!animationsSettled) return false;
+      if (!selector) return true;
+      const root = document.querySelector<HTMLElement>(selector);
+      if (!root) return false;
+      const transform = getComputedStyle(root).transform;
+      if (!transform || transform === "none") return true;
+      const matrix = new DOMMatrixReadOnly(transform);
+      return Math.abs(matrix.m42) < 0.01;
+    },
+    settledSelector ?? null,
+    { timeout },
+  );
+  if (throwOnTimeout) {
+    await run;
+  } else {
+    await run.catch(() => undefined);
+  }
+}
+
 export interface AuditSurfaceOptions {
   /** Expected boot theme; also switches the report to the theme sweep naming. */
   expectedTheme?: V2Theme;
@@ -344,23 +390,8 @@ export async function auditSurface(
   }
   // Heat-bloom and chart staggers fade cells in from opacity 0 for up to
   // ~350ms after mount; scanning mid-animation yields phantom contrast
-  // findings on whichever cells happen to be mid-flight. Wait for every
-  // finite animation to finish; infinite animations (spinners) count as
-  // settled so the wait cannot burn its timeout on them.
-  await page
-    .waitForFunction(
-      () =>
-        document
-          .getAnimations()
-          .every(
-            (animation) =>
-              animation.playState === "finished" ||
-              (animation.effect?.getTiming().iterations ?? 0) === Infinity,
-          ),
-      null,
-      { timeout: 1000 },
-    )
-    .catch(() => undefined);
+  // findings on whichever cells happen to be mid-flight.
+  await waitForFiniteAnimations(page);
   const violations = await runAxe(page, route, { rules: options.rules });
   const { unexcepted, stale, used } = applyExceptions(
     violations,

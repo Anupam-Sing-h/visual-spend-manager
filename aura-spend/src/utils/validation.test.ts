@@ -929,6 +929,26 @@ describe("Detailed schema branch coverage", () => {
         taxonomySeededAt: "2026-10-07T12:00:00.000Z",
       }).success
     ).toBe(true);
+    for (const status of ["enabled", "never", "settings"] as const) {
+      expect(
+        v.safeParse(AppSettingsSchema, {
+          ...base,
+          audioTickPrompt: { status, decidedAt: "2026-12-04T09:00:00.000Z" },
+        }).success
+      ).toBe(true);
+    }
+    expect(
+      v.safeParse(AppSettingsSchema, {
+        ...base,
+        audioTickPrompt: { status: "later", decidedAt: "2026-12-04T09:00:00.000Z" },
+      }).success
+    ).toBe(false);
+    expect(
+      v.safeParse(AppSettingsSchema, {
+        ...base,
+        audioTickPrompt: { status: "never", decidedAt: "not-a-timestamp" },
+      }).success
+    ).toBe(false);
   });
 
   it("covers TransactionInputSchema with billId and recurring frequencies", () => {

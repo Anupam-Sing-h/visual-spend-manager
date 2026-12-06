@@ -75,6 +75,10 @@ export function BudgetSuggestionCard({
   const settings = useLiveSettings();
   const hasExpense = useLiveHasExpenseThrough(todayIso);
   const activeDrawer = useAppStore((s) => s.activeDrawer);
+  const setBudgetSuggestionBusy = useAppStore((s) => s.setBudgetSuggestionBusy);
+  const setBudgetSuggestionCheckedKey = useAppStore(
+    (s) => s.setBudgetSuggestionCheckedKey
+  );
   const [offer, setOffer] = useState<BudgetSuggestionClaim | null>(null);
   const [editing, setEditing] = useState(false);
   const [input, setInput] = useState("");
@@ -87,6 +91,7 @@ export function BudgetSuggestionCard({
   const claimAttemptKey = useRef<string | null>(null);
   const pendingRef = useRef(false);
   const claimRef = useRef<BudgetSuggestionClaim | null>(null);
+  const claimingInFlightRef = useRef(false);
 
   const currentMonth = todayIso.slice(0, 7);
 
@@ -96,6 +101,7 @@ export function BudgetSuggestionCard({
     setEditing(false);
     setInput("");
     setError(null);
+    useAppStore.getState().setBudgetSuggestionBusy(false);
   }
 
   useEffect(() => {
@@ -103,17 +109,27 @@ export function BudgetSuggestionCard({
     return () => {
       activePresenters -= 1;
       const claimed = claimRef.current;
-      if (!claimed) return;
-      const offerId = claimed.offerId;
-      // Let a StrictMode remount claim the same commit before retiring.
+      // Let a StrictMode remount claim the same commit before retiring or
+      // clearing the shared busy flag.
       window.setTimeout(() => {
         if (activePresenters > 0) return;
-        void getRepository()
-          .then((repository) => repository.resolveBudgetSuggestion(offerId, "retired"))
-          .catch(() => undefined);
+        if (claimed) {
+          void getRepository()
+            .then((repository) =>
+              repository.resolveBudgetSuggestion(claimed.offerId, "retired")
+            )
+            .catch(() => undefined)
+            .finally(() => {
+              if (activePresenters === 0) setBudgetSuggestionBusy(false);
+            });
+          return;
+        }
+        if (!claimingInFlightRef.current) {
+          setBudgetSuggestionBusy(false);
+        }
       }, 0);
     };
-  }, [getRepository]);
+  }, [getRepository, setBudgetSuggestionBusy]);
 
   useEffect(() => {
     const update = () =>
@@ -182,8 +198,14 @@ export function BudgetSuggestionCard({
     if (state?.status !== "observing") return;
 
     const attemptKey = `${todayIso}:${state.startedOn}`;
-    if (claimAttemptKey.current === attemptKey) return;
+    if (claimAttemptKey.current === attemptKey) {
+      if (claimingInFlightRef.current) setBudgetSuggestionBusy(true);
+      return;
+    }
     claimAttemptKey.current = attemptKey;
+    claimingInFlightRef.current = true;
+    setBudgetSuggestionCheckedKey(null);
+    setBudgetSuggestionBusy(true);
     void getRepository()
       .then((repository) =>
         repository.claimBudgetSuggestion({
@@ -192,9 +214,12 @@ export function BudgetSuggestionCard({
         })
       )
       .then((claim) => {
+        claimingInFlightRef.current = false;
         if (!claim) {
           // Ineligible attempts stay silent, but a later evaluation may retry.
           claimAttemptKey.current = null;
+          setBudgetSuggestionCheckedKey(attemptKey);
+          setBudgetSuggestionBusy(false);
           return;
         }
         if (activePresenters === 0) {
@@ -204,7 +229,10 @@ export function BudgetSuggestionCard({
             .then((repository) =>
               repository.resolveBudgetSuggestion(claim.offerId, "retired")
             )
-            .catch(() => undefined);
+            .catch(() => undefined)
+            .finally(() => {
+              if (activePresenters === 0) setBudgetSuggestionBusy(false);
+            });
           return;
         }
         claimRef.current = claim;
@@ -214,7 +242,10 @@ export function BudgetSuggestionCard({
         setError(null);
       })
       .catch(() => {
+        claimingInFlightRef.current = false;
         claimAttemptKey.current = null;
+        setBudgetSuggestionCheckedKey(attemptKey);
+        setBudgetSuggestionBusy(false);
       });
   }, [
     settings,
@@ -224,9 +255,17 @@ export function BudgetSuggestionCard({
     activeDrawer,
     visible,
     getRepository,
+    setBudgetSuggestionBusy,
+    setBudgetSuggestionCheckedKey,
   ]);
 
-  if (!offer || yearMonth !== currentMonth) return null;
+  if (
+    !offer ||
+    yearMonth !== currentMonth ||
+    settings?.budgetSuggestion?.status !== "offered"
+  ) {
+    return null;
+  }
 
   const currency = offer.currencyCode as SupportedCurrency;
   const parsed = parseAmountToCents(input);

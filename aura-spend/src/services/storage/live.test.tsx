@@ -18,6 +18,7 @@ import {
   useLiveCategoryTree,
   useLiveDailySpend,
   useLiveDailySpendForMonths,
+  useLiveHasExpenseCountAtLeast,
   useLiveLeafShortcuts,
   useLiveSettings,
   useLiveTransactionById,
@@ -268,6 +269,48 @@ describe("live-query seam (I10/I11)", () => {
       useLiveCategoryReferenceCount(null)
     );
     await waitFor(() => expect(count.result.current).toBe(0));
+  });
+
+  it("useLiveHasExpenseCountAtLeast: tracks null, zero, and live-expense threshold", async () => {
+    const repo = new DexieRepository();
+    const disabled = renderHook(() => useLiveHasExpenseCountAtLeast(null));
+    await waitFor(() => expect(disabled.result.current).toBe(false));
+
+    const zero = renderHook(() => useLiveHasExpenseCountAtLeast(0));
+    await waitFor(() => expect(zero.result.current).toBe(true));
+
+    const probe = renderHook(() => useLiveHasExpenseCountAtLeast(2));
+    await waitFor(() => expect(probe.result.current).toBe(false));
+
+    const catId = await seedCategory(repo);
+    const first = await repo.addTransaction({
+      amountCents: 100,
+      type: "expense",
+      date: "2026-08-01",
+      categoryId: catId,
+      isRecurring: false,
+    });
+    await repo.addTransaction({
+      amountCents: 500,
+      type: "income",
+      date: "2026-08-01",
+      categoryId: catId,
+      isRecurring: false,
+    });
+    await waitFor(() => expect(probe.result.current).toBe(false));
+
+    const second = await repo.addTransaction({
+      amountCents: 200,
+      type: "expense",
+      date: "2026-08-02",
+      categoryId: catId,
+      isRecurring: false,
+    });
+    await waitFor(() => expect(probe.result.current).toBe(true));
+
+    await repo.deleteTransaction(second.id);
+    await waitFor(() => expect(probe.result.current).toBe(false));
+    void first;
   });
 
   it("useLiveTransactionsByDate: empty string returns []", async () => {

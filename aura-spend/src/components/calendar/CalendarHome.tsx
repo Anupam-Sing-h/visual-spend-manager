@@ -57,6 +57,15 @@ const OnboardingHost = dynamic(
     ),
   { ssr: false }
 );
+// Issue #23: own dynamic chunk — keeps live-query and prompt UI out of
+// Calendar's initial graph while firing only on Calendar idle.
+const AudioTickPromptCard = dynamic(
+  () =>
+    import("@/components/calendar/AudioTickPromptCard").then(
+      (m) => m.AudioTickPromptCard
+    ),
+  { ssr: false }
+);
 
 function BlockSkeleton({ height }: { height: string }) {
   return (
@@ -187,6 +196,12 @@ export default function CalendarHome() {
       />
 
       <OnboardingHost />
+      <AudioTickPromptCard
+        todayIso={today}
+        budgetSuggestionMonthActive={
+          viewMode === "month" && activeMonth === today.slice(0, 7)
+        }
+      />
 
       {viewMode === "week" && <WeekStrip todayIso={today} />}
 
