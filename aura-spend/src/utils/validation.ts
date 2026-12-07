@@ -268,6 +268,14 @@ export const AppSettingsSchema = v.object({
   hapticFeedbackEnabled: v.boolean(),
   audioTickEnabled: v.optional(v.boolean()),
   audioTickPrompt: v.optional(AudioTickPromptStateSchema),
+  largeAmountConfirmThresholdCents: v.optional(
+    v.pipe(
+      v.number(),
+      v.integer("amounts are stored as integer cents; floats are rejected"),
+      v.minValue(0, "threshold must not be negative"),
+      v.maxValue(99_999_999_999, "threshold exceeds supported limit")
+    )
+  ),
   privacyShieldEnabled: v.boolean(),
   onboardingCompletedAt: v.optional(v.pipe(v.string(), v.isoTimestamp())),
   taxonomySeededAt: v.optional(v.pipe(v.string(), v.isoTimestamp())),

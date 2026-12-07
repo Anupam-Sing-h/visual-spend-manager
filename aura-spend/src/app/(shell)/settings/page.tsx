@@ -16,6 +16,7 @@ import {
   Info,
   Trash2,
   Lock,
+  ShieldAlert,
 } from "lucide-react";
 import { useLiveSettings, useLiveAllTransactions, useLiveCategories } from "@/services/storage/live";
 import { useRepository } from "@/components/providers/StorageProvider";
@@ -27,7 +28,11 @@ import { CurrencySelectSheet } from "@/components/settings/CurrencySelectSheet";
 import { WipeAllConfirmModal } from "@/components/settings/WipeAllConfirmModal";
 import { InstallPromptCard } from "@/components/pwa/InstallPromptCard";
 import { getStorageEstimate, type StorageEstimateResult } from "@/utils/storagePersistence";
-import type { SupportedCurrency } from "@/utils/money";
+import { formatCents, parseAmountToCents, type SupportedCurrency } from "@/utils/money";
+import {
+  formatThresholdInputValue,
+  resolveLargeAmountThreshold,
+} from "@/utils/largeAmountConfirm";
 import { toast } from "sonner";
 import { THEME_LABELS } from "@/lib/theme-config";
 
@@ -69,7 +74,19 @@ export default function SettingsPage() {
 
   const [isCurrencySheetOpen, setIsCurrencySheetOpen] = useState(false);
   const [isWipeModalOpen, setIsWipeModalOpen] = useState(false);
+  const [isThresholdEditorOpen, setIsThresholdEditorOpen] = useState(false);
+  const [thresholdInput, setThresholdInput] = useState("");
+  const [thresholdError, setThresholdError] = useState<string | null>(null);
+  const [savingThreshold, setSavingThreshold] = useState(false);
   const [storageInfo, setStorageInfo] = useState<StorageEstimateResult | null>(null);
+
+  const resolvedThreshold = resolveLargeAmountThreshold(liveSettings);
+
+  useEffect(() => {
+    if (!isThresholdEditorOpen) return;
+    setThresholdInput(formatThresholdInputValue(resolvedThreshold.effectiveCents));
+    setThresholdError(null);
+  }, [isThresholdEditorOpen, resolvedThreshold.effectiveCents, currentCurrency]);
 
   useEffect(() => {
     async function loadStorage() {
@@ -124,6 +141,38 @@ export default function SettingsPage() {
       // Handled in hook
     }
   };
+
+  const persistThreshold = async (
+    nextValue: number | undefined,
+    failureMessage: string
+  ) => {
+    setSavingThreshold(true);
+    setThresholdError(null);
+    try {
+      const repo = await getRepository();
+      await repo.updateSettings({ largeAmountConfirmThresholdCents: nextValue });
+      setIsThresholdEditorOpen(false);
+    } catch {
+      setThresholdError(failureMessage);
+    } finally {
+      setSavingThreshold(false);
+    }
+  };
+
+  const handleSaveThreshold = async () => {
+    const parsed = parseAmountToCents(thresholdInput);
+    if (parsed === null) {
+      setThresholdError("Enter 0 (to turn off) or a positive amount up to 9 digits.");
+      return;
+    }
+    await persistThreshold(parsed, "Could not save confirmation threshold.");
+  };
+
+  const handleDisableThreshold = () =>
+    persistThreshold(0, "Could not turn off large-amount confirmation.");
+
+  const handleResetThreshold = () =>
+    persistThreshold(undefined, "Could not reset confirmation threshold.");
 
   const handleExportCsv = async () => {
     try {
@@ -329,6 +378,133 @@ export default function SettingsPage() {
                 <ChevronRight size={16} />
               </div>
             </button>
+
+            {/* Large-amount quick-log confirmation threshold (#20) */}
+            <div>
+              <button
+                type="button"
+                aria-expanded={isThresholdEditorOpen}
+                onClick={() => setIsThresholdEditorOpen((open) => !open)}
+                data-testid="settings-large-amount-button"
+                className="w-full flex items-center justify-between gap-3 p-4 hover:bg-hairline/50 transition-colors text-left"
+              >
+                <div className="flex items-center gap-3 min-w-0">
+                  <div className="w-8 h-8 rounded-lg bg-canvas text-text-primary border border-hairline flex items-center justify-center shrink-0">
+                    <ShieldAlert size={18} />
+                  </div>
+                  <div className="min-w-0">
+                    <span className="block text-body font-medium text-text-primary">
+                      Large-Amount Confirmation
+                    </span>
+                    <span className="block text-[12px] text-text-secondary">
+                      Ask before Quick-Log saves at or above limit (0 = never)
+                    </span>
+                  </div>
+                </div>
+                <div className="flex items-center gap-1.5 text-text-secondary shrink-0">
+                  <span
+                    className="text-sm font-semibold tabular currency-sensitive"
+                    data-testid="settings-large-amount-value"
+                  >
+                    {liveSettings === undefined
+                      ? "..."
+                      : resolvedThreshold.isDisabled
+                        ? "Off (0)"
+                        : resolvedThreshold.isDefault
+                          ? `${formatCents(resolvedThreshold.effectiveCents, currentCurrency)} (Default)`
+                          : formatCents(resolvedThreshold.effectiveCents, currentCurrency)}
+                  </span>
+                  <ChevronRight
+                    size={16}
+                    className={isThresholdEditorOpen ? "rotate-90 transition-transform" : "transition-transform"}
+                  />
+                </div>
+              </button>
+
+              {isThresholdEditorOpen ? (
+                <div
+                  data-testid="settings-large-amount-editor"
+                  className="border-t border-hairline bg-canvas px-4 py-3 space-y-3"
+                >
+                  <label
+                    htmlFor="settings-large-amount-input"
+                    className="block text-label uppercase tracking-wider text-text-secondary font-semibold"
+                  >
+                    Confirmation threshold ({currentCurrency})
+                  </label>
+                  <div className="flex items-center gap-2">
+                    <div className="flex flex-1 items-center gap-1.5 rounded-xl border border-hairline bg-card px-3 focus-within:border-accent">
+                      <span className="text-sm font-semibold text-text-secondary">
+                        {CURRENCY_SYMBOLS[currentCurrency]}
+                      </span>
+                      <input
+                        id="settings-large-amount-input"
+                        inputMode="decimal"
+                        value={thresholdInput}
+                        disabled={savingThreshold}
+                        onChange={(e) => {
+                          setThresholdInput(e.target.value);
+                          setThresholdError(null);
+                        }}
+                        placeholder="0"
+                        data-testid="settings-large-amount-input"
+                        aria-invalid={thresholdError !== null || undefined}
+                        className="min-h-11 w-full bg-transparent text-body font-semibold tabular text-text-primary focus:outline-none"
+                      />
+                    </div>
+                    <button
+                      type="button"
+                      disabled={savingThreshold}
+                      onClick={() => void handleSaveThreshold()}
+                      data-testid="settings-large-amount-save"
+                      className="min-h-11 rounded-xl bg-accent px-4 text-body font-semibold text-on-accent transition-opacity hover:opacity-90 disabled:opacity-40"
+                    >
+                      Save
+                    </button>
+                  </div>
+                  {thresholdError ? (
+                    <p
+                      role="alert"
+                      data-testid="settings-large-amount-error"
+                      className="text-sm text-coral"
+                    >
+                      {thresholdError}
+                    </p>
+                  ) : null}
+                  <div className="flex flex-wrap items-center gap-2">
+                    <button
+                      type="button"
+                      disabled={savingThreshold}
+                      onClick={() => void handleDisableThreshold()}
+                      data-testid="settings-large-amount-disable"
+                      className="min-h-11 rounded-xl border border-hairline bg-card px-3 text-sm font-medium text-text-primary hover:bg-hairline/40 disabled:opacity-40"
+                    >
+                      Never ask (0)
+                    </button>
+                    {!resolvedThreshold.isDefault ? (
+                      <button
+                        type="button"
+                        disabled={savingThreshold}
+                        onClick={() => void handleResetThreshold()}
+                        data-testid="settings-large-amount-reset"
+                        className="min-h-11 rounded-xl border border-hairline bg-card px-3 text-sm font-medium text-text-primary hover:bg-hairline/40 disabled:opacity-40"
+                      >
+                        Reset to default
+                      </button>
+                    ) : null}
+                    <button
+                      type="button"
+                      disabled={savingThreshold}
+                      onClick={() => setIsThresholdEditorOpen(false)}
+                      data-testid="settings-large-amount-cancel"
+                      className="min-h-11 rounded-xl px-3 text-sm font-medium text-text-secondary hover:text-text-primary disabled:opacity-40"
+                    >
+                      Cancel
+                    </button>
+                  </div>
+                </div>
+              ) : null}
+            </div>
 
             {/* Privacy Shield Toggle */}
             <label className="flex items-center justify-between p-4 cursor-pointer">

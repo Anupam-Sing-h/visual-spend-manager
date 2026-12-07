@@ -212,6 +212,12 @@ export interface AppSettings {
    * Absent = never resolved (eligible at N expenses unless already enabled).
    */
   audioTickPrompt?: AudioTickPromptState;
+  /**
+   * Threshold in minor currency units at or above which Quick-Log requires an
+   * extra confirmation step before saving (#20). Absent = currency-aware
+   * default; 0 = never confirm.
+   */
+  largeAmountConfirmThresholdCents?: Cents;
   privacyShieldEnabled: boolean;
   /**
    * First-run onboarding completion stamp (P1-08). Absent = never completed.

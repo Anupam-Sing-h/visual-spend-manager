@@ -1,4 +1,4 @@
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act } from "react";
@@ -706,5 +706,158 @@ describe("QuickLogDrawer — saved overspend notice (#21)", () => {
     expect(screen.getByTestId("amount-display")).toHaveTextContent("0");
     expect(screen.queryByTestId("overspend-confirm")).not.toBeInTheDocument();
     expect(await repo.getTransactionsByDate(TODAY)).toHaveLength(1);
+  }, 30000);
+});
+
+describe("QuickLogDrawer — large-amount confirmation (#20)", () => {
+  async function enterDigits(digits: string) {
+    const user = userEvent.setup();
+    openQuickLog();
+    renderDrawer();
+    await screen.findByTestId("numpad");
+    for (const digit of digits) {
+      await user.click(screen.getByTestId(`key-${digit}`));
+    }
+    return user;
+  }
+
+  it("keeps below-threshold chip taps single-tap without confirmation", async () => {
+    const { coffee } = await seedTaxonomyWithUsage();
+    const user = await enterDigits("9999");
+
+    await waitFor(() =>
+      expect(
+        screen
+          .getAllByTestId("leaf-chip")
+          .some((chip) => chip.getAttribute("data-category-id") === coffee.id)
+      ).toBe(true)
+    );
+    await user.click(
+      screen
+        .getAllByTestId("leaf-chip")
+        .find((chip) => chip.getAttribute("data-category-id") === coffee.id)!
+    );
+
+    expect(screen.queryByTestId("large-amount-confirm")).not.toBeInTheDocument();
+    await waitFor(() => expect(useAppStore.getState().activeDrawer).toBeNull());
+    const rows = await repo.getTransactionsByDate(TODAY);
+    expect(rows).toEqual([
+      expect.objectContaining({ amountCents: 999_900, categoryId: coffee.id }),
+    ]);
+  }, 30000);
+
+  it("gates at-or-above INR default (10000), restores edit state on Back/Escape without preselecting chip, and saves on Confirm", async () => {
+    const { coffee } = await seedTaxonomyWithUsage();
+    const food = await seedCappedCategory("Food", 0);
+    const dining = await seedCappedCategory("Dining", 0, food.id);
+    const user = await enterDigits("10000");
+
+    await waitFor(() =>
+      expect(
+        screen
+          .getAllByTestId("leaf-chip")
+          .some((chip) => chip.getAttribute("data-category-id") === coffee.id)
+      ).toBe(true)
+    );
+    const targetChip = screen
+      .getAllByTestId("leaf-chip")
+      .find((chip) => chip.getAttribute("data-category-id") === coffee.id)!;
+    await user.click(targetChip);
+
+    const confirm = await screen.findByTestId("large-amount-confirm");
+    expect(confirm).toBeInTheDocument();
+    expect(screen.getByTestId("large-amount-confirm-amount")).toHaveTextContent(/10,000\.00/);
+    expect(screen.getByTestId("large-amount-confirm-category")).toHaveTextContent("Cafes & Coffee");
+    expect(await repo.getTransactionsByDate(TODAY)).toHaveLength(0);
+
+    await waitFor(() =>
+      expect(screen.getByTestId("large-amount-confirm-cancel")).toHaveFocus()
+    );
+
+    // Escape cancels confirmation without closing Quick-Log, restores trigger focus, and leaves chip unselected.
+    await user.keyboard("{Escape}");
+    await waitFor(() =>
+      expect(screen.queryByTestId("large-amount-confirm")).not.toBeInTheDocument()
+    );
+    expect(useAppStore.getState().activeDrawer).toEqual({ name: "quick-log" });
+    expect(screen.getByTestId("amount-display")).toHaveTextContent("10000");
+    const chip = screen
+      .getAllByTestId("leaf-chip")
+      .find((item) => item.getAttribute("data-category-id") === coffee.id)!;
+    expect(chip).not.toHaveClass("ring-accent");
+    await waitFor(() => expect(chip).toHaveFocus());
+    expect(await repo.getTransactionsByDate(TODAY)).toHaveLength(0);
+
+    // Trigger via explicit Save Expense while activeElement is document.body -> fallback restores Save button focus.
+    const saveBtn = screen.getByTestId("quick-log-save-button");
+    (document.activeElement as HTMLElement | null)?.blur?.();
+    fireEvent.click(saveBtn);
+    expect(await screen.findByTestId("large-amount-confirm-category")).toHaveTextContent(
+      "Uncategorized"
+    );
+    await user.click(screen.getByTestId("large-amount-confirm-cancel"));
+    await waitFor(() =>
+      expect(screen.queryByTestId("large-amount-confirm")).not.toBeInTheDocument()
+    );
+    await waitFor(() =>
+      expect(screen.getByTestId("quick-log-save-button")).toHaveFocus()
+    );
+
+    // Browse leaf path also triggers confirmation and commits on Confirm & Save.
+    await user.click(screen.getByTestId("browse-toggle"));
+    await user.click(
+      (await screen.findAllByTestId("browse-parent")).find(
+        (button) => button.getAttribute("data-category-id") === food.id
+      )!
+    );
+    await user.click(
+      (await screen.findAllByTestId("browse-leaf")).find(
+        (button) => button.getAttribute("data-category-id") === dining.id
+      )!
+    );
+    expect(await screen.findByTestId("large-amount-confirm-category")).toHaveTextContent(
+      "Dining"
+    );
+
+    await user.click(screen.getByTestId("large-amount-confirm-save"));
+    await waitFor(() => expect(useAppStore.getState().activeDrawer).toBeNull());
+    await waitFor(() => expect(toastMock).toHaveBeenCalledTimes(1));
+    expect(await repo.getTransactionsByDate(TODAY)).toEqual([
+      expect.objectContaining({ amountCents: 1_000_000, categoryId: dining.id }),
+    ]);
+  }, 30000);
+
+  it("uses USD currency-aware default ($200) and skips confirmation when threshold is 0", async () => {
+    await repo.clearAllData();
+    await repo.updateSettings({
+      currencyCode: "USD",
+      currencyConfirmedAt: "2026-08-01T00:00:00.000Z",
+    });
+    const cat = await repo.addCategoryNode({
+      name: "Cafes & Coffee",
+      icon: "coffee",
+      colorHex: "#FF9500",
+      parentId: null,
+      orderIndex: 0,
+    });
+
+    const user = await enterDigits("200");
+    await user.click(screen.getByTestId("quick-log-save-button"));
+    expect(await screen.findByTestId("large-amount-confirm")).toBeInTheDocument();
+    expect(screen.getByTestId("large-amount-confirm-amount")).toHaveTextContent("$200.00");
+
+    // Live settings update to 0 dismisses the active confirmation without clicking cancel.
+    await repo.updateSettings({ largeAmountConfirmThresholdCents: 0 });
+    await waitFor(() =>
+      expect(screen.queryByTestId("large-amount-confirm")).not.toBeInTheDocument()
+    );
+
+    await user.click(screen.getByTestId("quick-log-save-button"));
+    expect(screen.queryByTestId("large-amount-confirm")).not.toBeInTheDocument();
+    await waitFor(() => expect(useAppStore.getState().activeDrawer).toBeNull());
+    const rows = await repo.getTransactionsByDate(TODAY);
+    expect(rows).toHaveLength(1);
+    expect(rows[0]!.amountCents).toBe(20_000);
+    expect(rows[0]!.categoryId).not.toBe(cat.id); // saved as Uncategorized
   }, 30000);
 });

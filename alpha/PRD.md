@@ -259,7 +259,7 @@ Acceptance criteria (AC) are testable statements; each FR ships with tests per `
 
 ### 7.4 Expense Logging (Quick-Log Engine)
 - **FR-LOG-01** Custom 12-key keypad; input constrained to ≤ 9 integer digits + ≤ 2 decimals; parsed string-safely to cents (never float math).
-- **FR-LOG-02** Top-6 leaf chips ranked by `score = 0.7 × normFrequency(30d) + 0.3 × e^(−hoursSinceUse/24)`; ties break by orderIndex. Amount + one chip tap = saved (the 2-Tap rule).
+- **FR-LOG-02** Top-6 leaf chips ranked by `score = 0.7 × normFrequency(30d) + 0.3 × e^(−hoursSinceUse/24)`; ties break by orderIndex. Amount + one chip tap = saved (the 2-Tap rule). → AMENDED (2026-12-07, issue #20): when an expense meets or exceeds the user's Quick-Log confirmation threshold (`>= largeAmountConfirmThresholdCents`, or its currency-aware default), Quick-Log shows an inline confirmation card before persisting; amounts below the threshold or when set to `0` keep the single-tap save unchanged (I15).
 - **FR-LOG-03** Full category grid fallback navigates Parent → Sub with breadcrumb; depth capped at 2 levels.
 - **FR-LOG-04** Details step (optional): date override, note ≤ 500 chars, ≤ 5 tags, recurrence frequency (weekly/monthly/yearly), receipt photo attach (jpeg/png/webp/heic ≤ 5 MB → Blob row).
 - **FR-LOG-05** Edit/delete any transaction; delete = soft tombstone + Sonner undo toast (5 s window restores).
@@ -301,6 +301,7 @@ Acceptance criteria (AC) are testable statements; each FR ships with tests per `
 - **FR-SET-06** About section: version, storage usage/quota estimate, licenses.
 - **FR-SET-07** First-boot defaults: Frost Light theme + emerald accent + fixed INR currency. Apply to fresh installs and legacy-migration fills only — stored user preferences are never migrated or overwritten.
 - **FR-SET-08** First use, issue #13, owner 2026-10-21: open directly on the calendar with a compact dismissible first-expense invitation. Budget, theme, and category setup are optional. Before the first money-entry form becomes usable, confirm the vault currency once or change it through the existing safe currency picker. Persist currency acknowledgement separately from welcome dismissal; existing financial history, including tombstones, suppresses setup without changing stored values. A successful expense and welcome completion persist atomically; failed saves retain the invitation, and Undo or deletion never restarts it. Without a positive month budget, actual calendar cells remain neutral and display saved amounts. Budget setup opens the viewed month's existing editor; theme and accent stay in Settings. Existing users keep the normal logging path.
+- **FR-SET-09** Large-amount confirmation threshold (issue #20, owner 2026-12-07): Settings Preferences exposes a threshold editor for Quick-Log saves (`INR` default `₹10,000`; `USD`/`EUR`/`GBP` default `200` major units when unset; `0` disables confirmation; custom non-zero values reset to target default on empty-vault switches while preserving `0`, convert atomically during `convertVaultCurrency` with a `>= 1` minor-unit floor, and follow restored backups).
 
 
 ### 7.10 Backup & Restore Vault
