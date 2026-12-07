@@ -123,4 +123,66 @@ describe("Settings Main Screen & Toggle Wiring (S06-T01)", () => {
     });
   });
 
+  it("displays currency-aware large-amount threshold, edits, disables (0), resets, validates, and tracks empty-vault currency switches (#20)", async () => {
+    renderWithProviders(<SettingsPage />);
+
+    await waitFor(() => {
+      expect(screen.getByTestId("settings-large-amount-value")).toHaveTextContent(
+        /10,000\.00\s*\(Default\)/
+      );
+    });
+
+    fireEvent.click(screen.getByTestId("settings-large-amount-button"));
+    const input = screen.getByTestId("settings-large-amount-input") as HTMLInputElement;
+    expect(input.value).toBe("10000");
+
+    // Reject invalid input without touching storage.
+    fireEvent.change(input, { target: { value: "abc" } });
+    fireEvent.click(screen.getByTestId("settings-large-amount-save"));
+    expect(screen.getByTestId("settings-large-amount-error")).toBeInTheDocument();
+
+    // Save custom threshold 500 -> 50,000 minor units.
+    fireEvent.change(input, { target: { value: "500" } });
+    fireEvent.click(screen.getByTestId("settings-large-amount-save"));
+    await waitFor(async () => {
+      const repo = new DexieRepository();
+      expect((await repo.getSettings()).largeAmountConfirmThresholdCents).toBe(50_000);
+      expect(screen.queryByTestId("settings-large-amount-editor")).not.toBeInTheDocument();
+      expect(screen.getByTestId("settings-large-amount-value")).toHaveTextContent(/500\.00/);
+    });
+
+    // Disable with 0 ("Never ask (0)").
+    fireEvent.click(screen.getByTestId("settings-large-amount-button"));
+    await screen.findByTestId("settings-large-amount-editor");
+    fireEvent.click(screen.getByTestId("settings-large-amount-disable"));
+    await waitFor(async () => {
+      const repo = new DexieRepository();
+      expect((await repo.getSettings()).largeAmountConfirmThresholdCents).toBe(0);
+      expect(screen.queryByTestId("settings-large-amount-editor")).not.toBeInTheDocument();
+      expect(screen.getByTestId("settings-large-amount-value")).toHaveTextContent("Off (0)");
+    });
+
+    // Reset back to default.
+    fireEvent.click(screen.getByTestId("settings-large-amount-button"));
+    await screen.findByTestId("settings-large-amount-editor");
+    fireEvent.click(screen.getByTestId("settings-large-amount-reset"));
+    await waitFor(async () => {
+      const repo = new DexieRepository();
+      expect((await repo.getSettings()).largeAmountConfirmThresholdCents).toBeUndefined();
+      expect(screen.queryByTestId("settings-large-amount-editor")).not.toBeInTheDocument();
+      expect(screen.getByTestId("settings-large-amount-value")).toHaveTextContent(
+        /10,000\.00\s*\(Default\)/
+      );
+    });
+
+    // Switching empty vault currency to USD automatically adopts USD $200.00 (Default).
+    fireEvent.click(screen.getByTestId("settings-currency-button"));
+    fireEvent.click(screen.getByTestId("currency-option-USD"));
+    await waitFor(() => {
+      expect(screen.getByTestId("settings-large-amount-value")).toHaveTextContent(
+        /\$200\.00\s*\(Default\)/
+      );
+    });
+  });
+
 });

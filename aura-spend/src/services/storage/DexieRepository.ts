@@ -68,6 +68,23 @@ import {
   type BudgetSuggestionEvidence,
   type BudgetSuggestionTransaction,
 } from "@/utils/budgetSuggestion";
+import {
+  convertLargeAmountThreshold,
+  resetCustomThresholdForEmptySwitch,
+} from "@/utils/largeAmountConfirm";
+
+/** Keep absent thresholds omitted so default-mode rows stay clean. */
+function withLargeAmountThreshold(
+  row: AppSettingsRecord,
+  thresholdCents: Cents | undefined
+): AppSettingsRecord {
+  if (thresholdCents === undefined) {
+    const rest = { ...row };
+    delete rest.largeAmountConfirmThresholdCents;
+    return rest;
+  }
+  return { ...row, largeAmountConfirmThresholdCents: thresholdCents };
+}
 
 type EntityBase =
   | "id"
@@ -1822,7 +1839,10 @@ export class DexieRepository implements IExpenseRepository {
       assertCurrencyContext(current, expected);
       if (current.currencyCode === to) return current;
       if (await this.hasCurrencyAmounts()) return null;
-      const next = { ...current, currencyCode: to, currencyRevision: crypto.randomUUID() };
+      const next = withLargeAmountThreshold(
+        { ...current, currencyCode: to, currencyRevision: crypto.randomUUID() },
+        resetCustomThresholdForEmptySwitch(current.largeAmountConfirmThresholdCents)
+      );
       validateWith("currency settings", AppSettingsSchema, next);
       await this.db.appSettings.put(next);
       return next;
@@ -1920,6 +1940,19 @@ export class DexieRepository implements IExpenseRepository {
         }
         const stamp = nowIso();
         const currencyRevision = crypto.randomUUID();
+        const convert = prepareCurrencyConverter(input.rate);
+        if (!convert) {
+          throw new CurrencyConversionError("The conversion rate is invalid.");
+        }
+        const convertedThreshold = convertLargeAmountThreshold(
+          current.largeAmountConfirmThresholdCents,
+          convert
+        );
+        if (convertedThreshold.overflow) {
+          throw new CurrencyConversionError(
+            "large-amount confirmation threshold overflowed supported bounds"
+          );
+        }
         const { preview, convertedRows } = buildCurrencyConversionPlan(
           input.from, input.to, input.rate, rows, snapshot,
           { updatedAt: stamp, currencyRevision }
@@ -1949,12 +1982,15 @@ export class DexieRepository implements IExpenseRepository {
           totalBeforeCents: preview.totalBeforeCents,
           totalAfterCents: preview.totalAfterCents,
         };
-        const nextSettings: AppSettingsRecord = {
-          ...current,
-          currencyCode: input.to,
-          currencyRevision,
-          lastCurrencyConversion: audit,
-        };
+        const nextSettings = withLargeAmountThreshold(
+          {
+            ...current,
+            currencyCode: input.to,
+            currencyRevision,
+            lastCurrencyConversion: audit,
+          },
+          convertedThreshold.thresholdCents
+        );
         const check = v.safeParse(AppSettingsSchema, nextSettings);
         if (!check.success) {
           throw new SchemaValidationError(
@@ -2027,10 +2063,13 @@ export class DexieRepository implements IExpenseRepository {
     // Revisions belong to the repository, never to a patch (issue #28). A
     // legacy row without one keeps that shape; only a missing row gets a new
     // revision, exactly as `getSettings`'s first-boot seed does.
-    return {
-      ...merged,
-      currencyRevision: current ? current.currencyRevision : crypto.randomUUID(),
-    };
+    return withLargeAmountThreshold(
+      {
+        ...merged,
+        currencyRevision: current ? current.currencyRevision : crypto.randomUUID(),
+      },
+      merged.largeAmountConfirmThresholdCents
+    );
   }
 
   /** Partial patch merge onto the singleton row; unknown values rejected. */
@@ -2043,7 +2082,7 @@ export class DexieRepository implements IExpenseRepository {
         (await this.db.appSettings.get(SETTINGS_ID)) ??
         (await this.getSettings());
 
-      const next = this.mergeSettingsRow(current, patch);
+      let next = this.mergeSettingsRow(current, patch);
       if (patch.currencyRevision !== undefined && patch.currencyRevision !== current.currencyRevision) {
         throw new CurrencyConversionError("Currency revisions are managed by the repository.");
       }
@@ -2052,6 +2091,12 @@ export class DexieRepository implements IExpenseRepository {
           throw new CurrencyConversionError("Use the currency picker to convert stored amounts.");
         }
         next.currencyRevision = crypto.randomUUID();
+        if (!Object.prototype.hasOwnProperty.call(patch, "largeAmountConfirmThresholdCents")) {
+          next = withLargeAmountThreshold(
+            next,
+            resetCustomThresholdForEmptySwitch(current.largeAmountConfirmThresholdCents)
+          );
+        }
       }
       await this.db.appSettings.put(next);
       return next;

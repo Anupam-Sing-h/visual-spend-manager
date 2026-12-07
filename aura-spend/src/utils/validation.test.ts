@@ -1020,6 +1020,40 @@ describe("Detailed schema branch coverage", () => {
       expect((err as SnapshotValidationError).message).toContain("(root)");
     }
   });
+
+  it("validates optional largeAmountConfirmThresholdCents bounds on AppSettingsSchema", () => {
+    expect(v.safeParse(AppSettingsSchema, validSettings).success).toBe(true);
+    expect(
+      v.safeParse(AppSettingsSchema, {
+        ...validSettings,
+        largeAmountConfirmThresholdCents: 0,
+      }).success
+    ).toBe(true);
+    expect(
+      v.safeParse(AppSettingsSchema, {
+        ...validSettings,
+        largeAmountConfirmThresholdCents: 99_999_999_999,
+      }).success
+    ).toBe(true);
+    expect(
+      v.safeParse(AppSettingsSchema, {
+        ...validSettings,
+        largeAmountConfirmThresholdCents: -1,
+      }).success
+    ).toBe(false);
+    expect(
+      v.safeParse(AppSettingsSchema, {
+        ...validSettings,
+        largeAmountConfirmThresholdCents: 100.5,
+      }).success
+    ).toBe(false);
+    expect(
+      v.safeParse(AppSettingsSchema, {
+        ...validSettings,
+        largeAmountConfirmThresholdCents: 100_000_000_000,
+      }).success
+    ).toBe(false);
+  });
 });
 
 

@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { format, parseISO } from "date-fns";
-import { CalendarDays, ChevronDown, LayoutGrid } from "lucide-react";
+import { AlertTriangle, CalendarDays, ChevronDown, LayoutGrid } from "lucide-react";
 import { SheetShell } from "./SheetShell";
 import { CurrencyEntryGate } from "@/components/onboarding/CurrencyEntryGate";
 import { SmartLeafChips } from "./SmartLeafChips";
@@ -25,6 +25,7 @@ import { savedOverspendNotice } from "@/lib/overspendNotice";
 import { useAppStore, type ActiveDrawer } from "@/stores/useAppStore";
 import { useHapticFeedback } from "@/hooks/useHapticFeedback";
 import { formatCents, parseAmountToCents, type SupportedCurrency } from "@/utils/money";
+import { shouldConfirmLargeAmount } from "@/utils/largeAmountConfirm";
 import { Money } from "@/components/common/Money";
 import { cn } from "@/lib/cn";
 import { toast } from "sonner";
@@ -39,6 +40,11 @@ interface QuickLogProposal {
   isRecurring: boolean;
   recurringFrequency?: Exclude<RecurrenceChoice, "none">;
   receipt: File | null;
+}
+
+interface PendingLargeConfirm {
+  proposal: QuickLogProposal;
+  categoryLabel: string;
 }
 
 function currentIsoDate(): string {
@@ -110,6 +116,8 @@ export function QuickLogDrawer() {
     if (drawerSessionRef.current === activeDrawer) return;
     drawerSessionRef.current = activeDrawer;
     attemptRef.current += 1;
+    setPendingConfirm(null);
+    returnFocusRef.current = null;
   }, [activeDrawer]);
 
   const chips = useLiveLeafShortcuts(6);
@@ -140,6 +148,10 @@ export function QuickLogDrawer() {
   // requires a single extra tap.
   const [detailsOpen, setDetailsOpen] = useState(false);
   const [receiptFile, setReceiptFile] = useState<File | null>(null);
+  const [pendingConfirm, setPendingConfirm] = useState<PendingLargeConfirm | null>(null);
+  const confirmCancelRef = useRef<HTMLButtonElement>(null);
+  const saveButtonRef = useRef<HTMLButtonElement>(null);
+  const returnFocusRef = useRef<HTMLElement | null>(null);
 
   function initialDetails(dateIso: string): DetailsState {
     return { date: dateIso, note: "", tags: [], recurrence: "none" };
@@ -156,9 +168,30 @@ export function QuickLogDrawer() {
       setBrowseOpen(false);
       setOpenParentId(null);
       setSelectedCategoryId(prefillCategoryId ?? null);
+      setPendingConfirm(null);
+      returnFocusRef.current = null;
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open]);
+
+  // Clear any pending confirmation if vault currency or threshold updates live.
+  useEffect(() => {
+    setPendingConfirm(null);
+  }, [
+    settings?.currencyCode,
+    settings?.currencyRevision,
+    settings?.largeAmountConfirmThresholdCents,
+  ]);
+
+  // Focus the safe cancel action once confirmation mounts so accidental
+  // double-taps or repeated Enter presses cannot bypass the warning.
+  useEffect(() => {
+    if (pendingConfirm === null) return;
+    const rafId = window.requestAnimationFrame(() => {
+      confirmCancelRef.current?.focus();
+    });
+    return () => window.cancelAnimationFrame(rafId);
+  }, [pendingConfirm]);
 
   /** Boundary guard mirroring FR-LOG-04 — save stays blocked while red. */
   const detailsInvalid =
@@ -166,6 +199,7 @@ export function QuickLogDrawer() {
 
   function invalidateDraft(): void {
     draftVersionRef.current += 1;
+    setPendingConfirm(null);
   }
 
   function patchDetails(next: Partial<DetailsState>): void {
@@ -205,7 +239,10 @@ export function QuickLogDrawer() {
       isRecurring: proposal.isRecurring,
       recurringFrequency: proposal.recurringFrequency,
     });
-    if (useAppStore.getState().activeDrawer === drawerSession) closeDrawer();
+    if (useAppStore.getState().activeDrawer === drawerSession) {
+      setPendingConfirm(null);
+      closeDrawer();
+    }
     haptics.commit();
     // P1-05 log→land: stamp the landing date for the target cell's pulse.
     useAppStore.getState().markLogged(proposal.date);
@@ -256,22 +293,11 @@ export function QuickLogDrawer() {
     });
   }
 
-  async function saveWithCategory(categoryId?: string): Promise<void> {
-    if (savingRef.current) return;
-    const cents = parseAmountToCents(display);
-    if (cents === null || cents <= 0) {
-      haptics.error();
-      return;
-    }
-    if (detailsInvalid || settings === undefined) {
-      haptics.error();
-      return;
-    }
-
-    const proposal: QuickLogProposal = {
+  function buildProposal(cents: number, categoryId: string | null): QuickLogProposal {
+    return {
       amountCents: cents,
       date: detailsOpen ? details.date : targetDate,
-      categoryId: categoryId ?? null,
+      categoryId,
       note: details.note.length > 0 ? details.note : undefined,
       tags: details.tags.length > 0 ? details.tags : undefined,
       isRecurring: details.recurrence !== "none",
@@ -281,6 +307,10 @@ export function QuickLogDrawer() {
           : (details.recurrence as Exclude<RecurrenceChoice, "none">),
       receipt: receiptFile,
     };
+  }
+
+  async function executeProposal(proposal: QuickLogProposal): Promise<void> {
+    if (savingRef.current) return;
     const drawerSession = useAppStore.getState().activeDrawer;
     const attempt = ++attemptRef.current;
     const draftVersion = draftVersionRef.current;
@@ -305,10 +335,71 @@ export function QuickLogDrawer() {
     }
   }
 
+  async function saveWithCategory(categoryId?: string): Promise<void> {
+    if (savingRef.current) return;
+    const cents = parseAmountToCents(display);
+    if (cents === null || cents <= 0) {
+      haptics.error();
+      return;
+    }
+    if (detailsInvalid || settings === undefined) {
+      haptics.error();
+      return;
+    }
+
+    const proposal = buildProposal(cents, categoryId ?? null);
+    if (shouldConfirmLargeAmount(cents, settings)) {
+      const activeEl = document.activeElement;
+      returnFocusRef.current =
+        activeEl instanceof HTMLElement && activeEl !== document.body
+          ? activeEl
+          : null;
+      haptics.tap();
+      setPendingConfirm({
+        proposal,
+        categoryLabel:
+          proposal.categoryId === null
+            ? "Uncategorized"
+            : (categoryNameFor(proposal.categoryId) ?? "Selected category"),
+      });
+      return;
+    }
+
+    await executeProposal(proposal);
+  }
+
+  function cancelPendingConfirm(): void {
+    if (savingRef.current) return;
+    haptics.tap();
+    setPendingConfirm(null);
+    const restoreTarget = returnFocusRef.current;
+    returnFocusRef.current = null;
+    window.requestAnimationFrame(() => {
+      const target =
+        restoreTarget?.isConnected && !restoreTarget.hasAttribute("disabled")
+          ? restoreTarget
+          : saveButtonRef.current;
+      target?.focus();
+    });
+  }
+
+  async function confirmPendingSave(): Promise<void> {
+    if (savingRef.current || pendingConfirm === null) return;
+    await executeProposal(pendingConfirm.proposal);
+  }
+
   const handleCategorySelection = (categoryId: string) => {
     if (savingRef.current) return;
     invalidateDraft();
-    setSelectedCategoryId(categoryId);
+    const cents = parseAmountToCents(display);
+    if (
+      cents === null ||
+      cents <= 0 ||
+      detailsInvalid ||
+      !shouldConfirmLargeAmount(cents, settings)
+    ) {
+      setSelectedCategoryId(categoryId);
+    }
     void saveWithCategory(categoryId);
   };
 
@@ -319,13 +410,112 @@ export function QuickLogDrawer() {
     <SheetShell
       open={open}
       onOpenChange={(next) => {
-        if (!next) closeDrawer();
+        if (!next) {
+          setPendingConfirm(null);
+          closeDrawer();
+        }
+      }}
+      onEscapeKeyDown={(event) => {
+        if (pendingConfirm === null) return;
+        event.preventDefault();
+        cancelPendingConfirm();
       }}
       title="Add expense"
       description="Enter an amount, then tap a category or Save"
     >
       {open && <CurrencyEntryGate>
-      <div className="flex flex-col gap-stack-gap px-container-margin pb-4 pt-3">
+      {pendingConfirm !== null && (
+        <section
+          data-testid="large-amount-confirm"
+          aria-labelledby="large-amount-confirm-title"
+          className="flex flex-col gap-4 px-container-margin pb-6 pt-3"
+        >
+          <div className="flex items-start gap-3">
+            <span
+              aria-hidden="true"
+              className="mt-0.5 flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[var(--tint-amber-bg)] text-[var(--tint-amber-fg)]"
+            >
+              <AlertTriangle size={20} strokeWidth={1.75} />
+            </span>
+            <div className="min-w-0 flex-1">
+              <h2
+                id="large-amount-confirm-title"
+                className="text-title font-semibold text-text-primary"
+              >
+                Confirm large expense?
+              </h2>
+              <p className="mt-1 text-body text-text-secondary">
+                This amount meets or exceeds your quick-log confirmation limit.
+              </p>
+            </div>
+          </div>
+
+          <div className="rounded-card border border-hairline bg-card p-card-padding space-y-2.5">
+            <div className="flex items-baseline justify-between gap-3">
+              <span className="text-label uppercase tracking-wider text-text-secondary font-semibold">
+                Amount
+              </span>
+              <span
+                data-testid="large-amount-confirm-amount"
+                className="text-[28px] font-bold leading-none tabular text-text-primary"
+              >
+                <Money
+                  cents={pendingConfirm.proposal.amountCents}
+                  currency={saveCurrency}
+                  precision="exact"
+                />
+              </span>
+            </div>
+            <div className="flex items-center justify-between gap-3 border-t border-hairline pt-2.5 text-body">
+              <span className="text-text-secondary">Category</span>
+              <span
+                data-testid="large-amount-confirm-category"
+                className="font-semibold text-text-primary text-right truncate"
+              >
+                {pendingConfirm.categoryLabel}
+              </span>
+            </div>
+            <div className="flex items-center justify-between gap-3 border-t border-hairline pt-2.5 text-body">
+              <span className="text-text-secondary">Date</span>
+              <span className="font-medium text-text-primary">
+                {pendingConfirm.proposal.date === todayIso
+                  ? `Today · ${format(parseISO(pendingConfirm.proposal.date), "EEE, MMM d")}`
+                  : format(parseISO(pendingConfirm.proposal.date), "EEE, MMM d")}
+              </span>
+            </div>
+          </div>
+
+          <div className="flex flex-col gap-2.5 pt-1">
+            <button
+              type="button"
+              data-testid="large-amount-confirm-save"
+              disabled={saving}
+              aria-busy={saving}
+              onClick={() => void confirmPendingSave()}
+              className="flex min-h-12 w-full items-center justify-center rounded-xl bg-accent px-4 text-body font-semibold text-on-accent shadow-md transition-all active:scale-(--press-scale) disabled:opacity-40"
+            >
+              {saving ? "Saving..." : "Confirm & Save"}
+            </button>
+            <button
+              ref={confirmCancelRef}
+              type="button"
+              data-testid="large-amount-confirm-cancel"
+              disabled={saving}
+              onClick={cancelPendingConfirm}
+              className="flex min-h-11 w-full items-center justify-center rounded-xl border border-hairline bg-card px-4 text-body font-medium text-text-primary transition-colors hover:bg-hairline/40 disabled:opacity-40"
+            >
+              Back to edit
+            </button>
+          </div>
+        </section>
+      )}
+      <div
+        aria-hidden={pendingConfirm !== null || undefined}
+        className={cn(
+          "flex flex-col gap-stack-gap px-container-margin pb-4 pt-3",
+          pendingConfirm !== null && "hidden"
+        )}
+      >
         {/* Date pill + amount display */}
         <div className="flex flex-col items-center">
           <span
@@ -447,6 +637,7 @@ export function QuickLogDrawer() {
 
         <div className="w-full">
           <button
+            ref={saveButtonRef}
             type="button"
             data-testid="quick-log-save-button"
             aria-busy={saving}

@@ -1,10 +1,14 @@
 import { Blob as NodeBlob } from "node:buffer";
 import { beforeEach, describe, expect, it } from "vitest";
-import { DexieRepository } from "@/services/storage/DexieRepository";
+import {
+  CurrencyConversionError,
+  DexieRepository,
+} from "@/services/storage/DexieRepository";
 import {
   getDatabase,
   resetDatabaseForTests,
 } from "@/services/storage/DexieDatabase";
+import { parseCurrencyRate } from "@/utils/money";
 import { parseSnapshot, SchemaValidationError } from "@/utils/validation";
 import type { AppSettings } from "@/types/models";
 
@@ -164,6 +168,121 @@ describe("settings singleton (ADR-15 / FR-SET)", () => {
       status: "enabled",
       decidedAt: "2026-12-04T09:30:00.000Z",
     });
+  });
+
+  it("manages largeAmountConfirmThresholdCents across updates, empty-vault currency switches, conversions, and restores (#20)", async () => {
+    const initial = await repo.getSettings();
+    expect(initial.largeAmountConfirmThresholdCents).toBeUndefined();
+
+    const custom = await repo.updateSettings({
+      largeAmountConfirmThresholdCents: 500_000,
+    });
+    expect(custom.largeAmountConfirmThresholdCents).toBe(500_000);
+
+    // Clearing back to undefined omits the property so currency-aware default resumes.
+    const cleared = await repo.updateSettings({
+      largeAmountConfirmThresholdCents: undefined,
+    });
+    expect("largeAmountConfirmThresholdCents" in cleared).toBe(false);
+    expect(cleared.largeAmountConfirmThresholdCents).toBeUndefined();
+
+    // Reject invalid negative/float values.
+    await expect(
+      repo.updateSettings({ largeAmountConfirmThresholdCents: -10 })
+    ).rejects.toBeInstanceOf(SchemaValidationError);
+    await expect(
+      repo.updateSettings({ largeAmountConfirmThresholdCents: 12.5 })
+    ).rejects.toBeInstanceOf(SchemaValidationError);
+
+    // Empty-vault switch resets non-zero custom threshold to target currency default...
+    await repo.updateSettings({ largeAmountConfirmThresholdCents: 400_000 });
+    const switchedEmpty = await repo.switchEmptyVaultCurrency(
+      { currencyCode: "INR", currencyRevision: (await repo.getSettings()).currencyRevision },
+      "USD"
+    );
+    expect(switchedEmpty?.currencyCode).toBe("USD");
+    expect(switchedEmpty?.largeAmountConfirmThresholdCents).toBeUndefined();
+
+    // ...and direct updateSettings({ currencyCode }) behaves identically while preserving 0 (never).
+    await repo.updateSettings({ largeAmountConfirmThresholdCents: 0 });
+    const switchedZero = await repo.updateSettings({ currencyCode: "EUR" });
+    expect(switchedZero.largeAmountConfirmThresholdCents).toBe(0);
+
+    // Convert non-empty vault with a custom threshold: converts atomically at rate.
+    const cat = await repo.addCategoryNode({
+      name: "Rent",
+      icon: "home",
+      colorHex: "#007AFF",
+      parentId: null,
+      orderIndex: 0,
+    });
+    await repo.addTransaction({
+      amountCents: 100_000,
+      type: "expense",
+      date: "2026-12-01",
+      categoryId: cat.id,
+      isRecurring: false,
+    });
+    await repo.updateSettings({ largeAmountConfirmThresholdCents: 20_000 });
+    const rate = parseCurrencyRate("80")!;
+    const preview = await repo.previewCurrencyConversion({
+      from: "EUR",
+      to: "INR",
+      rate,
+    });
+    const converted = await repo.convertVaultCurrency({
+      from: "EUR",
+      to: "INR",
+      rate,
+      expectedSnapshot: preview.snapshot,
+    });
+    expect(converted.settings.largeAmountConfirmThresholdCents).toBe(1_600_000);
+
+    // Tiny positive custom threshold clamps to 1 minor unit rather than silently turning into 0 (off).
+    await repo.updateSettings({ largeAmountConfirmThresholdCents: 10 });
+    const tinyRate = parseCurrencyRate("0.01")!;
+    const tinyPreview = await repo.previewCurrencyConversion({
+      from: "INR",
+      to: "USD",
+      rate: tinyRate,
+    });
+    const clampedResult = await repo.convertVaultCurrency({
+      from: "INR",
+      to: "USD",
+      rate: tinyRate,
+      expectedSnapshot: tinyPreview.snapshot,
+    });
+    expect(clampedResult.settings.largeAmountConfirmThresholdCents).toBe(1);
+
+    // Overflow rejects without mutating vault currency or existing threshold.
+    await repo.updateSettings({ largeAmountConfirmThresholdCents: 99_000_000_000 });
+    const hugeRate = parseCurrencyRate("10")!;
+    const hugePreview = await repo.previewCurrencyConversion({
+      from: "USD",
+      to: "INR",
+      rate: hugeRate,
+    });
+    await expect(
+      repo.convertVaultCurrency({
+        from: "USD",
+        to: "INR",
+        rate: hugeRate,
+        expectedSnapshot: hugePreview.snapshot,
+      })
+    ).rejects.toBeInstanceOf(CurrencyConversionError);
+    const afterAbort = await repo.getSettings();
+    expect(afterAbort.currencyCode).toBe("USD");
+    expect(afterAbort.largeAmountConfirmThresholdCents).toBe(99_000_000_000);
+
+    // Restore adopts incoming backup's currency-coupled threshold rather than local vault's setting.
+    const backup = await repo.createBackupSnapshot();
+    backup.settings.currencyCode = "GBP";
+    backup.settings.largeAmountConfirmThresholdCents = 75_000;
+    await repo.updateSettings({ largeAmountConfirmThresholdCents: 0 });
+    await repo.restoreFromSnapshot(backup);
+    const restored = await repo.getSettings();
+    expect(restored.currencyCode).toBe("GBP");
+    expect(restored.largeAmountConfirmThresholdCents).toBe(75_000);
   });
 });
 

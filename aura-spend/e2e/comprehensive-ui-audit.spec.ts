@@ -107,12 +107,12 @@ test("Comprehensive UI & User Flow Audit with Full Reports Visual Validation", a
   await dismissOnboardingIfPresent(page);
 
   // Log expenses
-  await logExpense(["1", "3", "7", "5", "2", "0"], 0); // $1375.20
-  await logExpense(["7", "3", "5", "4", "5"], 1);       // $735.45
-  await logExpense(["1", "9", "6", "9", "9"], 2);       // $196.99
-  await logExpense(["1", "6", "2", "8", "0"], 3);       // $162.80
-  await logExpense(["1", "3", "7", "9", "0"], 4);       // $137.90
-  await logExpense(["6", "8", "9", "9"], 5);            // $68.99
+  await logExpense(["1", "3", "7", "5", ".", "2", "0"], 0); // $1375.20
+  await logExpense(["7", "3", "5", ".", "4", "5"], 1);       // $735.45
+  await logExpense(["1", "9", "6", ".", "9", "9"], 2);       // $196.99
+  await logExpense(["1", "6", "2", ".", "8", "0"], 3);       // $162.80
+  await logExpense(["1", "3", "7", ".", "9", "0"], 4);       // $137.90
+  await logExpense(["6", "8", ".", "9", "9"], 5);            // $68.99
 
   // 2. Navigate to Reports
   await page.getByTestId("tab-reports").click();
