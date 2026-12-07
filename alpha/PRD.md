@@ -248,12 +248,12 @@ Acceptance criteria (AC) are testable statements; each FR ships with tests per `
 
 ### 7.2 Week View
 - **FR-WEEK-01** Horizontal 7-day selector synced with month-view selection state.
-- **FR-WEEK-02** Selected day's transactions render chronologically with category icon/color badges, note preview, time.
+- **FR-WEEK-02** Selected day's transactions render chronologically with category icon/color badges, note preview, time. → AMENDED (2026-12-07, issue #22): header retains the single copy-day summary action; rows render without per-row action icon columns and tap through to TransactionEditSheet for editing or two-step deletion (FR-LOG-05).
 - **FR-WEEK-03** Day-total badge per card; empty days show calm placeholder.
 
 ### 7.3 Day Detail Sheet
 - **FR-DAY-01** Opens from any cell tap; drag handle dismisses with spring physics.
-- **FR-DAY-02** Header shows localized long-form date + total-spent pill; body groups by category with per-group subtotal.
+- **FR-DAY-02** Header shows localized long-form date + total-spent pill; body groups by category with per-group subtotal. → AMENDED (2026-12-07, issue #22): header retains copy-day summary (and the conditional keyboard snap toggle when snappable); expense and income rows render without per-row action icon columns and tap through to TransactionEditSheet (FR-LOG-05).
 - **FR-DAY-03** *"Log on this Day"* prefills Quick-Log with that date.
 - **FR-DAY-04** Day Detail sheet exposes a *"View full ledger"* action that closes the sheet and routes to `/ledger`, so the master history is one tap away from any date cell.
 

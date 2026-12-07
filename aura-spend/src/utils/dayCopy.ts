@@ -1,36 +1,17 @@
 import { formatCents, type SupportedCurrency } from "./money";
 import type { GroupedBreakdown } from "./transactionGroups";
-import type { Transaction } from "@/types/models";
 
 /**
- * Plain-text builders for Day-Detail copy (P2-01 redirect).
+ * Plain-text builder for whole-day summary copy (P2-01, #22).
  *
- * Pure functions over integer cents rendered through `formatCents` (I01 —
+ * Pure function over integer cents rendered through `formatCents` (I01 —
  * exact figures, never the fitted cell labels). Kept separate from the
- * drawer so they unit-test without Dexie.
+ * drawer so it unit-tests without Dexie.
  */
 
 function categoryLabel(name: string | null | undefined): string {
   const trimmed = name?.trim();
   return trimmed !== undefined && trimmed !== "" ? trimmed : "Uncategorized";
-}
-
-/**
- * Single transaction: note (when present) · category · amount.
- * Income amounts carry an explicit `+` to match the ledger convention.
- */
-export function buildTransactionCopyText(
-  tx: Pick<Transaction, "amountCents" | "type" | "note">,
-  categoryName: string | null | undefined,
-  currencyCode: SupportedCurrency
-): string {
-  const amount = formatCents(tx.amountCents, currencyCode);
-  const signed = tx.type === "income" ? `+${amount}` : amount;
-  const category = categoryLabel(categoryName);
-  const note = tx.note?.trim();
-  return note !== undefined && note !== ""
-    ? `${note} · ${category} · ${signed}`
-    : `${category} · ${signed}`;
 }
 
 /**

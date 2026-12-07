@@ -1,48 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { buildDayCopyText, buildTransactionCopyText } from "./dayCopy";
+import { buildDayCopyText } from "./dayCopy";
 import type { GroupedBreakdown } from "./transactionGroups";
-
-describe("buildTransactionCopyText", () => {
-  it("renders note · category · amount when a note is present", () => {
-    expect(
-      buildTransactionCopyText(
-        { amountCents: 650, type: "expense", note: "Blue Bottle pour-over" },
-        "Food & Dining",
-        "USD"
-      )
-    ).toBe("Blue Bottle pour-over · Food & Dining · $6.50");
-  });
-
-  it("falls back to category · amount without a note", () => {
-    expect(
-      buildTransactionCopyText(
-        { amountCents: 11800, type: "expense" },
-        "Shopping",
-        "USD"
-      )
-    ).toBe("Shopping · $118.00");
-  });
-
-  it("treats blank notes and missing categories as absent", () => {
-    expect(
-      buildTransactionCopyText(
-        { amountCents: 650, type: "expense", note: "   " },
-        null,
-        "USD"
-      )
-    ).toBe("Uncategorized · $6.50");
-  });
-
-  it("prefixes income with an explicit +", () => {
-    expect(
-      buildTransactionCopyText(
-        { amountCents: 500000, type: "income", note: "Payday" },
-        "Salary",
-        "USD"
-      )
-    ).toBe("Payday · Salary · +$5,000.00");
-  });
-});
 
 describe("buildDayCopyText", () => {
   const breakdown = {
@@ -106,6 +64,36 @@ describe("buildDayCopyText", () => {
         "Friday, August 14, 2026",
         "Income · Salary · +$5,000.00",
         "Total spent · $0.00",
+      ].join("\n")
+    );
+  });
+
+  it("falls back to Uncategorized for missing or blank category names", () => {
+    const withMissingCategories = {
+      expenseGroups: [
+        {
+          category: null,
+          transactions: [],
+          subtotalCents: 1200,
+        },
+        {
+          category: { name: "   " },
+          transactions: [],
+          subtotalCents: 300,
+        },
+      ],
+      incomeGroups: [],
+      expenseTotalCents: 1500,
+      incomeTotalCents: 0,
+    } as unknown as GroupedBreakdown;
+    expect(
+      buildDayCopyText("Friday, August 14, 2026", withMissingCategories, "USD")
+    ).toBe(
+      [
+        "Friday, August 14, 2026",
+        "Uncategorized · $12.00",
+        "Uncategorized · $3.00",
+        "Total spent · $15.00",
       ].join("\n")
     );
   });

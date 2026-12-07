@@ -17,8 +17,6 @@ import { useAppStore } from "@/stores/useAppStore";
 import { Money } from "@/components/common/Money";
 import { buildDayCopyText } from "@/utils/dayCopy";
 import { groupTransactionsByCategory } from "@/utils/transactionGroups";
-import { DayTransactionDeleteAction } from "@/components/common/DayTransactionDeleteAction";
-import { UNDO_WINDOW_MS } from "@/lib/deleteWithUndo";
 
 /** Day Detail full snap (P2-03): natural capped height — today's behavior,
  *  and the default every open lands on so short days never move at all. */
@@ -32,8 +30,9 @@ const DAY_SNAP_FULL: string | number = 1;
  * header pill (integer guarantee proven in transactionGroups.test.ts).
  * "Log on this Day" prefills Quick-Log with this sheet's date (FR-DAY-03).
  *
- * Header copy retains the whole-day summary. Row deletion (#9) requires
- * explicit confirmation and offers five-second Undo; no row swipe handlers.
+ * Header retains the whole-day copy action (#22); tapping any row opens
+ * TransactionEditSheet for editing or two-step deletion (no per-row
+ * action icon columns).
  */
 export function DayDetailDrawer() {
   const activeDrawer = useAppStore((s) => s.activeDrawer);
@@ -47,21 +46,6 @@ export function DayDetailDrawer() {
   const openQuickLog = useAppStore((s) => s.openQuickLog);
   const router = useRouter();
   const openTransactionEditor = useAppStore((s) => s.openTransactionEditor);
-  const [confirmingId, setConfirmingId] = useState<string | null>(null);
-  const headingRef = useRef<HTMLHeadingElement>(null);
-  const [pendingUndo, setPendingUndo] = useState<{ undo: () => void; expiresAt: number } | null>(null);
-  useEffect(() => {
-    setConfirmingId(null);
-    setPendingUndo(null);
-  }, [date]);
-  useEffect(() => {
-    if (pendingUndo === null) return;
-    const timer = setTimeout(() => setPendingUndo(null), Math.max(0, pendingUndo.expiresAt - Date.now()));
-    return () => clearTimeout(timer);
-  }, [pendingUndo]);
-  const offerUndo = (undo: () => void) => {
-    setPendingUndo({ undo, expiresAt: Date.now() + UNDO_WINDOW_MS });
-  };
 
   const breakdown = useMemo(
     () =>
@@ -149,15 +133,6 @@ export function DayDetailDrawer() {
       onOpenChange={(next) => {
         if (!next) closeDrawer();
       }}
-      onEscapeKeyDown={(event) => {
-        if (confirmingId === null) return;
-        // Radix handles Escape in document capture, before row key handlers.
-        event.preventDefault();
-        contentRef.current?.querySelector<HTMLButtonElement>(
-          '[data-testid="day-detail-delete"][aria-expanded="true"]'
-        )?.focus();
-        setConfirmingId(null);
-      }}
       title={`Transactions on ${date}`}
       snapPoints={daySnapPoints}
       activeSnapPoint={snapPoint}
@@ -173,7 +148,7 @@ export function DayDetailDrawer() {
         }}
       >
       <div className="px-card-padding pb-2 pt-3">
-        <h2 ref={headingRef} tabIndex={-1} className="text-title text-text-primary" suppressHydrationWarning>
+        <h2 className="text-title text-text-primary" suppressHydrationWarning>
           {dateLabel}
         </h2>
         <div className="mt-1 flex items-center gap-2">
@@ -220,20 +195,6 @@ export function DayDetailDrawer() {
       </div>
 
       <div className="px-container-margin pb-8">
-        {/* Global toast sits outside Vaul's modal focus/pointer boundary. */}
-        {pendingUndo !== null && (
-          <div role="status" className="mb-stack-gap flex items-center justify-between gap-3 rounded-lg border border-hairline px-3">
-            <span className="text-body text-text-secondary">Transaction deleted</span>
-            <button type="button" className="min-h-11 px-3 text-body font-medium text-accent"
-              onClick={() => {
-                if (Date.now() < pendingUndo.expiresAt) pendingUndo.undo();
-                setPendingUndo(null);
-                headingRef.current?.focus();
-              }}>
-              Undo
-            </button>
-          </div>
-        )}
         {breakdown.expenseGroups.length === 0 &&
         breakdown.incomeGroups.length === 0 ? (
           <p className="py-6 text-center text-body text-text-secondary">
@@ -270,12 +231,12 @@ export function DayDetailDrawer() {
 
                       <ol>
                         {group.transactions.map((tx) => (
-                          <li key={tx.id} className="flex flex-wrap items-center">
+                          <li key={tx.id}>
                             <button
                               type="button"
                               data-testid="day-detail-row"
                               onClick={() => openTransactionEditor(tx.id, "day")}
-                              className="flex min-h-11 min-w-0 flex-1 items-baseline justify-between gap-3 px-3 py-2 pl-12 text-left transition-colors hover:bg-hairline"
+                              className="flex min-h-11 w-full min-w-0 items-baseline justify-between gap-3 px-3 py-2 pl-12 text-left transition-colors hover:bg-hairline"
                             >
                               <span className="row-title text-body text-text-secondary">
                                 {tx.note && tx.note.length > 0
@@ -289,16 +250,6 @@ export function DayDetailDrawer() {
                                 −<Money cents={tx.amountCents} currency={currencyCode} precision="exact" />
                               </span>
                             </button>
-                            <DayTransactionDeleteAction
-                              key={`${date}-${tx.id}`}
-                              transaction={tx}
-                              label={tx.note || group.category?.name || "transaction"}
-                              testId="day-detail-delete"
-                              confirming={confirmingId === tx.id}
-                              onConfirmChange={(next) => setConfirmingId(next ? tx.id : null)}
-                              onDeleted={() => headingRef.current?.focus()}
-                              onUndoReady={offerUndo}
-                            />
                           </li>
                         ))}
                       </ol>
@@ -313,12 +264,12 @@ export function DayDetailDrawer() {
                 <ol className="mt-stack-gap overflow-hidden rounded-card border border-hairline bg-card">
                   {breakdown.incomeGroups.flatMap((group) =>
                     group.transactions.map((tx) => (
-                      <li key={tx.id} className="flex flex-wrap items-center">
+                      <li key={tx.id}>
                         <button
                           type="button"
-                            data-testid="day-detail-row-income"
-                            onClick={() => openTransactionEditor(tx.id, "day")}
-                          className="flex min-h-11 min-w-0 flex-1 items-center justify-between gap-3 px-3 py-2.5 text-left transition-colors hover:bg-hairline"
+                          data-testid="day-detail-row-income"
+                          onClick={() => openTransactionEditor(tx.id, "day")}
+                          className="flex min-h-11 w-full min-w-0 items-center justify-between gap-3 px-3 py-2.5 text-left transition-colors hover:bg-hairline"
                         >
                           <span className="row-title text-body text-text-secondary">
                             Income · {group.category?.name ?? "Uncategorized"}
@@ -327,16 +278,6 @@ export function DayDetailDrawer() {
                             +<Money cents={tx.amountCents} currency={currencyCode} precision="exact" />
                           </span>
                         </button>
-                        <DayTransactionDeleteAction
-                          key={`${date}-${tx.id}`}
-                          transaction={tx}
-                          label={tx.note || group.category?.name || "transaction"}
-                          testId="day-detail-delete"
-                          confirming={confirmingId === tx.id}
-                          onConfirmChange={(next) => setConfirmingId(next ? tx.id : null)}
-                          onDeleted={() => headingRef.current?.focus()}
-                          onUndoReady={offerUndo}
-                        />
                       </li>
                     ))
                   )}

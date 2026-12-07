@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useMemo } from "react";
 import { format, parseISO } from "date-fns";
 import { useRouter } from "next/navigation";
 import { ArrowRight, CalendarDays, Copy, Plus } from "lucide-react";
@@ -16,7 +16,6 @@ import { Money } from "@/components/common/Money";
 import { GlassButton } from "@/components/common/GlassButton";
 import { buildDayCopyText } from "@/utils/dayCopy";
 import { groupTransactionsByCategory } from "@/utils/transactionGroups";
-import { DayTransactionDeleteAction } from "@/components/common/DayTransactionDeleteAction";
 
 /**
  * Chronological timeline for the selected day (PRD FR-WEEK-02/03 ·
@@ -25,8 +24,9 @@ import { DayTransactionDeleteAction } from "@/components/common/DayTransactionDe
  * ledger link mirrors the day drawer's "View full ledger" (RC6-03 parity:
  * week users get the same ledger reachability as month users).
  *
- * Header copy retains the whole-day summary. Row deletion (#9) requires
- * explicit confirmation and offers five-second Undo; no row swipe handlers.
+ * Header keeps the single copy-day action (#22); tapping any row opens
+ * TransactionEditSheet for editing or two-step deletion (no per-row
+ * action icon columns or row swipe handlers).
  */
 export function DayTimeline() {
   const router = useRouter();
@@ -36,9 +36,6 @@ export function DayTimeline() {
   const settings = useLiveSettings();
   const openQuickLog = useAppStore((s) => s.openQuickLog);
   const openTransactionEditor = useAppStore((s) => s.openTransactionEditor);
-  const [confirmingId, setConfirmingId] = useState<string | null>(null);
-  const headingRef = useRef<HTMLHeadingElement>(null);
-  useEffect(() => { setConfirmingId(null); }, [activeDate]);
 
   // Grouped day summary for the header copy (memoized per dataset change,
   // same discipline as CalendarGrid's band resolution). This useMemo MUST
@@ -98,7 +95,7 @@ export function DayTimeline() {
   return (
     <section aria-label={`Transactions on ${activeDate}`} className="mt-section-margin">
       <header className="mb-stack-gap flex items-baseline justify-between gap-2">
-        <h3 ref={headingRef} tabIndex={-1} className="text-label uppercase text-text-secondary" suppressHydrationWarning>
+        <h3 className="text-label uppercase text-text-secondary" suppressHydrationWarning>
           {dateLabel}
         </h3>
         <div className="flex items-center gap-1">
@@ -167,12 +164,12 @@ export function DayTimeline() {
               const Icon = categoryIcon(category?.icon);
               const isExpense = tx.type === "expense";
               return (
-                <li key={tx.id} className={(index > 0 ? "border-t border-hairline " : "") + "flex flex-wrap items-center"}>
+                <li key={tx.id} className={index > 0 ? "border-t border-hairline" : undefined}>
                   <button
                     type="button"
                     onClick={() => openTransactionEditor(tx.id, "day")}
                     data-testid="timeline-row"
-                    className="flex min-w-0 flex-1 items-center gap-3 px-card-padding py-3 text-left transition-colors hover:bg-hairline"
+                    className="flex min-h-11 w-full min-w-0 items-center gap-3 px-card-padding py-3 text-left transition-colors hover:bg-hairline"
                   >
                     <span
                       aria-hidden="true"
@@ -206,15 +203,6 @@ export function DayTimeline() {
                       <Money cents={tx.amountCents} currency={currencyCode} precision="exact" />
                     </span>
                   </button>
-                  <DayTransactionDeleteAction
-                    key={`${activeDate}-${tx.id}`}
-                    transaction={tx}
-                    label={tx.note || category?.name || "transaction"}
-                    testId="timeline-delete"
-                    confirming={confirmingId === tx.id}
-                    onConfirmChange={(next) => setConfirmingId(next ? tx.id : null)}
-                    onDeleted={() => headingRef.current?.focus()}
-                  />
                 </li>
               );
             })}
