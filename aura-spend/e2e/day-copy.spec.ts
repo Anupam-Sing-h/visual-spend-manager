@@ -1,40 +1,23 @@
 import { expect, test, type Page } from "@playwright/test";
-import { confirmCurrencyIfPresent, dismissOnboardingIfPresent, openQuickLogDrawer } from "./helpers";
+import {
+  dismissOnboardingIfPresent,
+  openQuickLogDrawer,
+  waitForTaxonomySeed,
+} from "./helpers";
 
-/** Header copy and confirmed row deletion (#9). */
+/** Header copy and row tap-through edit/delete (#22). */
 test.use({
+  viewport: { width: 360, height: 844 },
   contextOptions: {
     permissions: ["clipboard-read", "clipboard-write"],
   },
 });
 
-async function seedDayWithOneLog(page: Page) {
-  await page.goto("/");
-  await expect(page.getByTestId("calendar-grid")).toBeVisible();
-  await dismissOnboardingIfPresent(page);
-
-  // Fresh vault needs a category: create one via the manager.
-  await page.getByTestId("tab-categories").click();
-  await page.waitForURL((url) => url.pathname === "/categories");
-  await expect(page.getByTestId("manager-root")).toBeVisible();
-  await page.getByTestId("categories-create-fab").click();
-  await expect(page.getByTestId("category-edit-drawer")).toBeVisible();
-  await confirmCurrencyIfPresent(page, page.getByTestId("drawer-name"));
-  await page.getByTestId("drawer-name").fill("Copy Coffee");
-  await page.getByTestId("drawer-save").click();
-  await expect(page.getByTestId("category-edit-drawer")).toBeHidden({
-    timeout: 5000,
-  });
-
-  // Back to calendar, log $42.50 via the 2-tap flow (defaults to today).
-  await page.getByTestId("tab-calendar").click();
-  await page.waitForURL((url) => url.pathname === "/");
-  await expect(page.getByTestId("calendar-grid")).toBeVisible();
+async function logExpense(page: Page, keys: readonly string[]) {
   await openQuickLogDrawer(page);
-  await page.getByTestId("key-4").click();
-  await page.getByTestId("key-2").click();
-  await page.getByTestId("key-.").click();
-  await page.getByTestId("key-5").click();
+  for (const key of keys) {
+    await page.getByTestId(`key-${key}`).click();
+  }
   const chipCount = await page.getByTestId("leaf-chip").count();
   if (chipCount > 0) {
     await page.getByTestId("leaf-chip").first().click();
@@ -46,8 +29,17 @@ async function seedDayWithOneLog(page: Page) {
   await expect(page.getByTestId("sheet-content")).toBeHidden({
     timeout: 5000,
   });
+}
 
-  // Open today's Day Detail by tapping its cell.
+async function seedDayWithTwoLogs(page: Page) {
+  await page.goto("/");
+  await expect(page.getByTestId("calendar-grid")).toBeVisible();
+  await dismissOnboardingIfPresent(page);
+  await waitForTaxonomySeed(page);
+
+  await logExpense(page, ["4", "2", ".", "5"]);
+  await logExpense(page, ["1", "8", ".", "2", "5"]);
+
   await page
     .locator('[data-testid="day-cell"][data-today="true"]')
     .click();
@@ -56,34 +48,72 @@ async function seedDayWithOneLog(page: Page) {
   });
 }
 
-test.describe("day-detail copy", () => {
-  test("header icon copies the day summary with total", async ({ page }) => {
-    await seedDayWithOneLog(page);
+test.describe("day-detail copy and row actions (#22)", () => {
+  test("360px: header icon copies summary and rows have no trailing action columns", async ({
+    page,
+  }) => {
+    await seedDayWithTwoLogs(page);
+
+    const rows = page.getByTestId("day-detail-row");
+    await expect(rows).toHaveCount(2);
+    await expect(page.getByTestId("day-detail-delete")).toHaveCount(0);
+    await expect(page.getByTestId("day-detail-copy")).toHaveCount(0);
+
+    for (let index = 0; index < 2; index++) {
+      await expect(rows.nth(index).locator("..").locator("button")).toHaveCount(1);
+      const box = await rows.nth(index).boundingBox();
+      expect(box).not.toBeNull();
+      expect(box!.height).toBeGreaterThanOrEqual(44);
+    }
+
+    const overflow = await page.evaluate(
+      () => document.documentElement.scrollWidth > window.innerWidth
+    );
+    expect(overflow).toBe(false);
 
     await page.getByTestId("copy-day-summary").click();
     const pasted = await page.evaluate(() =>
       navigator.clipboard.readText()
     );
-    // The 2-tap flow logs to the boot-seeded first leaf (Groceries) in the
-    // vault default currency — match loosely across currency defaults.
-    expect(pasted).toMatch(/Groceries · .*42\.50/);
-    expect(pasted).toMatch(/Total spent · .*42\.50/);
+    expect(pasted).toMatch(/Groceries · .*60\.75/);
+    expect(pasted).toMatch(/Total spent · .*60\.75/);
   });
 
-  test("row deletion requires confirmation and Undo restores the row", async ({ page }) => {
-    await seedDayWithOneLog(page);
+  test("keyboard row activation routes to TransactionEditSheet for 2-tap delete and Undo", async ({
+    page,
+  }) => {
+    await seedDayWithTwoLogs(page);
     const rows = page.getByTestId("day-detail-row");
-    await expect(rows).toHaveCount(1);
-    await page.getByTestId("day-detail-delete").click();
-    await expect(rows).toHaveCount(1);
+    await expect(rows).toHaveCount(2);
+
+    await rows.first().focus();
+    await expect(rows.first()).toBeFocused();
+    await page.keyboard.press("Enter");
+    await expect(page.getByTestId("edit-save")).toBeVisible({ timeout: 10000 });
+
+    await page.getByTestId("delete-start").click();
     await page.getByRole("button", { name: "Keep it", exact: true }).click();
-    await expect(rows).toHaveCount(1);
-    await page.getByTestId("day-detail-delete").click();
-    await page.getByRole("button", { name: "Confirm delete", exact: true }).click();
-    await expect(rows).toHaveCount(0);
-    await page.getByTestId("sheet-content").getByRole("button", { name: "Undo", exact: true }).click();
-    await expect(rows).toHaveCount(1);
-    await expect(rows.first()).toContainText("42.50");
+    await expect(page.getByTestId("edit-save")).toBeVisible();
+
+    await page.getByTestId("delete-start").click();
+    await page.getByTestId("delete-confirm-yes").click();
+    await expect(page.getByTestId("sheet-content")).toBeHidden({
+      timeout: 5000,
+    });
+
+    await page
+      .locator("[data-sonner-toast]")
+      .filter({ hasText: "Expense deleted" })
+      .getByRole("button", { name: "Undo", exact: true })
+      .click();
+
+    await page
+      .locator('[data-testid="day-cell"][data-today="true"]')
+      .click();
+    await expect(page.getByTestId("sheet-content")).toBeVisible({
+      timeout: 10000,
+    });
+    await expect(rows).toHaveCount(2);
     await expect(page.getByTestId("copy-day-summary")).toBeVisible();
   });
 });

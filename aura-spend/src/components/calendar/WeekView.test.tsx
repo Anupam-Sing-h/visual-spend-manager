@@ -398,7 +398,7 @@ describe("DayTimeline (S03-T05)", () => {
     expect(pushMock).toHaveBeenCalledWith("/ledger");
   });
 
-  describe("copy (P2-01 redirect)", () => {
+  describe("copy and row actions (P2-01, #22)", () => {
     beforeEach(() => {
       copyTextMock.mockClear();
       copyTextMock.mockResolvedValue(true);
@@ -446,67 +446,38 @@ describe("DayTimeline (S03-T05)", () => {
       );
     });
 
-    it("row deletion requires confirmation, updates totals and supports exact Undo", async () => {
-      const user = userEvent.setup();
-      await seedTwoExpenses();
-      const snapshot = await repo.getTransactionsByDate(TODAY);
-      render(<DayTimeline />);
-      const buttons = await waitFor(() => screen.getAllByTestId("timeline-delete"));
-      expect(buttons).toHaveLength(2);
-      expect(screen.queryByTestId("timeline-copy")).not.toBeInTheDocument();
-      await user.click(buttons[0]!);
-      expect(await repo.getTransactionsByDate(TODAY)).toEqual(snapshot);
-      await user.click(screen.getByRole("button", { name: "Keep it" }));
-      expect(await repo.getTransactionsByDate(TODAY)).toEqual(snapshot);
-      expect(buttons[0]).toHaveFocus();
-      await user.click(buttons[0]!);
-      await user.click(screen.getByRole("button", { name: "Confirm delete" }));
-      await waitFor(async () => expect(await repo.getTransactionsByDate(TODAY)).toHaveLength(1), { timeout: 10000 });
-      await waitFor(() => expect(screen.getAllByTestId("timeline-delete")).toHaveLength(1), { timeout: 10000 });
-      expect(screen.getByRole("heading", { level: 3 }).closest("header")!.textContent).toContain("2.75");
-      const call = toastMock.mock.calls.find(([message]) => message === "Expense deleted")!;
-      expect(call[1].duration).toBe(5000);
-      await act(async () => { call[1].action.onClick(); });
-      await waitFor(async () => {
-        const restored = await repo.getTransactionsByDate(TODAY);
-        expect(restored.map(({ version, updatedAt, ...row }) => { void version; void updatedAt; return row; }))
-          .toEqual(snapshot.map(({ version, updatedAt, ...row }) => { void version; void updatedAt; return row; }));
-      }, { timeout: 10000 });
-      await waitFor(() => expect(screen.getAllByTestId("timeline-delete")).toHaveLength(2), { timeout: 10000 });
-      expect(copyTextMock).not.toHaveBeenCalled();
-    });
-
-    it("only one row confirms at a time and editing remains available", async () => {
+    it("keeps a single header action, omits per-row icon columns, and opens TransactionEditSheet on keyboard activation", async () => {
       const user = userEvent.setup();
       await seedTwoExpenses();
       const transactions = await repo.getTransactionsByDate(TODAY);
       render(<DayTimeline />);
-      const buttons = await waitFor(() => screen.getAllByTestId("timeline-delete"));
-      await user.click(buttons[0]!);
-      await user.click(buttons[1]!);
-      expect(screen.getAllByRole("button", { name: "Confirm delete" })).toHaveLength(1);
-      expect(buttons[0]).toHaveAttribute("aria-expanded", "false");
-      expect(buttons[1]).toHaveAttribute("aria-expanded", "true");
-      await user.keyboard("{Escape}");
-      expect(screen.queryByRole("button", { name: "Confirm delete" })).not.toBeInTheDocument();
-      expect(await repo.getTransactionsByDate(TODAY)).toEqual(transactions);
-      await user.click(screen.getAllByTestId("timeline-row")[0]!);
-      expect(useAppStore.getState().activeDrawer?.name).toBe("edit-transaction");
+
+      const copyBtn = await waitFor(() => screen.getByTestId("timeline-copy-day"));
+      const rows = screen.getAllByTestId("timeline-row");
+      expect(rows).toHaveLength(2);
+      expect(screen.queryAllByTestId("timeline-delete")).toHaveLength(0);
+      expect(screen.queryByTestId("timeline-copy")).not.toBeInTheDocument();
+
+      // Strictly one button in the day header (copy day summary).
+      expect(copyBtn.closest("header")!.querySelectorAll("button")).toHaveLength(1);
+
+      // Every row item exposes one full-width 44pt button with no trailing action icons.
+      for (const row of rows) {
+        expect(row.className).toContain("min-h-11");
+        expect(row.closest("li")!.querySelectorAll("button")).toHaveLength(1);
+      }
+
+      rows[0]!.focus();
+      expect(rows[0]).toHaveFocus();
+      await user.keyboard("{Enter}");
+      expect(useAppStore.getState().activeDrawer).toEqual({
+        name: "edit-transaction",
+        transactionId: transactions[0]!.id,
+        origin: "day",
+      });
     });
 
-    it("changing the selected day clears pending confirmation", async () => {
-      const user = userEvent.setup();
-      await seedTwoExpenses();
-      render(<DayTimeline />);
-      await user.click((await waitFor(() => screen.getAllByTestId("timeline-delete")))[0]!);
-      act(() => useAppStore.getState().setActiveDate("2026-08-15"));
-      await waitFor(() => expect(screen.queryByRole("button", { name: "Confirm delete" })).not.toBeInTheDocument());
-      act(() => useAppStore.getState().setActiveDate(TODAY));
-      await waitFor(() => expect(screen.getAllByTestId("timeline-delete").length).toBeGreaterThan(0));
-      expect(screen.queryByRole("button", { name: "Confirm delete" })).not.toBeInTheDocument();
-    });
-
-    it("empty day shows no copy affordances", async () => {
+    it("empty day shows no copy or row-action affordances", async () => {
       render(<DayTimeline />);
       await waitFor(() => screen.getByTestId("timeline-empty-cta"));
       expect(screen.queryByTestId("timeline-copy-day")).not.toBeInTheDocument();
