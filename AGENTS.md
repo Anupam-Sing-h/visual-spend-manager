@@ -5,7 +5,7 @@ AuraSpend is a calendar-centric personal expense PWA. Phase 1 runs fully offline
 ## Start here
 
 1. Check the current branch, worktree, working changes and staged files. Preserve unrelated work. Recheck immediately before any authorized commit.
-2. For unfinished work or a new issue, read [the latest known handoff](alpha/HANDOFF_2026-12-04_ISSUES_17_26_27_CLOSEOUT.md) and any newer relevant handoff. Verify its claims against live Git state. A next-chat prompt authorizes research and a written plan only.
+2. For unfinished work or a new issue, read [the latest known handoff](alpha/HANDOFF_2026-12-10_ISSUES_20_23_DEP61_CLOSEOUT.md) and any newer relevant handoff. Verify its claims against live Git state. A next-chat prompt authorizes research and a written plan only.
 3. Use the document index below to read only the references relevant to the task. Resolve product and engineering conflicts in this order: PRD, TECH_STACK, DEVOPS, sprint files, then design references. Handoffs and reports record evidence; they do not replace those specifications or grant new approval.
 4. Before implementing a feature, delegate scoped research into existing behavior, the proposal and affected dependencies. Present a written plan and obtain explicit owner approval. Surface unresolved decisions and ADR prerequisites; only the owner can rescope them.
 
@@ -104,7 +104,8 @@ Start with the latest relevant handoff, then follow predecessors only as needed.
 
 | Topic | Handoffs and prompts |
 | --- | --- |
-| Current issues #17, #26, #27, and #5/#11/#18/#21 audit closeout | [2026-12-04 issues and backlog audit closeout](alpha/HANDOFF_2026-12-04_ISSUES_17_26_27_CLOSEOUT.md) |
+| Current issues #20, #23, Dependabot #61 closeout, and open PR #70 state | [2026-12-10 issues #20, #23, and Dependabot #61 closeout](alpha/HANDOFF_2026-12-10_ISSUES_20_23_DEP61_CLOSEOUT.md) |
+| Earlier issues #17, #26, #27, and #5/#11/#18/#21 audit closeout | [2026-12-04 issues and backlog audit closeout](alpha/HANDOFF_2026-12-04_ISSUES_17_26_27_CLOSEOUT.md) |
 | CI sharding, Dependabot #59/#60, and Issue #56 soak closeout | [2026-12-02 CI and dependency closeout](alpha/HANDOFF_2026-12-02_CI_DEPS_CLOSEOUT.md) |
 | Seed-taxonomy closeout and merged CI evidence | [2026-12-02 seed handoff](alpha/HANDOFF_2026-12-02_ISSUE_56_SEED.md) |
 | Row-title closeout and merged CI evidence | [2026-12-01 row-title handoff](alpha/HANDOFF_2026-12-01_ISSUE_16_ROWTITLE.md) |
