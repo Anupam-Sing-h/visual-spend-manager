@@ -17,7 +17,7 @@ const copyTextMock = vi.hoisted(() =>
 );
 vi.mock("@/lib/clipboard", () => ({ copyText: copyTextMock }));
 const toastMock = vi.hoisted(() => vi.fn());
-vi.mock("sonner", () => ({ toast: toastMock }));
+vi.mock("@/lib/toast", () => ({ toast: toastMock }));
 import { CalendarModeToggle } from "./CalendarModeToggle";
 import { DayTimeline } from "./DayTimeline";
 import { WeekStrip } from "./WeekStrip";

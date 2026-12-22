@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useRef, useState } from "react";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import { SheetShell } from "./SheetShell";
 import { CurrencyEntryGate } from "@/components/onboarding/CurrencyEntryGate";
 import { Money } from "@/components/common/Money";

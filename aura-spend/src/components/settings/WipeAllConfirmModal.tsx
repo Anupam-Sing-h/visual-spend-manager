@@ -5,6 +5,7 @@ import { AlertTriangle, Trash2, X } from "lucide-react";
 import { GlassButton } from "@/components/common/GlassButton";
 import { useHapticFeedback } from "@/hooks/useHapticFeedback";
 import { useRepository } from "@/components/providers/StorageProvider";
+import { NoticeHost } from "@/components/providers/NoticeHost";
 
 interface WipeAllConfirmModalProps {
   isOpen: boolean;
@@ -61,7 +62,7 @@ export function WipeAllConfirmModal({
       aria-labelledby="wipe-modal-title"
       className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-in fade-in duration-200"
     >
-      <div className="relative w-full max-w-md rounded-hero border border-coral/40 bg-card p-6 shadow-2xl">
+      <div className="relative max-h-[calc(100dvh-2rem)] w-full max-w-md overflow-y-auto rounded-hero border border-coral/40 bg-card p-6 shadow-2xl">
         <button
           type="button"
           onClick={onClose}
@@ -85,6 +86,8 @@ export function WipeAllConfirmModal({
             </p>
           </div>
         </div>
+
+        <NoticeHost scope="overlay" className="mb-4" />
 
         <div className="p-3 rounded-card bg-coral/10 border border-coral/30 text-coral text-xs mb-4 flex items-start gap-2">
           <AlertTriangle size={18} className="shrink-0 mt-0.5" />

@@ -122,17 +122,17 @@ export function DayDetailDrawer() {
     }
   };
 
-  // sonner rides a dynamic import (AppToaster pattern, I21): the toast
-  // surface stays out of this drawer chunk until a copy actually happens.
-  // copyText never throws (failures return false); only the dynamic import
-  // can reject (offline chunk load) — then no toast surface exists either.
+  // The notice shim rides a dynamic import; copy feedback renders in the
+  // sheet-scoped in-flow NoticeHost inside SheetShell. copyText never throws
+  // (failures return false); only the dynamic import can reject (offline
+  // chunk load) — then no notice is posted.
   const handleCopyDay = () => {
     void (async () => {
       try {
         const ok = await copyText(
           buildDayCopyText(dateLabel, breakdown, currencyCode)
         );
-        const { toast } = await import("sonner");
+        const { toast } = await import("@/lib/toast");
         toast(
           ok ? "Copied day summary" : "Copy failed — clipboard access was blocked"
         );

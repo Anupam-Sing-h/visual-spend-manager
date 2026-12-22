@@ -104,8 +104,8 @@ export function LedgerView() {
     haptics.error();
     void (async () => {
       try {
-        // Sonner first: never delete without an undo surface to report on.
-        const { toast } = await import("sonner");
+        // Notice surface first: never delete without an undo surface.
+        const { toast } = await import("@/lib/toast");
         const repository = await getRepository();
         deleteWithUndo(repository, tx, { toast });
       } catch {

@@ -26,6 +26,7 @@ import { LinearTreeGraph } from "@/components/tree/LinearTreeGraph";
 import { CategoryIconBadge } from "./CategoryIconBadge";
 import { FloatingActionButton } from "@/components/navigation/FloatingActionButton";
 import { PageHeader } from "@/components/layout/PageHeader";
+import { NoticeHost } from "@/components/providers/NoticeHost";
 import { SegmentedTabs } from "@/components/layout/SegmentedTabs";
 import { formatMonthLabel } from "@/components/reports/ReportsHome";
 import { useAppStore } from "@/stores/useAppStore";
@@ -337,6 +338,8 @@ export function CategoryManagerView() {
           />
         }
       />
+
+      <NoticeHost />
 
       <section className="rounded-card border border-hairline bg-card p-card-padding" aria-label="Month budget and category targets">
         <button type="button" onClick={() => openBudget(monthKey)} className="min-h-11 text-body font-semibold text-accent">

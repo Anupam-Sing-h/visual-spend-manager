@@ -36,7 +36,7 @@ test("ledger saves a 5-to-20 edit once, reports the budget crossing, and persist
   await page.getByTestId("edit-save").click();
   await expect(page.getByTestId("edit-save")).toHaveCount(0, { timeout: 15000 });
   await expect(page.getByTestId("overspend-confirm")).toHaveCount(0);
-  const notice = page.locator("[data-sonner-toast]").filter({ hasText: "over budget" });
+  const notice = page.locator("[data-notice]").filter({ hasText: "over budget" });
   await expect(notice).toHaveCount(1, { timeout: 15000 });
   await expect(notice).toContainText("₹10.00");
   await expect(row).toHaveCount(1);

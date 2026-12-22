@@ -77,7 +77,7 @@ test.describe("#20 threshold-gated large-amount confirmation", () => {
     await page.getByTestId("large-amount-confirm-save").click();
 
     await expect(page.getByTestId("sheet-content")).toBeHidden({ timeout: 15000 });
-    await expect(page.locator("[data-sonner-toast]").first()).toBeVisible({ timeout: 10000 });
+    await expect(page.locator("[data-notice]").first()).toBeVisible({ timeout: 10000 });
     expect(await readTodayExpenseCount(page)).toBe(2);
   });
 

@@ -5,6 +5,7 @@ import { Archive, Pencil, Trash2 } from "lucide-react";
 import { BudgetBar } from "@/components/categories/BudgetBar";
 import { CategoryIconBadge } from "@/components/categories/CategoryIconBadge";
 import { useRepository } from "@/components/providers/StorageProvider";
+import { NoticeHost } from "@/components/providers/NoticeHost";
 import type { SupportedCurrency } from "@/utils/money";
 import { Money } from "@/components/common/Money";
 import { budgetProgress } from "@/utils/budgetProgress";
@@ -56,6 +57,11 @@ export function NodeInspectorSheet({
               aria-hidden="true"
             />
           </div>
+
+          <NoticeHost
+            scope="overlay"
+            className="shrink-0 px-container-margin pt-2"
+          />
 
           <div className="flex items-center gap-1 px-container-margin pt-2 text-label uppercase text-text-secondary">
             {segments.map((seg, i) => (

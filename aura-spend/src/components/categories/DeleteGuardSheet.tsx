@@ -5,6 +5,7 @@ import { Drawer } from "vaul";
 import { AlertTriangle, ArrowRightLeft, FolderInput } from "lucide-react";
 import { cn } from "@/lib/cn";
 import { useRepository } from "@/components/providers/StorageProvider";
+import { NoticeHost } from "@/components/providers/NoticeHost";
 import { useLiveCategoryReferenceCount } from "@/services/storage/live";
 import type { CategoryTreeItem, UUID } from "@/types/models";
 import { collectSubtreeIds } from "@/utils/categoryTree";
@@ -131,6 +132,10 @@ export function DeleteGuardSheet({
           <div className="flex justify-center pt-3">
             <div className="h-1.5 w-12 rounded-full bg-hairline" aria-hidden="true" />
           </div>
+          <NoticeHost
+            scope="overlay"
+            className="shrink-0 px-container-margin pt-2"
+          />
           <div className="flex items-center justify-between border-b border-hairline px-container-margin py-3">
             <Drawer.Title className="text-title text-text-primary">
               Delete “{node.name}”

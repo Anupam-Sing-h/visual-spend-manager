@@ -36,7 +36,7 @@ export function UpdateToast() {
     if (hasShownToastRef.current) return;
 
     let alive = true;
-    void import("sonner")
+    void import("@/lib/toast")
       .then(({ toast }) => {
         if (!alive || hasShownToastRef.current) return;
         hasShownToastRef.current = true;

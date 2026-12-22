@@ -12,7 +12,7 @@ const copyTextMock = vi.hoisted(() =>
 );
 vi.mock("@/lib/clipboard", () => ({ copyText: copyTextMock }));
 const toastMock = vi.hoisted(() => vi.fn());
-vi.mock("sonner", () => ({ toast: toastMock }));
+vi.mock("@/lib/toast", () => ({ toast: toastMock }));
 import { DayDetailDrawer } from "./DayDetailDrawer";
 import { resetDatabaseForTests } from "@/services/storage/DexieDatabase";
 import { DexieRepository } from "@/services/storage/DexieRepository";
@@ -294,8 +294,10 @@ describe("DayDetailDrawer (S03-T06)", () => {
       await waitFor(async () => expect(await repo.getTransactionsByDate(TODAY)).toHaveLength(3), { timeout: 10000 });
       await waitFor(() => expect(screen.getAllByTestId("day-detail-delete")).toHaveLength(3), { timeout: 10000 });
       expect(screen.getByText("Spent").closest("span")!.textContent).toContain("$24.50");
-      const call = toastMock.mock.calls.find(([message]) => message === "Expense deleted")!;
-      expect(call[1].duration).toBe(5000);
+      // The drawer owns its inline Undo; no duplicate global notice is posted.
+      expect(
+        toastMock.mock.calls.find(([message]) => message === "Expense deleted")
+      ).toBeUndefined();
       await user.click(screen.getByRole("button", { name: "Undo" }));
       expect(screen.queryByRole("button", { name: "Undo" })).not.toBeInTheDocument();
       await waitFor(async () => {

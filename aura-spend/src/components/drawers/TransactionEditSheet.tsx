@@ -31,7 +31,7 @@ import {
 } from "@/services/storage/live";
 import { deleteWithUndo } from "@/lib/deleteWithUndo";
 import { useHapticFeedback } from "@/hooks/useHapticFeedback";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import { parseAmountToCents } from "@/utils/money";
 import type { Transaction } from "@/types/models";
 import { savedOverspendNotice } from "@/lib/overspendNotice";

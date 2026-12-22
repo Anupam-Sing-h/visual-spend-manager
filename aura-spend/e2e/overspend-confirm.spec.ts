@@ -34,7 +34,7 @@ test.describe("saved overspend notice (#21)", () => {
     await page.getByTestId("quick-log-save-button").click();
     await expect(page.getByTestId("sheet-content")).toBeHidden({ timeout: 10000 });
     await expect(page.getByTestId("overspend-confirm")).toHaveCount(0);
-    const notice = page.locator("[data-sonner-toast]").filter({ hasText: "over budget" });
+    const notice = page.locator("[data-notice]").filter({ hasText: "over budget" });
     await expect(notice).toHaveCount(1, { timeout: 10000 });
     await expect(notice).toContainText("200.00");
     await expect(notice.getByRole("button", { name: "Undo", exact: true })).toBeVisible();

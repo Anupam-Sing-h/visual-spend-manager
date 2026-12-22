@@ -18,7 +18,8 @@ import { WipeAllConfirmModal } from "@/components/settings/WipeAllConfirmModal";
 import { useLiveSettings, useLiveAllTransactions, useLiveCategories } from "@/services/storage/live";
 import { getStorageEstimate, type StorageEstimateResult, requestStoragePersistence } from "@/utils/storagePersistence";
 import { format, parseISO } from "date-fns";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
+import { NoticeHost } from "@/components/providers/NoticeHost";
 
 export default function BackupVaultPage() {
   const settings = useLiveSettings();
@@ -81,6 +82,8 @@ export default function BackupVaultPage() {
         </h1>
         <div className="w-16" />
       </header>
+
+      <NoticeHost className="mb-6" />
 
       <div className="space-y-6">
         {/* Vault Status Hero Card */}

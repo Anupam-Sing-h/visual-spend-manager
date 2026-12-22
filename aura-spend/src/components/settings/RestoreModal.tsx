@@ -18,6 +18,7 @@ import {
   SnapshotValidationError,
 } from "@/utils/validation";
 import { useRepository } from "@/components/providers/StorageProvider";
+import { NoticeHost } from "@/components/providers/NoticeHost";
 import type { BackupSnapshotData } from "@/types/models";
 
 interface RestoreModalProps {
@@ -173,7 +174,7 @@ export function RestoreModal({
       aria-labelledby="restore-modal-title"
       className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-in fade-in duration-200"
     >
-      <div className="relative w-full max-w-md rounded-hero border border-hairline bg-card p-6 shadow-2xl">
+      <div className="relative max-h-[calc(100dvh-2rem)] w-full max-w-md overflow-y-auto rounded-hero border border-hairline bg-card p-6 shadow-2xl">
         <button
           type="button"
           onClick={handleClose}
@@ -201,6 +202,8 @@ export function RestoreModal({
             </p>
           </div>
         </div>
+
+        <NoticeHost scope="overlay" className="mb-4" />
 
         {/* STEP 1: Upload Dropzone */}
         {step === "upload" && (

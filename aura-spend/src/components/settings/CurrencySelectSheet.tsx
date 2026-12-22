@@ -9,6 +9,7 @@ import {
 } from "@/utils/money";
 import type { CurrencyConversionPreview } from "@/services/storage/IExpenseRepository";
 import { useRepository } from "@/components/providers/StorageProvider";
+import { NoticeHost } from "@/components/providers/NoticeHost";
 import { useLiveSettings } from "@/services/storage/live";
 
 interface CurrencySelectSheetProps {
@@ -321,6 +322,7 @@ export function CurrencySelectSheet({
         onClick={(event) => event.stopPropagation()}
         className={embedded ? "w-full px-container-margin py-6" : "w-full max-h-[90dvh] overflow-y-auto overscroll-contain sm:max-w-md rounded-t-hero sm:rounded-hero border border-hairline bg-card p-6 shadow-2xl animate-in slide-in-from-bottom-5 duration-200"}
       >
+        {!embedded && <NoticeHost scope="overlay" className="mb-4" />}
         <div className="flex items-center justify-between mb-4">
           <h2
             id="currency-sheet-title"

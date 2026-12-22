@@ -262,7 +262,7 @@ Acceptance criteria (AC) are testable statements; each FR ships with tests per `
 - **FR-LOG-02** Top-6 leaf chips ranked by `score = 0.7 × normFrequency(30d) + 0.3 × e^(−hoursSinceUse/24)`; ties break by orderIndex. Amount + one chip tap = saved (the 2-Tap rule). → AMENDED (2026-12-07, issue #20): when an expense meets or exceeds the user's Quick-Log confirmation threshold (`>= largeAmountConfirmThresholdCents`, or its currency-aware default), Quick-Log shows an inline confirmation card before persisting; amounts below the threshold or when set to `0` keep the single-tap save unchanged (I15).
 - **FR-LOG-03** Full category grid fallback navigates Parent → Sub with breadcrumb; depth capped at 2 levels.
 - **FR-LOG-04** Details step (optional): date override, note ≤ 500 chars, ≤ 5 tags, recurrence frequency (weekly/monthly/yearly), receipt photo attach (jpeg/png/webp/heic ≤ 5 MB → Blob row).
-- **FR-LOG-05** Edit/delete any transaction; delete = soft tombstone + Sonner undo toast (5 s window restores).
+- **FR-LOG-05** Edit/delete any transaction; delete = soft tombstone + undo notice (5 s window restores).
 - **FR-LOG-06** Every save gives Tier-appropriate feedback (vibration where supported, spring press always) and optimistic UI update.
 
 ### 7.5 Recurring Bills

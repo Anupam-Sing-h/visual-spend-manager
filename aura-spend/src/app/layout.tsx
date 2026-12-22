@@ -2,7 +2,6 @@ import type { Metadata, Viewport } from "next";
 import { ThemeProvider } from "@/components/providers/ThemeProvider";
 import { PWAProvider } from "@/components/providers/PWAProvider";
 import { StorageProvider } from "@/components/providers/StorageProvider";
-import { AppToaster } from "@/components/providers/AppToaster";
 import { PrivacyShieldOverlay } from "@/components/settings/PrivacyShieldOverlay";
 import { OfflinePill } from "@/components/pwa/OfflinePill";
 import { UpdateToast } from "@/components/pwa/UpdateToast";
@@ -132,7 +131,6 @@ export default function RootLayout({
               <PrivacyShieldOverlay />
               <OfflinePill />
               <UpdateToast />
-              <AppToaster />
             </StorageProvider>
           </PWAProvider>
         </ThemeProvider>
