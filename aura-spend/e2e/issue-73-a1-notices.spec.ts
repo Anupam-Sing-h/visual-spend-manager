@@ -1,5 +1,6 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import {
+  confirmCurrencyIfPresent,
   dismissOnboardingIfPresent,
   waitForTaxonomySeed,
 } from "./helpers";
@@ -46,6 +47,7 @@ async function openQuickLogFromCalendar(page: Page): Promise<void> {
   }
   const drawer = page.getByTestId("sheet-content");
   await expect(drawer).toBeVisible({ timeout: 10000 });
+  await confirmCurrencyIfPresent(page, page.getByTestId("numpad"));
   await expect(page.getByTestId("numpad")).toBeVisible({ timeout: 10000 });
 }
 
