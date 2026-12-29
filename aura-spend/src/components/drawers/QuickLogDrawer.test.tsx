@@ -10,9 +10,9 @@ import { useAppStore } from "@/stores/useAppStore";
 import { computeLeafShortcuts } from "@/utils/leafShortcuts";
 import { StorageProvider } from "@/components/providers/StorageProvider";
 
-// P0-03 save toast: capture calls without rendering a Toaster.
+// P0-03 save notice: capture calls without rendering the NoticeHost.
 const toastMock = vi.hoisted(() => Object.assign(vi.fn(), { error: vi.fn() }));
-vi.mock("sonner", () => ({ toast: toastMock }));
+vi.mock("@/lib/toast", () => ({ toast: toastMock }));
 
 const TODAY = "2026-08-14";
 

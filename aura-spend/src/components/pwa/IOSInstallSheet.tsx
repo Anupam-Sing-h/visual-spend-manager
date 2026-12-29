@@ -1,6 +1,7 @@
 "use client";
 
 import { Share, PlusSquare, Check, X } from "lucide-react";
+import { NoticeHost } from "@/components/providers/NoticeHost";
 
 interface IOSInstallSheetProps {
   isOpen: boolean;
@@ -18,7 +19,7 @@ export function IOSInstallSheet({ isOpen, onClose }: IOSInstallSheetProps) {
       data-testid="ios-install-sheet"
       className="fixed inset-0 z-50 flex items-end justify-center bg-black/60 backdrop-blur-sm p-4 animate-in fade-in duration-200"
     >
-      <div className="w-full max-w-md rounded-hero border border-hairline bg-card p-6 shadow-2xl space-y-5">
+      <div className="max-h-[calc(100dvh-2rem)] w-full max-w-md overflow-y-auto rounded-hero border border-hairline bg-card p-6 shadow-2xl space-y-5">
         <div className="flex items-center justify-between">
           <h2 id="ios-install-title" className="text-title font-semibold text-text-primary">
             Install on iPhone / iPad
@@ -33,6 +34,8 @@ export function IOSInstallSheet({ isOpen, onClose }: IOSInstallSheetProps) {
             <X size={20} />
           </button>
         </div>
+
+        <NoticeHost scope="overlay" className="mb-4" />
 
         <p className="text-body text-text-secondary text-sm">
           Install AuraSpend to your Home Screen for instant offline access and native fullscreen experience.

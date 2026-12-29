@@ -1,5 +1,9 @@
 name: Nightly
 
+# TEMPORARY (Issue #73): all upload-artifact steps use continue-on-error while
+# GitHub Actions artifact quota is unavailable. Remove continue-on-error after
+# quota recovery or retention cleanup.
+
 # AuraSpend Nightly — DEVOPS §6.2 (scheduled evidence generator).
 # Complements ci.yml (push/PR gates) with the heavy, slow checks:
 #   - FULL Playwright suite across two shards (not just PR smoke) incl. offline journeys
@@ -81,6 +85,7 @@ jobs:
       - name: Upload accessibility evidence
         if: always()
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
+        continue-on-error: true
         with:
           name: nightly-a11y
           path: qa-evidence/a11y
@@ -110,6 +115,7 @@ jobs:
       - name: Upload audit report
         if: always()
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
+        continue-on-error: true
         with:
           name: nightly-dependency-audit
           path: |

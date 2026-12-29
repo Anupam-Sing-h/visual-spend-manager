@@ -23,6 +23,7 @@ import { useRepository } from "@/components/providers/StorageProvider";
 import { useChromeSettingsStore } from "@/stores/useChromeSettingsStore";
 import { useThemeStore } from "@/stores/useThemeStore";
 import { usePrivacyShield } from "@/hooks/usePrivacyShield";
+import { NoticeHost } from "@/components/providers/NoticeHost";
 import { PersistenceBanner } from "@/components/settings/PersistenceBanner";
 import { CurrencySelectSheet } from "@/components/settings/CurrencySelectSheet";
 import { WipeAllConfirmModal } from "@/components/settings/WipeAllConfirmModal";
@@ -33,7 +34,7 @@ import {
   formatThresholdInputValue,
   resolveLargeAmountThreshold,
 } from "@/utils/largeAmountConfirm";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import { THEME_LABELS } from "@/lib/theme-config";
 
 const CURRENCY_SYMBOLS: Record<SupportedCurrency, string> = {
@@ -195,6 +196,8 @@ export default function SettingsPage() {
           Settings
         </h1>
       </header>
+
+      <NoticeHost className="mb-6" />
 
       {/* Persistence & Snapshot Reminder Banners */}
       <PersistenceBanner />

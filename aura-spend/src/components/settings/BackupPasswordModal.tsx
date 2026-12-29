@@ -6,6 +6,7 @@ import { GlassButton } from "@/components/common/GlassButton";
 import { calculatePasswordStrength } from "@/utils/passwordStrength";
 import { encryptSnapshot } from "@/services/security/cryptoVault";
 import { useRepository } from "@/components/providers/StorageProvider";
+import { NoticeHost } from "@/components/providers/NoticeHost";
 import { format } from "date-fns";
 
 interface BackupPasswordModalProps {
@@ -88,7 +89,7 @@ export function BackupPasswordModal({
       aria-labelledby="backup-modal-title"
       className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-in fade-in duration-200"
     >
-      <div className="relative w-full max-w-md rounded-hero border border-hairline bg-card p-6 shadow-2xl">
+      <div className="relative max-h-[calc(100dvh-2rem)] w-full max-w-md overflow-y-auto rounded-hero border border-hairline bg-card p-6 shadow-2xl">
         <button
           type="button"
           onClick={onClose}
@@ -112,6 +113,8 @@ export function BackupPasswordModal({
             </p>
           </div>
         </div>
+
+        <NoticeHost scope="overlay" className="mb-4" />
 
         <p className="text-body text-text-secondary text-sm mb-4">
           Choose a strong password to protect your financial snapshot. AuraSpend does not store your password anywhere.

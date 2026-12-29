@@ -135,12 +135,12 @@ test.describe("Issue #24 reduced-motion surface audit", () => {
     await record(page, "quick-log-drawer", '[data-testid="sheet-content"]');
   });
 
-  test("save toast", async ({ page }) => {
+  test("save notice", async ({ page }) => {
     await seedExpense(page);
-    await expect(page.locator("[data-sonner-toast]").first()).toBeVisible({
+    await expect(page.locator("[data-notice]").first()).toBeVisible({
       timeout: 10000,
     });
-    await record(page, "save-toast", "[data-sonner-toaster]");
+    await record(page, "save-notice", '[data-testid="notice-host"]');
   });
 
   test("reports chart mount", async ({ page }) => {

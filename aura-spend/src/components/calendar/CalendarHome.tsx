@@ -6,6 +6,7 @@ import { format } from "date-fns";
 import { CalendarModeToggle } from "@/components/calendar/CalendarModeToggle";
 import { MonthHeader } from "@/components/calendar/MonthHeader";
 import { PageHeader } from "@/components/layout/PageHeader";
+import { NoticeHost } from "@/components/providers/NoticeHost";
 import { useRepository } from "@/components/providers/StorageProvider";
 import { useShallow } from "zustand/react/shallow";
 import {
@@ -194,6 +195,8 @@ export default function CalendarHome() {
         stepper={<MonthHeader />}
         tabs={<CalendarModeToggle />}
       />
+
+      <NoticeHost />
 
       <OnboardingHost />
       <AudioTickPromptCard

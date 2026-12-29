@@ -2,7 +2,8 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act } from "react";
-import { toast, Toaster } from "sonner";
+import { toast } from "@/lib/toast";
+import { NoticeHost } from "@/components/providers/NoticeHost";
 import { TransactionEditSheet } from "./TransactionEditSheet";
 import { StorageProvider } from "@/components/providers/StorageProvider";
 import { resetDatabaseForTests } from "@/services/storage/DexieDatabase";
@@ -44,8 +45,8 @@ beforeEach(async () => {
 
 afterEach(() => {
   vi.restoreAllMocks();
-  // Sonner keeps toasts in a MODULE-LEVEL store �?" clear between tests so
-  // undo buttons from prior suites never leak into queries.
+  // Notice store is module-level — clear between tests so undo buttons from
+  // prior suites never leak into queries.
   toast.dismiss();
 });
 
@@ -56,7 +57,7 @@ function openEditor(id: string, origin: "ledger" | "day" = "ledger") {
 function renderSheet() {
   return render(
     <StorageProvider repository={repo}>
-      <Toaster />
+      <NoticeHost />
       <TransactionEditSheet />
     </StorageProvider>
   );
@@ -429,7 +430,7 @@ describe("TransactionEditSheet — edit / delete with undo (S03-T11)", () => {
       expect(screen.getByText(/Expense deleted/i)).toBeInTheDocument()
     );
 
-    // Let Sonner's 5 s window lapse naturally.
+    // Let the notice's 5 s window lapse naturally.
     await act(async () => {
       await new Promise((resolve) => setTimeout(resolve, 5200));
     });

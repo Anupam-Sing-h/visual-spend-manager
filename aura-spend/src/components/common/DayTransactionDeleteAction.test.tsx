@@ -11,7 +11,7 @@ const mocks = vi.hoisted(() => ({
 }));
 vi.mock("@/components/providers/StorageProvider", () => ({ useRepository: () => mocks.getRepository }));
 vi.mock("@/hooks/useHapticFeedback", () => ({ useHapticFeedback: () => ({ error: mocks.warning }) }));
-vi.mock("sonner", () => ({ toast: mocks.toast }));
+vi.mock("@/lib/toast", () => ({ toast: mocks.toast }));
 
 const transaction: Transaction = {
   id: "tx-1", createdAt: "2026-08-14T08:00:00.000Z", updatedAt: "2026-08-14T08:00:00.000Z",
@@ -21,12 +21,19 @@ const transaction: Transaction = {
 };
 const repository = { deleteTransaction: mocks.deleteTransaction, updateTransaction: mocks.updateTransaction };
 
-function Harness({ tx = transaction }: { tx?: Transaction }) {
+function Harness({
+  tx = transaction,
+  onUndoReady,
+}: {
+  tx?: Transaction;
+  onUndoReady?: (undo: () => void) => void;
+}) {
   const [confirming, setConfirming] = useState(false);
   return <ul><li className="flex flex-wrap">
     <button>Edit transaction</button>
     <DayTransactionDeleteAction transaction={tx} label="Coffee" testId="delete-row"
-      confirming={confirming} onConfirmChange={setConfirming} onDeleted={mocks.deleted} />
+      confirming={confirming} onConfirmChange={setConfirming} onDeleted={mocks.deleted}
+      onUndoReady={onUndoReady} />
   </li></ul>;
 }
 
@@ -69,6 +76,19 @@ describe("confirmed day-row deletion (#9)", () => {
     expect(options.action.label).toBe("Undo");
     options.action.onClick();
     expect(mocks.updateTransaction).toHaveBeenCalledWith(tx.id, tx);
+  });
+
+  it("uses only the modal inline Undo when onUndoReady is supplied", async () => {
+    const onUndoReady = vi.fn();
+    const user = userEvent.setup();
+    render(<Harness onUndoReady={onUndoReady} />);
+    await user.click(screen.getByTestId("delete-row"));
+    await user.click(screen.getByRole("button", { name: "Confirm delete" }));
+    await waitFor(() => expect(onUndoReady).toHaveBeenCalledOnce());
+    expect(mocks.toast).not.toHaveBeenCalled();
+    const undo = onUndoReady.mock.calls[0]![0] as () => void;
+    undo();
+    expect(mocks.updateTransaction).toHaveBeenCalledWith(transaction.id, transaction);
   });
 
   it("does not mutate when repository preparation fails and allows retry", async () => {

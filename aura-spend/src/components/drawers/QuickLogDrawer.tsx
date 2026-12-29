@@ -28,7 +28,7 @@ import { formatCents, parseAmountToCents, type SupportedCurrency } from "@/utils
 import { shouldConfirmLargeAmount } from "@/utils/largeAmountConfirm";
 import { Money } from "@/components/common/Money";
 import { cn } from "@/lib/cn";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import { announceSavedWithUndo, savedToastMessage } from "@/lib/saveWithUndo";
 
 interface QuickLogProposal {

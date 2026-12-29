@@ -3,9 +3,9 @@ import { describe, expect, it, vi, beforeEach } from "vitest";
 import { UpdateToast, UPDATE_TOAST_ID } from "./UpdateToast";
 import * as PWAProviderModule from "@/components/providers/PWAProvider";
 import { useAppStore } from "@/stores/useAppStore";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 
-vi.mock("sonner", () => ({
+vi.mock("@/lib/toast", () => ({
   toast: {
     info: vi.fn(),
     dismiss: vi.fn(),
@@ -91,7 +91,7 @@ describe("Prompt-Mode Update Flow & Loop Guard (S07-T03 · Audit #12)", () => {
 
     render(<UpdateToast />);
 
-    // Flush the async sonner import so the negative assertion is meaningful.
+    // Flush the async toast-shim import so the negative assertion is meaningful.
     await act(async () => {
       await new Promise((resolve) => setTimeout(resolve, 0));
     });

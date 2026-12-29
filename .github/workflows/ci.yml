@@ -1,5 +1,9 @@
 name: CI
 
+# TEMPORARY (Issue #73): all upload-artifact steps use continue-on-error while
+# GitHub Actions artifact quota is unavailable. Remove continue-on-error after
+# quota recovery or retention cleanup.
+
 # AuraSpend CI — DEVOPS §6.1 · pipeline order TECH §17:
 #   quality (typecheck → lint) → test (vitest+coverage) →
 #   build-budget (next build → size-limit → analyzer artifact) →
@@ -64,6 +68,7 @@ jobs:
         run: node --test scripts/select-e2e-shard-artifacts.test.mjs
       - name: Upload coverage artifact
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
+        continue-on-error: true
         with:
           name: coverage-report
           path: aura-spend/coverage/
@@ -96,6 +101,7 @@ jobs:
       - name: Upload size-limit report
         if: always()
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
+        continue-on-error: true
         with:
           name: size-limit-report
           path: |
@@ -148,6 +154,7 @@ jobs:
       - name: Upload accessibility evidence
         if: always()
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
+        continue-on-error: true
         with:
           name: pr-a11y
           path: qa-evidence/a11y

@@ -53,14 +53,19 @@ export function DayTransactionDeleteAction({
     const request = generation.current;
     try {
       // Resolve the Undo surface BEFORE mutating, including offline loads.
-      const { toast } = await import("sonner");
+      const { toast } = await import("@/lib/toast");
       const repository = await getRepository();
       if (request !== generation.current) return;
       haptics.error();
       deleteWithUndo(repository, transaction, {
         toast: (message, options) => {
+          if (options?.action && onUndoReady !== undefined) {
+            // Modal hosts render their own inline Undo inside the focus
+            // boundary; avoid a duplicate in-flow notice for the same delete.
+            onUndoReady(options.action.onClick);
+            return;
+          }
           toast(message, options);
-          if (options?.action) onUndoReady?.(options.action.onClick);
         },
       });
       onDeleted();

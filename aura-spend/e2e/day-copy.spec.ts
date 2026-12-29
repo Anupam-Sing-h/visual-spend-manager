@@ -81,7 +81,11 @@ test.describe("day-detail copy", () => {
     await page.getByTestId("day-detail-delete").click();
     await page.getByRole("button", { name: "Confirm delete", exact: true }).click();
     await expect(rows).toHaveCount(0);
-    await page.getByTestId("sheet-content").getByRole("button", { name: "Undo", exact: true }).click();
+    await page
+      .getByTestId("sheet-content")
+      .getByRole("status")
+      .getByRole("button", { name: "Undo", exact: true })
+      .click();
     await expect(rows).toHaveCount(1);
     await expect(rows.first()).toContainText("42.50");
     await expect(page.getByTestId("copy-day-summary")).toBeVisible();

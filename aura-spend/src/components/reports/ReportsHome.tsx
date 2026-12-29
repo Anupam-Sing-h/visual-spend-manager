@@ -9,6 +9,7 @@ import { shiftYearMonth } from "@/utils/projection";
 import { openPrintReport } from "@/services/export/printReport";
 import { FloatingActionButton } from "@/components/navigation/FloatingActionButton";
 import { PageHeader } from "@/components/layout/PageHeader";
+import { NoticeHost } from "@/components/providers/NoticeHost";
 import { SegmentedTabs } from "@/components/layout/SegmentedTabs";
 
 /**
@@ -239,6 +240,8 @@ export function ReportsHome() {
           />
         }
       />
+
+      <NoticeHost className="mt-stack-gap" />
 
       <div className="mt-stack-gap">
         {openedTabs.has("overview") && (

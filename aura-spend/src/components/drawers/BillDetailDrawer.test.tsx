@@ -2,7 +2,7 @@ import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { act } from "react";
-import { Toaster } from "sonner";
+import { NoticeHost } from "@/components/providers/NoticeHost";
 import { BillDetailDrawer } from "./BillDetailDrawer";
 import { CalendarGrid } from "@/components/calendar/CalendarGrid";
 import { StorageProvider } from "@/components/providers/StorageProvider";
@@ -141,7 +141,7 @@ describe("Bill dots + Bill Detail sheet rendering", () => {
   function renderWith(ui: React.ReactElement) {
     return render(
       <StorageProvider repository={repo}>
-        <Toaster />
+        <NoticeHost />
         {ui}
       </StorageProvider>
     );

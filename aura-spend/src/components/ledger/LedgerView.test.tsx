@@ -15,7 +15,7 @@ import { StorageProvider } from "@/components/providers/StorageProvider";
 import { useAppStore } from "@/stores/useAppStore";
 
 const toastMock = vi.hoisted(() => vi.fn());
-vi.mock("sonner", () => ({ toast: toastMock }));
+vi.mock("@/lib/toast", () => ({ toast: toastMock }));
 
 const LONG_CATEGORY =
   "Software Subscriptions and Cloud Services for Enterprise Clients";

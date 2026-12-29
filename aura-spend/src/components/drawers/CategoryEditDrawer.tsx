@@ -10,6 +10,7 @@ import {
 } from "react";
 import { Drawer } from "vaul";
 import { CurrencyEntryGate } from "@/components/onboarding/CurrencyEntryGate";
+import { NoticeHost } from "@/components/providers/NoticeHost";
 import { Check } from "lucide-react";
 import { cn } from "@/lib/cn";
 import {
@@ -394,6 +395,11 @@ export function CategoryEditDrawer({
           <div className="flex justify-center pt-2.5">
             <div className="h-1 w-9 rounded-full bg-hairline" aria-hidden="true" />
           </div>
+
+          <NoticeHost
+            scope="overlay"
+            className="shrink-0 px-container-margin pt-2"
+          />
 
           <Drawer.Title
             ref={headingRef}

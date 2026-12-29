@@ -3,6 +3,7 @@
 import type { ReactNode } from "react";
 import { Drawer } from "vaul";
 import { cn } from "@/lib/cn";
+import { NoticeHost } from "@/components/providers/NoticeHost";
 
 interface SheetShellProps {
   open: boolean;
@@ -85,6 +86,12 @@ export function SheetShell({
         <div
           aria-hidden="true"
           className="mx-auto mt-2 h-1 w-9 shrink-0 rounded-full bg-hairline"
+        />
+
+        <NoticeHost
+          scope="overlay"
+          active={open}
+          className="shrink-0 px-container-margin pt-2"
         />
 
         <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain">

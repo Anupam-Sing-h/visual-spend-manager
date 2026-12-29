@@ -54,7 +54,6 @@ graph TD
         Vaul["Vaul — Touch Bottom Sheets"]
         Motion["motion — Calendar & Tree Physics"]
         SvgKit["SVG Chart Kit — Donut · Gauge · Bars · Line"]
-        Sonner["Sonner — Glass Toasts"]
     end
 
     subgraph Domain ["Client Computation & Domain Logic"]
@@ -175,7 +174,7 @@ All decisions below are final unless reopened via the Sprint gates noted in §14
 | Sheets/drawers | `vaul` | Day detail, quick-log, category edit, bill detail, node inspector |
 | Animation | `motion` (`motion/react`) | Month swipe, tree expand/collapse, press springs |
 | Icons | `lucide-react` | 1.5px stroke set matching Apple HIG |
-| Toasts | `sonner` | Update-available toast, undo-delete, sync errors |
+| Notices | In-flow `NoticeHost` (`lib/noticeStore.ts`) | Update-available notice, undo save/delete, sync errors; sheet-scoped host keeps notices inside open drawers |
 | Class utility | `clsx` + `tailwind-merge` (`lib/cn.ts`) | Standard merge helper |
 
 ### 3.5 Visualization & Export
@@ -557,7 +556,7 @@ export default withSerwist(nextConfig);
 - Pre-caches the full `__SW_MANIFEST` build output (app shell + chunks).
 - `skipWaiting: false` + `clientsClaim: true` + `navigationPreload: true`.
 - **RSC payload cache (I08):** requests with `request.destination === 'empty'` targeting `/_next/data/`, `*.rsc`, or `*.txt` use a `NetworkFirst` handler against cache `next-rsc-payloads` (max 120 entries, 30-day expiry). Without this, offline tab transitions white-screen.
-- **Update flow (I24):** new worker waits → `PWAProvider` shows Sonner toast *"New version available"* → explicit tap posts `SKIP_WAITING` → `controllerchange` triggers a single guarded `location.reload()` (session-flag loop protection).
+- **Update flow (I24):** new worker waits → `PWAProvider` shows the in-flow notice *"New version available"* → explicit tap posts `SKIP_WAITING` → `controllerchange` triggers a single guarded `location.reload()` (session-flag loop protection).
 
 ### 9.3 Manifest (`src/app/manifest.ts`)
 `standalone`, `portrait`, `start_url: '/'`, background `#0F1412`, theme `#007AFF`, icons 192+512 (`maskable` + `any`). iOS additionally receives `apple-touch-icon` link metadata.
@@ -867,7 +866,7 @@ cd aura-spend
 # 2. Runtime dependencies (Phase 1 complete set — no dead weight)
 npm i dexie dexie-react-hooks zustand valibot date-fns \
       @serwist/next serwist clsx tailwind-merge vaul motion \
-      lucide-react sonner papaparse
+      lucide-react papaparse
 
 # 3. Engineering infrastructure
 npm i -D vitest @vitest/coverage-v8 jsdom \

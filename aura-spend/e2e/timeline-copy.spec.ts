@@ -65,7 +65,7 @@ test.describe("week timeline copy", () => {
     await page.getByRole("button", { name: "Confirm delete", exact: true }).click();
     await expect(rows).toHaveCount(0);
     await page
-      .locator("[data-sonner-toast]")
+      .locator("[data-notice]")
       .filter({ hasText: "Expense deleted" })
       .getByRole("button", { name: "Undo", exact: true })
       .click();

@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import { useRepository, type RepositoryHandle } from "@/components/providers/StorageProvider";
 import type { AppSettingsRecord } from "@/types/models";
 import type { CurrencyWriteContext, IExpenseRepository } from "@/services/storage/IExpenseRepository";

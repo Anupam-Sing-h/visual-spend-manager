@@ -8,6 +8,7 @@ import { useLiveSettings } from "@/services/storage/live";
 import { useRepository } from "@/components/providers/StorageProvider";
 import { useThemeStore } from "@/stores/useThemeStore";
 import { isV2Theme } from "@/lib/theme-config";
+import { NoticeHost } from "@/components/providers/NoticeHost";
 import { THEME_SWATCHES } from "@/lib/theme-swatches";
 import type { ThemeMode, AccentColor } from "@/types/models";
 
@@ -132,6 +133,8 @@ export default function ThemeSettingsPage() {
         </h1>
         <div className="w-16" /> {/* Balance header */}
       </header>
+
+      <NoticeHost className="mb-6" />
 
       <div className="space-y-6">
         {/* Theme Palette Section */}
