@@ -1,8 +1,8 @@
 name: E2E browser suite
 
-# TEMPORARY (Issue #73): all upload-artifact steps use continue-on-error while
-# GitHub Actions artifact quota is unavailable. Remove continue-on-error after
-# quota recovery or retention cleanup.
+# TEMPORARY (Issue #73): upload-artifact steps and the report job use
+# continue-on-error while GitHub Actions artifact quota is unavailable. Remove
+# these after quota recovery or retention cleanup.
 
 on:
   workflow_call:
@@ -164,6 +164,7 @@ jobs:
     needs: browser
     if: ${{ !cancelled() && (startsWith(inputs.mode, 'shards-') || inputs.mode == 'sharded') }}
     runs-on: ubuntu-latest
+    continue-on-error: true
     permissions:
       actions: read
       contents: read
