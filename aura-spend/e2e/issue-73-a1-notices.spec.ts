@@ -152,8 +152,10 @@ for (const width of [360, 390] as const) {
       expect(await readLiveExpenseCount(page)).toBe(1);
 
       // Deliberate save Undo removes the entry and dismisses the notice.
+      // Week view persists across reload, so wait for the shared header, not
+      // the month-only calendar grid.
       await page.goto("/");
-      await expect(page.getByTestId("calendar-grid")).toBeVisible({
+      await expect(page.getByTestId("calendar-header")).toBeVisible({
         timeout: 15000,
       });
       await dismissOnboardingIfPresent(page);
